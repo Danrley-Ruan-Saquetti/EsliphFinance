@@ -1,14 +1,11 @@
 ---
-id: ADR-0003
-title: Dinheiro é inteiro em centavos encapsulado no Value Object Money
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [RNF-0004, RN-0065]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/core/value-objects, server/src/infra/http, server/src/infra/database]
+supersedes:
+superseded-by:
+related: [RNF-0004, RN-0065]
+revisit-when:
 ---
 
 # ADR-0003 — Dinheiro é inteiro em centavos encapsulado no Value Object `Money`

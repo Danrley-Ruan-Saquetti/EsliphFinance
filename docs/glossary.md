@@ -1,12 +1,3 @@
----
-title: Glossary
-owner: '@DANRLEY-RUAN-SAQUETTI'
-trigger: >
-  Termo de domínio novo em código, spec ou conversa; termo com dois
-  significados; renomeação de conceito.
-last-reviewed: 2026-09-03
----
-
 # Glossary
 
 O nome único de cada conceito do domínio. Um termo tem **um** significado; onde o negócio usa a mesma palavra para duas coisas — "tipo", "situação" —, a entrada é qualificada pelo dono do conceito, e a coluna "Não confundir com" diz de que ela se distingue.
@@ -55,5 +46,3 @@ A coluna **Nome no código** é o identificador que o código **deve** usar, nã
 | Meta | Valor alvo a acumular numa Conta vinculada, com data alvo opcional | `Goal` | Orçamento | RN-0073, RN-0074 | active |
 | Lançamento Favorito | Dados pré-preenchidos de uma Transação, guardados para registro rápido | `FavoriteEntry` | Transação, que o Lançamento Favorito apenas gera | RN-0075, RN-0076 | active |
 | Projeção de fluxo de caixa | Previsão que considera as Transações "Previstas" e as ocorrências futuras das Repetições | `CashFlowProjection` | Saldo consolidado, que é do presente | RN-0079 | active |
-
-<!-- Termos entram como linhas acima. Skill dona: glossary-keeper. -->

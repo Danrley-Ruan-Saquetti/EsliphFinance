@@ -1,12 +1,3 @@
----
-title: Requisitos funcionais
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Antes de implementar qualquer comportamento, e a todo requisito
-  funcional novo, alterado ou revogado.
-last-reviewed: 2026-09-02
----
-
 # Requisitos funcionais
 
 ## RF-0001 — O sistema deve permitir dar manutenção em Usuários.

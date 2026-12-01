@@ -1,14 +1,11 @@
 ---
-id: ADR-0008
-title: O token de renovação é um segredo opaco, guardado como SHA-256, e não um JWT
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [RNF-0005, RNF-0006, RN-0006, RN-0007, RN-0008, RN-0009, RN-0013]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/infra/auth, server/src/infra/database]
+supersedes:
+superseded-by:
+related: [RNF-0005, RNF-0006, RN-0006, RN-0007, RN-0008, RN-0009, RN-0013]
+revisit-when:
 ---
 
 # ADR-0008 — O token de renovação é um segredo opaco, guardado como SHA-256, e não um JWT

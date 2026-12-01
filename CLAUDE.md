@@ -9,7 +9,7 @@ EsliphFinance é um aplicativo de finanças pessoais. O repositório é um monor
 | Diretório | O que é |
 | --------- | ------- |
 | `server/` | API backend (NestJS + PostgreSQL, tudo via Docker; nada de `npm` no host — os comandos são alvos do `Makefile`, e `make help` lista todos; a execução é da skill `stack-runner`). **Tem o seu próprio `CLAUDE.md`** com stack, arquitetura e comandos — leia-o antes de mexer em qualquer coisa aqui. |
-| `docs/`   | Documentação viva. `.ownership.yml` é o mapa de propriedade — todo artefato, o dono e a skill responsável. Ver o índice abaixo. |
+| `docs/`   | Documentação viva, mantida com o plugin `kanon` (`esliph/agent-plugins`, habilitado em `.claude/settings.json`). Ver o índice abaixo. |
 | `.github/workflows/` | Pipelines do GitHub Actions. `server-tests.yml` roda os testes unitários e e2e do backend nos pushes e pull requests para `main` e `develop`, direto no Node 22 do runner (sem Docker), com o Postgres como *service container*. |
 
 ## `docs/requirements/` é a fonte de verdade
@@ -20,9 +20,9 @@ Todo o domínio está especificado em `docs/requirements/`, em português, com i
 - **RNF-0001…** requisitos não funcionais
 - **RN-0001…** regras de negócio (a maior parte do documento, agrupada por contexto: usuários, contas, categorias, transações, faturas, repetições, orçamentos, metas, relatórios, notificações)
 
-Antes de implementar qualquer comportamento, localize a RN correspondente — ela costuma conter restrições que não são óbvias pelo nome da feature (exclusão lógica vs. arquivamento, compatibilidade de natureza entre categoria e transação, atribuição de lançamentos a faturas, escopo de edição de séries repetidas). Ao escrever código ou testes, referencie a RN. Se o requisito não cobrir o caso, pergunte em vez de inventar a regra: os pontos ainda indefinidos ficam em `docs/open-decisions.md`, identificados por **DA-00xx**, e um item que ainda está lá não tem regra e não deve ser implementado.
+Antes de implementar qualquer comportamento, localize a RN correspondente — ela costuma conter restrições que não são óbvias pelo nome da feature (exclusão lógica vs. arquivamento, compatibilidade de natureza entre categoria e transação, atribuição de lançamentos a faturas, escopo de edição de séries repetidas). Ao escrever código ou testes, referencie a RN. Se o requisito não cobrir o caso, pergunte em vez de inventar a regra: os pontos ainda indefinidos ficam em `docs/open-decisions.md`, identificados por **DA-00xx**, e um item `open` ainda não tem regra — o trabalho em volta segue, citando a DA, sem chutar a resposta.
 
-Esses documentos têm dois papéis distintos, e confundi-los é a origem de meia dúzia de discussões: **o que a regra diz** é da skill `business-analyst` — use-a para localizar, interpretar, propor ou alterar um requisito; **como ela é gravada** (marcador, tipografia, ciclo do identificador, estrutura da seção) é da skill declarada em `docs/.ownership.yml` para aquele artefato, e é o que o gate cobra.
+Esses documentos têm dois papéis distintos, e confundi-los é a origem de meia dúzia de discussões: **o que a regra diz** é da skill `business-analyst` — use-a para localizar, interpretar, propor ou alterar um requisito; **onde e como ela é gravada** (em qual artefato o fato entra, o identificador, o status, a estrutura da seção) é da skill `kanon`, que adota o formato que cada arquivo já usa, confere o que é barato conferir e relata, sem bloquear.
 
 O que sustenta todos os domínios está em `docs/architecture/`, um arquivo por eixo transversal; `server/CLAUDE.md` diz quando consultá-los. A contrapartida por contexto de domínio — `docs/domains/` — foi removida junto com `server/src/domain` e volta com ela.
 
@@ -34,29 +34,26 @@ Regras que valem sempre:
 
 ## Índice da documentação viva
 
-Cada fato mora em exatamente um arquivo, com um dono e uma skill responsável. `docs/.ownership.yml` é a fonte desse mapa — este índice só diz qual artefato responde a quê. Nunca copie conteúdo para cá: duplicata apodrece.
+Cada fato mora em exatamente um arquivo; este índice só diz qual artefato responde a quê. Nunca copie conteúdo para cá: duplicata apodrece. Os caminhos e prefixos são os do projeto, e o `kanon` os adota como estão — os padrões dele (`docs/decisions/adrs/`, `OD`, `TD`, `FR`, `BR`) não se aplicam aqui.
 
-| Pergunta | Artefato | Skill dona |
-| -------- | -------- | ---------- |
-| O que é inviolável aqui? Para quem é o produto? | `docs/charter/constitution.md`, `docs/charter/vision.md` | `charter-keeper` |
-| O que este termo do domínio significa? | `docs/glossary.md` | `glossary-keeper` |
-| Por que isto e não aquilo? | `docs/adr/` (**ADR-nnnn**) | `decision-recorder` |
-| O que ainda **não** foi decidido? | `docs/open-decisions.md` (**DA-nnnn**) | `decision-recorder` |
-| Que dívida assumimos de propósito, e quando se paga? | `docs/decisions/debt/` (**TDR-nnnn**) | `decision-recorder` |
-| Qual é a regra — o que ela diz? | `docs/requirements/` (**RF/RNF/RN-nnnn**) | `business-analyst` |
-| Como a regra é gravada e como o ID vive? | `docs/requirements/` (**RF/RNF/RN-nnnn**) | `requirements-keeper` |
-| O que **está** construído? | `docs/architecture/` | `platform-architect` |
-| Como se trabalha aqui? Quando está pronto? | `CONTRIBUTING.md`, `docs/definition-of-done.md` | `working-agreements-keeper` |
+| Pergunta | Artefato |
+| -------- | -------- |
+| O que é inviolável aqui? Para quem é o produto? | `docs/charter/constitution.md`, `docs/charter/vision.md` |
+| O que este termo do domínio significa? | `docs/glossary.md` |
+| Por que isto e não aquilo? | `docs/adr/` (**ADR-nnnn**) |
+| O que ainda **não** foi decidido? | `docs/open-decisions.md` (**DA-nnnn**) |
+| Que dívida assumimos de propósito, e quando se paga? | `docs/decisions/debt/` (**TDR-nnnn**) |
+| Qual é a regra? | `docs/requirements/` (**RF/RNF/RN-nnnn**) |
+| O que **está** construído? | `docs/architecture/` |
+| Como se trabalha aqui? Quando está pronto? | `CONTRIBUTING.md`, `docs/definition-of-done.md` |
 
-Regras que o enforcement cobra, e que valem antes dele:
+Combinados que valem para pessoa e agente — nenhum é bloqueio automático; a revisão é quem os confere:
 
-- **Nunca invente regra em silêncio.** Comportamento sem RN escrita vira uma **DA** e a implementação para ali. Um item em `open-decisions.md` não tem regra e não deve ser implementado.
-- **ADR aceito é imutável.** Ele não se corrige: ganha `status: superseded` e um ADR novo explica o erro.
-- **Nenhum agente promove estado.** `draft → accepted` e `open → resolved` são ato humano.
-- **O doc dono muda no mesmo PR que o código.** `watches` em `docs/.ownership.yml` diz qual doc cada caminho de código arrasta junto.
-- **ID nunca é reciclado.** Os retirados ficam em `docs/ids-retired.txt`.
-
-O gate roda em `.github/workflows/living-docs.yml`; localmente, `living-docs validate`.
+- **Regra não se inventa.** Comportamento sem RN escrita vira uma **DA**; o trabalho segue sem chutar a resposta.
+- **ADR é editável até `implemented`.** Depois disso ele não se corrige: um ADR novo o supersede e explica o erro, e o antigo vira `superseded` quando o novo for aceito.
+- **Nenhum agente promove estado.** Aceitar ou implementar um ADR, ativar um requisito, resolver uma DA, pagar uma dívida e emendar a constituição são atos humanos; o item novo nasce `draft`, `proposed` ou `open`.
+- **A documentação muda no mesmo PR que o código que ela descreve.**
+- **ID nunca é reciclado nem renumerado.** Item revogado, resolvido, superseded ou pago fica no lugar, com o status.
 
 ## Convenções do repositório
 

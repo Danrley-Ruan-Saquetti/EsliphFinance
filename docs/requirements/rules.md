@@ -1,12 +1,3 @@
----
-title: Regras de negócio
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Antes de implementar qualquer comportamento, e a toda regra de negócio
-  nova, alterada ou revogada.
-last-reviewed: 2026-09-02
----
-
 # Regras de negócio
 
 ## Usuários

@@ -1,14 +1,11 @@
 ---
-id: ADR-0002
-title: Erro esperado de negócio é valor de retorno, não exceção
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [ADR-0001, ADR-0004]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/core, server/src/domain]
+supersedes:
+superseded-by:
+related: [ADR-0001, ADR-0004]
+revisit-when:
 ---
 
 # ADR-0002 — Erro esperado de negócio é valor de retorno, não exceção

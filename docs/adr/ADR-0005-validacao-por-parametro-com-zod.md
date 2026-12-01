@@ -1,14 +1,11 @@
 ---
-id: ADR-0005
-title: Validação de entrada por parâmetro com ZodValidationPipe, não por pipe global
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [ADR-0003, ADR-0004]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/infra/http]
+supersedes:
+superseded-by:
+related: [ADR-0003, ADR-0004]
+revisit-when:
 ---
 
 # ADR-0005 — Validação de entrada por parâmetro com `ZodValidationPipe`, não por pipe global

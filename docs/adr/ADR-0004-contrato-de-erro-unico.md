@@ -1,14 +1,11 @@
 ---
-id: ADR-0004
-title: Um único filtro traduz exceção em resposta, com code em inglês e mensagem em português
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [ADR-0001, ADR-0002, ADR-0007, RNF-0001]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/infra/http]
+supersedes:
+superseded-by:
+related: [ADR-0001, ADR-0002, ADR-0007, RNF-0001, TDR-0003]
+revisit-when:
 ---
 
 # ADR-0004 — Um único filtro traduz exceção em resposta, com `code` em inglês e mensagem em português

@@ -1,17 +1,8 @@
----
-title: Decisões em Aberto
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Toda vez que alguém trombou numa lacuna — comportamento do domínio sem regra
-  escrita em requirements.md.
-last-reviewed: 2026-09-02
----
-
 # Decisões em Aberto
 
-Pontos do domínio ainda **não decididos**. Enquanto um item estiver aqui, não existe regra de negócio sobre ele em `requirements.md` — e nada a seu respeito deve ser implementado.
+Pontos do domínio ainda **não decididos**. Enquanto um item estiver `open`, não existe regra de negócio sobre ele em `docs/requirements/`: o trabalho que o toca segue, cita a DA e não chuta a resposta.
 
-Quando a decisão for tomada, o item sai deste arquivo e vira uma ou mais RNs em `requirements.md`. Os identificadores **DA-00xx** não são reaproveitados — os retirados ficam em `ids-retired.txt`.
+Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **Fechada por** com a RN (política) ou o ADR (escolha técnica) que o respondeu, e essa RN ou esse ADR cita a DA de volta. A pergunta que deixou de importar vira `dropped`. Em qualquer caso o item fica neste arquivo, e um identificador **DA-nnnn** nunca é reaproveitado.
 
 ## DA-0001 — Recuperação de senha
 

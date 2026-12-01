@@ -1,14 +1,11 @@
 ---
-id: ADR-0007
-title: A resposta de erro não distingue o caso quando distinguir informa quem sonda
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [RN-0010, RN-0011, ADR-0004, ADR-0006]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/infra/http, server/src/infra/auth]
+supersedes:
+superseded-by:
+related: [RN-0010, RN-0011, ADR-0004, ADR-0006, TDR-0003]
+revisit-when:
 ---
 
 # ADR-0007 — A resposta de erro não distingue o caso quando distinguir informa quem sonda

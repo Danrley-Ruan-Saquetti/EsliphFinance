@@ -1,15 +1,8 @@
 ---
-id: TDR-0003
-title: A API não deixa registro de acesso, e o requestId entregue ao cliente não encontra nada
 status: open
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Quando o gatilho de pagamento abaixo se cumprir.
-last-reviewed: 2026-09-03
-relates-to: [ADR-0004, ADR-0007]
-pay-when:
-  pattern: '\bdeploy\b'
-  paths: [".github/workflows/**"]
+origin: deliberate
+location: [server/src/infra/http/middlewares/request-id-middleware.ts, server/src/infra/http/filters/all-exceptions-filter.ts]
+related: [ADR-0004, ADR-0007]
 ---
 
 # TDR-0003 — A API não deixa registro de acesso, e o `requestId` entregue ao cliente não encontra nada

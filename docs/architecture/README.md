@@ -72,4 +72,4 @@ Este diretório descreve **o que está construído**. O **porquê** de cada esco
 
 ## Fora deste diretório
 
-Execução, Docker, `Makefile`, CI e workflows não são cobertos aqui — estão no [`server/CLAUDE.md`](../../server/CLAUDE.md). Padrão de escrita de testes é da skill `spec-writer`; estilo de código é da `clean-code`; requisitos e regras de negócio são da `business-analyst`, em [`../requirements/rules.md`](../requirements/rules.md).
+Execução, Docker, `Makefile`, CI e workflows não são cobertos aqui — estão no [`server/CLAUDE.md`](../../server/CLAUDE.md). Padrão de escrita de testes é da skill `spec-writer`; estilo de código é da skill `code-style`; requisitos e regras de negócio são da `business-analyst`, em [`../requirements/rules.md`](../requirements/rules.md).

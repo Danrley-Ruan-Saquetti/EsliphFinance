@@ -1,12 +1,3 @@
----
-title: Requisitos não funcionais
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Antes de implementar qualquer comportamento, e a todo requisito não
-  funcional novo, alterado ou revogado.
-last-reviewed: 2026-09-02
----
-
 # Requisitos não funcionais
 
 ## RNF-0001 — O sistema deve ser feito para plataforma mobile.

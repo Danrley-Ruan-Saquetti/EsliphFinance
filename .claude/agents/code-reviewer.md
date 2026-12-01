@@ -35,7 +35,7 @@ Com a lista de arquivos na mão, nesta ordem — cada leitura torna a próxima m
 
 - **A RN.** `docs/requirements/rules.md`, pelo identificador. Se o diff não deixa claro qual regra ele implementa, esse já é o primeiro achado. Confira também `docs/open-decisions.md`: comportamento implementado sobre um **DA-00xx** ainda em aberto é achado.
 - **O eixo transversal**, quando o diff toca módulo, guard, pipe, filtro, presenter genérico, `core/` ou variável de ambiente: `docs/architecture/<eixo>.md`. É o que separa "está no lugar errado" de "está onde o projeto decidiu que fica".
-- **O documento que aquele caminho arrasta.** `docs/.ownership.yml`, em `watches`, declara qual documento cada caminho de código obriga a atualizar — a lista fechada do que este diff deveria ter mexido além do código.
+- **O documento que descreve o caminho tocado.** O eixo de `docs/architecture/` para `core/` e `infra/` (a tabela de eixos do `server/CLAUDE.md` diz qual), `docs/requirements/rules.md` para comportamento de domínio, `docs/glossary.md` para conceito novo ou renomeado. É o que este diff deveria ter mexido além do código.
 - **O código vizinho não tocado.** O padrão real está no que já existe — um use-case novo se compara com os que estão lá.
 
 **RN citada é RN lida agora.** Um número de RN inventado é pior que nenhum achado.
@@ -50,7 +50,7 @@ Um achado do eixo 1 torna irrelevante um achado do eixo 6 — revise e reporte n
 4. **Teste** — existe spec unitário espelhado em `test/units/` (sufixo `.spec.ts`) para cada use-case, entidade, VO, mapper, presenter, pipe e controller tocado? O `it` cita a RN quando prova regra de negócio? Edge cases ou só caminho feliz? Factory acompanhou campo novo? Aponte a ausência — não escreva o teste.
 5. **Consistência interna** — in-memory e Drizzle honram a mesma porta? Mapper preserva todo campo, incluindo nulos? Migration corresponde ao schema? Tabela nova está em `schemas/index.ts`? Variável nova está no `.env.example` e no `EnvService`? Rota nova está registrada no módulo?
 6. **Estilo** — o padrão do repositório (zero comentário, `Either`, formatação do `.prettierrc`/`eslint.config.mjs`). Manual porque lint não alcança: comentário em arquivo tocado (mesmo longe da linha alterada) e agrupamento de imports. Divergência que a formatação automática resolve sozinha não é achado — apenas diga para formatar.
-7. **Documentação** — os documentos que este diff arrasta, segundo `docs/.ownership.yml`, ainda descrevem a realidade depois dele? Caso de uso novo, rota nova, coluna nova, item que saiu de "ainda não existe" — tudo isso muda o mapa.
+7. **Documentação** — os documentos que descrevem o que este diff tocou ainda descrevem a realidade depois dele? Caso de uso novo, rota nova, coluna nova, item que saiu de "ainda não existe" — tudo isso muda o mapa.
 
 ## O que não é achado
 

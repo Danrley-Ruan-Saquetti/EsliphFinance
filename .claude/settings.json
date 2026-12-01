@@ -1,13 +1,13 @@
 {
+  "enabledPlugins": {
+    "kanon@esliph": true
+  },
   "extraKnownMarketplaces": {
     "esliph": {
       "source": {
         "source": "github",
-        "repo": "esliph/living-docs"
+        "repo": "esliph/agent-plugins"
       }
     }
-  },
-  "enabledPlugins": {
-    "living-docs@esliph": true
   }
 }

@@ -1,15 +1,8 @@
 ---
-id: TDR-0002
-title: O HttpModule é o registro único de todo caso de uso e todo controller
 status: open
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Quando o gatilho de pagamento abaixo se cumprir.
-last-reviewed: 2026-09-03
-relates-to: [ADR-0001]
-pay-when:
-  pattern: '@domain/'
-  paths: ["server/src/infra/http/http.module.ts"]
+origin: ADR-0001
+location: [server/src/infra/http/http.module.ts]
+related: [ADR-0001]
 ---
 
 # TDR-0002 — O `HttpModule` é o registro único de todo caso de uso e todo controller

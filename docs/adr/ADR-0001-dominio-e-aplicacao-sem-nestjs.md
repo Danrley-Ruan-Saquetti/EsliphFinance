@@ -1,14 +1,11 @@
 ---
-id: ADR-0001
-title: Domínio e aplicação não conhecem o NestJS
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [RNF-0002]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/core, server/src/domain, server/src/infra]
+supersedes:
+superseded-by:
+related: [RNF-0002, TDR-0001, TDR-0002]
+revisit-when:
 ---
 
 # ADR-0001 — Domínio e aplicação não conhecem o NestJS

@@ -1,14 +1,11 @@
 ---
-id: ADR-0009
-title: O schema Drizzle é a fonte das migrations; SQL aplicado nunca é editado
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [RNF-0003, ADR-0003, ADR-0010]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/infra/database]
+supersedes:
+superseded-by:
+related: [RNF-0003, ADR-0003, ADR-0010]
+revisit-when:
 ---
 
 # ADR-0009 — O schema Drizzle é a fonte das migrations; SQL aplicado nunca é editado

@@ -1,15 +1,8 @@
 ---
-id: TDR-0001
-title: AggregateRoot acumula eventos de domínio e nada os despacha
 status: open
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Quando o gatilho de pagamento abaixo se cumprir.
-last-reviewed: 2026-09-03
-relates-to: [ADR-0001]
-pay-when:
-  pattern: 'addDomainEvent\('
-  paths: ["server/src/domain/**"]
+origin: deliberate
+location: [server/src/core/entities/aggregate-root.ts, server/src/core/events/domain-event.ts]
+related: [ADR-0001]
 ---
 
 # TDR-0001 — `AggregateRoot` acumula eventos de domínio e nada os despacha

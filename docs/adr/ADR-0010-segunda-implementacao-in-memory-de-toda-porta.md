@@ -1,14 +1,11 @@
 ---
-id: ADR-0010
-title: Toda porta de repositório tem uma segunda implementação in-memory
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [ADR-0001, ADR-0009]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/infra/database, server/test]
+supersedes:
+superseded-by:
+related: [ADR-0001, ADR-0009]
+revisit-when:
 ---
 
 # ADR-0010 — Toda porta de repositório tem uma segunda implementação in-memory

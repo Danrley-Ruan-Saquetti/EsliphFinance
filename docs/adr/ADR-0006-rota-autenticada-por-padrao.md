@@ -1,14 +1,11 @@
 ---
-id: ADR-0006
-title: Toda rota nasce autenticada; abrir uma rota é ato explícito
 status: accepted
-owner: "@DANRLEY-RUAN-SAQUETTI"
-trigger: >
-  Nunca. Imutável após aceito; uma decisão nova o supersede.
-last-reviewed: 2026-09-03
-relates-to: [RN-0010, RN-0011, RNF-0005, ADR-0007]
-supersedes: null
-superseded-by: null
+date: 2026-09-03
+scope: [server/src/infra/auth, server/src/infra/http]
+supersedes:
+superseded-by:
+related: [RN-0010, RN-0011, RNF-0005, ADR-0007]
+revisit-when:
 ---
 
 # ADR-0006 — Toda rota nasce autenticada; abrir uma rota é ato explícito
