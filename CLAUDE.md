@@ -8,8 +8,8 @@ EsliphFinance é um aplicativo de finanças pessoais. O repositório é um monor
 
 | Diretório | O que é |
 | --------- | ------- |
-| `server/` | API backend (NestJS + PostgreSQL, tudo via Docker; nada de `npm` no host — os comandos são alvos do `Makefile`, e `make help` lista todos; a execução é da skill `stack-runner`). **Tem o seu próprio `CLAUDE.md`** com stack, arquitetura e comandos — leia-o antes de mexer em qualquer coisa aqui. |
-| `docs/`   | Documentação viva, mantida com o plugin `kanon` (`esliph/agent-plugins`, habilitado em `.claude/settings.json`). Ver o índice abaixo. |
+| `server/` | API backend (NestJS + PostgreSQL, tudo via Docker; nada de `npm` no host — os comandos são alvos do `Makefile`, e `make help` lista todos; a execução é da skill `stack-runner`). **Tem o seu próprio `CLAUDE.md`** com as regras do backend e onde está cada documento — leia-o antes de mexer em qualquer coisa aqui. |
+| `docs/`   | Documentação. A fonte de verdade (requisitos, ADRs, DAs, TDRs, glossário, charter) é mantida com o plugin `kanon` (`esliph/agent-plugins`, habilitado em `.claude/settings.json`); o que está construído e como se trabalha nele segue o Diátaxis (`tutorials/`, `how-to/`, `reference/`, `explanation/`). O mapa é `docs/README.md`. |
 | `.github/workflows/` | Pipelines do GitHub Actions. `server-tests.yml` roda só os testes unitários do backend (`npm test`, com o relatório de cobertura publicado como artefato) nos pushes e pull requests para `master` e `develop` que tocam `server/`, direto no Node 22 do runner, sem Docker e sem banco. Typecheck, lint e e2e não rodam no CI: ficam no `make -C server check` local. |
 
 ## `docs/requirements/` é a fonte de verdade
@@ -24,7 +24,7 @@ Antes de implementar qualquer comportamento, localize a RN correspondente — el
 
 Esses documentos têm dois papéis distintos, e confundi-los é a origem de meia dúzia de discussões: **o que a regra diz** é da skill `business-analyst` — use-a para localizar, interpretar, propor ou alterar um requisito; **onde e como ela é gravada** (em qual artefato o fato entra, o identificador, o status, a estrutura da seção) é da skill `kanon`, que adota o formato que cada arquivo já usa, confere o que é barato conferir e relata, sem bloquear.
 
-O que sustenta todos os domínios está em `docs/architecture/`, um arquivo por eixo transversal; `server/CLAUDE.md` diz quando consultá-los. A contrapartida por contexto de domínio — `docs/domains/` — foi removida junto com `server/src/domain` e volta com ela.
+O que está construído no backend está em `docs/reference/` (os fatos) e `docs/explanation/` (o porquê); `server/CLAUDE.md` diz qual página consultar para cada assunto. Cada contexto de domínio ganha a sua página em `docs/explanation/domains/` quando nascer.
 
 Regras que valem sempre:
 
@@ -44,7 +44,8 @@ Cada fato mora em exatamente um arquivo; este índice só diz qual artefato resp
 | O que ainda **não** foi decidido? | `docs/open-decisions.md` (**DA-nnnn**) |
 | Que dívida assumimos de propósito, e quando se paga? | `docs/decisions/debt/` (**TDR-nnnn**) |
 | Qual é a regra? | `docs/requirements/` (**RF/RNF/RN-nnnn**) |
-| O que **está** construído? | `docs/architecture/` |
+| O que **está** construído? | `docs/reference/` (os fatos), `docs/explanation/` (o porquê) |
+| Como faço X no código? | `docs/how-to/`, `docs/tutorials/` |
 | Como se trabalha aqui? Quando está pronto? | `CONTRIBUTING.md`, `docs/definition-of-done.md` |
 
 Combinados que valem para pessoa e agente — nenhum é bloqueio automático; a revisão é quem os confere:

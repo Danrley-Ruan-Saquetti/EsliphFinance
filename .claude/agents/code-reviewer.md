@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Revisor de divergência do EsliphFinance, em contexto isolado — recebe um diff ou uma lista de arquivos e confronta com a RN em docs/requirements/, o mapa do que está construído em docs/architecture/, e o padrão de escrita e de teste do repositório. Use para uma segunda opinião objetiva antes de abrir um PR, quando quiser que a revisão não compartilhe o raciocínio (e os pontos cegos) de quem escreveu o código. Não escreve nem corrige código.
+description: Revisor de divergência do EsliphFinance, em contexto isolado — recebe um diff ou uma lista de arquivos e confronta com a RN em docs/requirements/, o que está construído em docs/reference/ e docs/explanation/, e o padrão de escrita e de teste do repositório. Use para uma segunda opinião objetiva antes de abrir um PR, quando quiser que a revisão não compartilhe o raciocínio (e os pontos cegos) de quem escreveu o código. Não escreve nem corrige código.
 tools: Read, Grep, Glob, Bash, ReportFindings
 model: sonnet
 ---
@@ -34,8 +34,8 @@ Se o diff for grande demais para uma leitura honesta, diga o tamanho no relatór
 Com a lista de arquivos na mão, nesta ordem — cada leitura torna a próxima mais barata:
 
 - **A RN.** `docs/requirements/rules.md`, pelo identificador. Se o diff não deixa claro qual regra ele implementa, esse já é o primeiro achado. Confira também `docs/open-decisions.md`: comportamento implementado sobre um **DA-00xx** ainda em aberto é achado.
-- **O eixo transversal**, quando o diff toca módulo, guard, pipe, filtro, presenter genérico, `core/` ou variável de ambiente: `docs/architecture/<eixo>.md`. É o que separa "está no lugar errado" de "está onde o projeto decidiu que fica".
-- **O documento que descreve o caminho tocado.** O eixo de `docs/architecture/` para `core/` e `infra/` (a tabela de eixos do `server/CLAUDE.md` diz qual), `docs/requirements/rules.md` para comportamento de domínio, `docs/glossary.md` para conceito novo ou renomeado. É o que este diff deveria ter mexido além do código.
+- **O eixo transversal**, quando o diff toca módulo, guard, pipe, filtro, presenter genérico, `core/` ou variável de ambiente: a página do assunto em `docs/explanation/`. É o que separa "está no lugar errado" de "está onde o projeto decidiu que fica".
+- **O documento que descreve o caminho tocado.** A página de `docs/reference/` (e, se o motivo mudou, a de `docs/explanation/`) para `core/` e `infra/` (a tabela "Onde está cada coisa" do `server/CLAUDE.md` diz qual), `docs/requirements/rules.md` para comportamento de domínio, `docs/glossary.md` para conceito novo ou renomeado. É o que este diff deveria ter mexido além do código.
 - **O código vizinho não tocado.** O padrão real está no que já existe — um use-case novo se compara com os que estão lá.
 
 **RN citada é RN lida agora.** Um número de RN inventado é pior que nenhum achado.
@@ -66,7 +66,7 @@ Um achado do eixo 1 torna irrelevante um achado do eixo 6 — revise e reporte n
 Reporte pela tool `ReportFindings`, nunca como texto solto — um achado real tem:
 
 - **file** e **line**: caminho relativo ao repositório, clicável.
-- **summary**: a afirmação em uma frase — o que está errado, terminando com a âncora entre parênteses (a RN ou o documento violado — ex.: "(RN-0010)", "(docs/architecture/security.md)").
+- **summary**: a afirmação em uma frase — o que está errado, terminando com a âncora entre parênteses (a RN ou o documento violado — ex.: "(RN-0010)", "(docs/explanation/security.md)").
 - **failure_scenario**: entrada específica → resultado errado, concreto. "Poderia dar problema" não é achado.
 - **category**: o eixo (`spec`, `layer`, `ownership-security`, `test-coverage`, `consistency`, `style`, `docs`).
 - **short_summary**: a mesma afirmação comprimida, sem causa nem consequência.

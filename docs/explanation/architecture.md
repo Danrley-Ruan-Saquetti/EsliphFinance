@@ -1,0 +1,72 @@
+# Como a API é organizada
+
+> **Cobre** `server/src` · **Requisitos** RNF-0002 · RNF-0004 · RN-0010 · RN-0011
+
+O backend do EsliphFinance segue DDD com Clean Architecture. O objetivo é que a regra de negócio, que é o que o produto tem de mais caro de acertar, não dependa de nenhuma escolha de framework, banco ou transporte. Esta página explica as camadas e a regra que as mantém separadas. Os outros documentos de `explanation/` descem em cada parte.
+
+## Camadas e a regra de dependência
+
+```
+Infra (HTTP, Drizzle, Auth, Env)  →  Application (casos de uso, portas)  →  Domain (entidades, Value Objects)
+```
+
+As setas apontam sempre para dentro. O domínio não conhece ninguém. A aplicação conhece o domínio e declara **portas**: classes abstratas que dizem o que ela precisa do mundo (guardar uma conta, gerar um hash) sem dizer como. A infraestrutura conhece as duas e implementa as portas.
+
+NestJS, Drizzle, Express e Zod são detalhes da infraestrutura. Um import de `@nestjs/*` ou `drizzle-orm` dentro de `src/core` ou de `src/domain` é violação, sem exceção conhecida. A decisão, as alternativas descartadas e o que ela custa estão em ADR-0001.
+
+Duas consequências práticas:
+
+- **O caso de uso é testável sem subir nada.** Recebe as portas no construtor, e no teste unitário elas são implementações em memória (ADR-0010). Não há módulo Nest, banco nem HTTP no caminho.
+- **O preço é montar à mão.** Como o caso de uso não pode ter `@Injectable()`, alguém precisa instanciá-lo com as dependências certas. Esse alguém é o módulo HTTP, por `useFactory`. Ver [Módulos e injeção de dependência](modules-and-di.md).
+
+## `core/`: o que todo domínio herda
+
+`src/core` tem o vocabulário comum: identidade (`Entity`, `UniqueEntityID`), igualdade por valor (`ValueObject`), o retorno dos casos de uso (`Either`), o erro base (`BaseError`) e o dinheiro (`Money`). Nada ali tem regra de negócio de um contexto específico. Os contratos estão em [Blocos de `core/`](../reference/core.md).
+
+Duas escolhas atravessam todos os contextos:
+
+- **Erro de negócio é valor de retorno, não exceção** (ADR-0002). E-mail em uso ou registro inexistente voltam em `left(...)`, e o compilador obriga o chamador a tratar o caso antes de chegar ao sucesso. Exceção fica para invariante violada (`InvariantError`) e para falha inesperada.
+- **Dinheiro é inteiro em centavos** (ADR-0003, RNF-0004). Ver [Dinheiro em centavos](money.md).
+
+## O que está construído hoje
+
+A fundação está pronta e o domínio não. Esta versão tem:
+
+- `core/` completo;
+- o pipeline HTTP: middlewares de transporte, filtro global de erros e pipe de validação;
+- configuração validada no bootstrap;
+- conexão com o PostgreSQL;
+- uma rota, `GET /status`.
+
+`src/domain` não existe: os contextos (usuários, contas, transações, faturas…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
+
+| Ainda não existe | Consequência |
+| ---------------- | ------------ |
+| Contextos de domínio | Nenhum caso de uso, entidade, porta, repositório, mapper ou tabela |
+| Autenticação de rota | `@Public()` e `@CurrentUser()` existem, mas nenhum guard valida token. Toda rota é acessível, e `@CurrentUser()` responde 401 sempre. Ver [Segurança](security.md) |
+| Primitivas criptográficas | Não há hash de senha nem geração de token |
+| Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
+| Transação atravessando repositórios | Não há unidade de trabalho; RNF-0008 ainda não tem mecanismo |
+| Log de acesso | Só o erro 5xx é logado (TDR-0003) |
+| Cache, fila, job agendado | Repetições e notificações previstas nos requisitos ainda não têm onde rodar |
+| Versionamento e OpenAPI | Rotas sem prefixo de versão; o contrato só existe no código e em [`reference/`](../reference/http-pipeline.md) |
+
+## Onde está o porquê
+
+Esta pasta explica **como as partes se encaixam**. A decisão de cada escolha custosa de reverter, com as alternativas e o que se aceitou perder, mora num ADR em [`docs/adr/`](../adr/). O atalho mantido de propósito mora num TDR em [`docs/decisions/debt/`](../decisions/debt/). As páginas citam o ADR em vez de repetir o raciocínio.
+
+| Decisão | Explicada em |
+| ------- | ------------ |
+| ADR-0001 — domínio e aplicação sem NestJS | esta página, [Módulos e DI](modules-and-di.md) |
+| ADR-0002 — erro de negócio é retorno | esta página, [Ciclo de vida da requisição](request-lifecycle.md) |
+| ADR-0003 — dinheiro como inteiro em centavos | [Dinheiro em centavos](money.md) |
+| ADR-0004 — contrato de erro único | [Ciclo de vida da requisição](request-lifecycle.md) |
+| ADR-0005 — validação por parâmetro | [Ciclo de vida da requisição](request-lifecycle.md) |
+| ADR-0006 — rota autenticada por padrão | [Segurança](security.md) |
+| ADR-0007 — resposta que não distingue o caso | [Segurança](security.md) |
+| ADR-0008 — token de renovação opaco | [Segurança](security.md) |
+| ADR-0009 — schema Drizzle como fonte das migrations | [Persistência](persistence.md) |
+| ADR-0010 — segunda implementação in-memory | [Persistência](persistence.md) |
+| TDR-0001 — eventos de domínio sem despacho | esta página |
+| TDR-0002 — `HttpModule` registra todo caso de uso | [Módulos e DI](modules-and-di.md) |
+| TDR-0003 — API sem registro de acesso | [Ciclo de vida da requisição](request-lifecycle.md) |

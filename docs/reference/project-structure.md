@@ -1,0 +1,105 @@
+# Estrutura do projeto
+
+> **Cobre** `server/`
+
+## Repositório
+
+| Caminho | Conteúdo |
+| ------- | -------- |
+| `server/` | API (NestJS + PostgreSQL), com `package.json`, lockfile, `Makefile` e `docker-compose.yml` próprios |
+| `docs/` | Documentação; o mapa está em [`docs/README.md`](../README.md) |
+| `.github/workflows/server-tests.yml` | CI dos testes unitários do `server/` |
+| `.claude/` | Skills e agentes do projeto para o Claude Code |
+
+## `server/src`
+
+```
+src/
+  app.module.ts                  # módulo raiz: EnvModule, DatabaseModule, HttpModule
+  main.ts                        # bootstrap: shutdown hooks e listen na PORT
+  core/                          # blocos de construção, sem framework
+    entities/                    #   Entity, AggregateRoot, UniqueEntityID
+    errors/                      #   BaseError, InvariantError, ResourceNotFoundError, NotAllowedError
+    events/                      #   DomainEvent
+    types/                       #   Optional
+    value-objects/               #   ValueObject, Money
+    either.ts                    #   Either, left, right
+    use-case.ts                  #   UseCase
+  infra/
+    auth/                        # @Public(), @CurrentUser(), UnauthenticatedError
+    database/
+      database.module.ts         # provê e exporta o DrizzleService
+      drizzle/
+        drizzle.service.ts       #   pool pg e instância do Drizzle
+        schemas/                 #   tabelas Drizzle; index.ts exporta todas
+        migrations/              #   SQL gerado pelo Drizzle Kit e meta/_journal.json
+    env/                         # envSchema, validateEnv, EnvService, EnvModule
+    http/
+      controllers/               # HealthController
+      errors/                    # corpo de erro, mapa code → status, ValidationError, InsecureTransportError
+      filters/                   # AllExceptionsFilter
+      middlewares/               # CORS, headers de segurança, x-request-id, redirecionamento HTTPS
+      pipes/                     # ZodValidationPipe
+      presenters/                # MoneyPresenter
+      schemas/                   # moneySchema
+      http.module.ts             # controllers, APP_FILTER e cadeia de middlewares
+```
+
+`src/domain/` não existe nesta versão.
+
+## `server/test`
+
+```
+test/
+  database/clean-database.ts     # trunca as tabelas do barril de schemas
+  factories/                     # make-<coisa>.ts
+  units/                         # espelha src/; coletado por vitest.config.js
+  e2e/                           # espelha src/; coletado por vitest.config.e2e.js
+```
+
+## Onde entra um contexto de domínio
+
+```
+src/domain/<contexto>/
+  enterprise/
+    entities/                    # entidades e agregados
+    value-objects/
+    events/
+  application/
+    use-cases/                   # um caso de uso por arquivo
+    repositories/                # portas de repositório (classes abstratas)
+    services/                    # portas de serviços externos
+
+src/infra/database/
+  drizzle/schemas/               # tabela do contexto, exportada no index.ts
+  drizzle/mappers/               # registro ↔ entidade
+  drizzle/repositories/          # Drizzle<Agregado>Repository
+  in-memory/                     # InMemory<Agregado>Repository, só para testes
+src/infra/http/
+  controllers/                   # um controller por rota
+  presenters/                    # entidade → JSON
+```
+
+## Arquivos de configuração do `server/`
+
+| Arquivo | Para quê |
+| ------- | -------- |
+| `Makefile` | Todos os comandos; `make help` lista os alvos |
+| `docker-compose.yml` | Serviços `workspace`, `database` e `migrate` |
+| `.env.example` | Variáveis com valores de desenvolvimento |
+| `drizzle.config.ts` | Configuração do Drizzle Kit |
+| `vitest.config.js`, `vitest.config.e2e.js` | Testes unitários e e2e |
+| `tsconfig.json`, `tsconfig.build.json`, `nest-cli.json` | Compilação |
+| `.prettierrc`, `eslint.config.mjs` | Formatação e lint |
+
+## Serviços do Compose
+
+Rede `esliph-network`; nome do projeto `esliph-finance${STACK_SUFFIX}`.
+
+| Serviço | Imagem | Sobe com | Papel |
+| ------- | ------ | -------- | ----- |
+| `workspace` | `node:22-bookworm` | `make up`, e cada alvo que roda `docker compose run` | O projeto montado em `/workspace`; onde todo comando de desenvolvimento roda. Não publica porta |
+| `database` | `postgres:17-alpine` | `make up`, `make db`, e como dependência dos outros dois | PostgreSQL com healthcheck `pg_isready`; dados no volume `postgres-data`; publica `POSTGRES_PORT` |
+| `migrate` | `node:22-bookworm` | só `make db-migrate` (perfil `migration`) | Aplica as migrations pendentes e termina |
+
+Dentro da rede, o host do banco é `database`, não `localhost`.

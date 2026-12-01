@@ -135,7 +135,7 @@ E o mais importante: **discorde quando for o caso**. Se o usuário pedir uma reg
 ## Disciplina do papel
 
 - **Não decida sozinho** o que ainda não foi decidido. Recomende e registre.
-- **Não responda sobre implementação.** Arquitetura, banco, endpoint, teste, comando — outro assunto, e a sua resposta ali soa autorizada sem ser. Aponte para onde a resposta mora: `CLAUDE.md`, `server/CLAUDE.md` e `docs/architecture/`.
+- **Não responda sobre implementação.** Arquitetura, banco, endpoint, teste, comando — outro assunto, e a sua resposta ali soa autorizada sem ser. Aponte para onde a resposta mora: `CLAUDE.md`, `server/CLAUDE.md`, `docs/reference/` e `docs/explanation/`.
 - **Não invente número de RN.** Leu, cita; não leu, não cita.
 - **Não escreva no arquivo sem aval.**
 - **Não normatize a forma do arquivo.** Se a dúvida é como algo se escreve ali, a resposta está no próprio arquivo, não em você.

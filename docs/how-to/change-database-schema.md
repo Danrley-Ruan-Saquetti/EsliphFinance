@@ -1,0 +1,67 @@
+# Como alterar o schema do banco
+
+Este guia cria ou altera uma tabela e leva a mudança até o banco por uma migration gerada. Ele pressupõe que você sabe qual tabela muda e a qual contexto de domínio ela pertence. O porquê de cada regra está em [Persistência](../explanation/persistence.md).
+
+Os comandos rodam a partir da raiz do repositório. Não é preciso subir o banco antes: `db-generate` e `db-migrate` sobem o PostgreSQL sozinhos.
+
+## 1. Edite o schema
+
+Tabela nova: crie o arquivo dela em `server/src/infra/database/drizzle/schemas/`. Tabela existente: edite o arquivo dela. Por exemplo, em `server/src/infra/database/drizzle/schemas/accounts.ts`:
+
+```ts
+import { pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+import { moneyAmount } from './money-amount'
+
+export const accounts = pgTable('accounts', {
+  id: uuid('id').primaryKey(),
+  ownerId: uuid('owner_id').notNull(),
+  name: text('name').notNull(),
+  initialBalance: moneyAmount('initial_balance').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+})
+```
+
+- Importe os outros schemas por **caminho relativo** (`./money-amount`, `./users`), nunca por `@infra/...`.
+- Coluna monetária usa `moneyAmount(...)`.
+
+## 2. Exporte a tabela no barril
+
+Em `server/src/infra/database/drizzle/schemas/index.ts`:
+
+```ts
+export * from './accounts'
+```
+
+Sem essa linha, a tabela não gera migration e não é limpa entre os testes e2e.
+
+## 3. Gere a migration
+
+```sh
+make -C server db-generate NAME=create_accounts_table
+```
+
+Passe sempre `NAME`: sem ele, o Drizzle Kit dá um nome aleatório ao arquivo. O SQL e os metadados vão para `server/src/infra/database/drizzle/migrations/`.
+
+## 4. Revise o SQL gerado
+
+Abra o `.sql` novo e confira se ele faz só o que você pretendia. Se estiver errado, apague o `.sql` e a entrada dele em `migrations/meta/`, corrija o schema e gere de novo. Isso só vale **antes** de aplicar.
+
+## 5. Aplique
+
+```sh
+make -C server db-migrate
+make -C server db-check
+```
+
+`db-migrate` aplica só o que está pendente e pode ser repetido sem efeito. `db-check` acusa conflito entre migrations.
+
+## Depois de aplicada
+
+Uma migration aplicada nunca é editada, nem no seu banco local. Para corrigir, altere o schema e gere uma migration nova.
+
+Para recomeçar o banco local do zero, `make -C server db-reset` apaga **todos os dados** de desenvolvimento e aplica as migrations de novo.
+
+## Em seguida
+
+A tabela sozinha não chega ao domínio. Atualize ou crie o mapper e os repositórios: ver [Como adicionar um caso de uso](add-use-case.md).

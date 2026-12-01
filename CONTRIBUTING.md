@@ -22,7 +22,8 @@
 | Por que foi feito assim                   | `docs/adr/`                  |
 | O que ainda não foi decidido              | `docs/open-decisions.md`     |
 | O que se aceitou dever                    | `docs/decisions/debt/`       |
-| O que está construído                     | `docs/architecture/`         |
+| O que está construído                     | `docs/reference/`, `docs/explanation/` |
+| Como se faz X no código                   | `docs/how-to/`, `docs/tutorials/` |
 | Quando está pronto                        | `docs/definition-of-done.md` |
 
 Nenhuma dessas respostas é copiada para outro lugar. O plugin `kanon` decide em

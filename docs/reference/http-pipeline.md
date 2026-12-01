@@ -1,0 +1,96 @@
+# Pipeline HTTP
+
+> **Cobre** `server/src/infra/http`, `server/src/infra/auth`, `server/src/main.ts` · **Requisitos** RNF-0005 · RNF-0007
+
+## Rotas
+
+| Método e caminho | Controller | Resposta | Marcada `@Public()` |
+| ---------------- | ---------- | -------- | ------------------- |
+| `GET /status` | `HealthController` | `200 {"status":true}` | sim |
+
+Não há prefixo de versão nem prefixo global nas rotas.
+
+## Registros globais
+
+| Registro | Onde | Efeito |
+| -------- | -------- | ------ |
+| `APP_FILTER` → `AllExceptionsFilter` | `infra/http/http.module.ts` | Toda exceção vira o corpo descrito em [Erros da API](api-errors.md) |
+| Cadeia de middlewares em `forRoutes('*')` | `infra/http/http.module.ts` | Os quatro middlewares abaixo rodam em toda rota |
+| `EnvModule` com `@Global()` | `infra/env/env.module.ts` | `EnvService` é injetável em qualquer módulo |
+
+Não há `APP_GUARD`, `APP_PIPE` nem `APP_INTERCEPTOR`.
+
+## Middlewares, em ordem de execução
+
+| # | Middleware | Comportamento |
+| - | ---------- | ------------- |
+| 1 | `CorsMiddleware` | Aplica a política de CORS (tabela abaixo) e responde ao preflight |
+| 2 | `SecurityHeadersMiddleware` | Aplica os headers de segurança (tabela abaixo) |
+| 3 | `RequestIdMiddleware` | Usa o `x-request-id` da requisição, sem espaços nas pontas, ou gera um UUID se ele faltar ou for vazio; grava o valor no header da requisição e no da resposta |
+| 4 | `HttpsRedirectMiddleware` | Com `ENFORCE_HTTPS=true` e requisição insegura, responde **308** para `https://<host><url>`; sem header `Host`, lança `InsecureTransportError` (403) |
+
+O `HttpsRedirectMiddleware` considera a requisição segura pelo primeiro valor de `x-forwarded-proto` (`https`, sem diferenciar maiúsculas). Sem esse header, usa `request.secure`.
+
+## CORS
+
+| Opção | Valor |
+| ----- | ----- |
+| Origens | `*` se `CORS_ORIGINS` contém `*`; senão a lista de `CORS_ORIGINS` |
+| Métodos | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` |
+| Headers aceitos | `Content-Type`, `Authorization`, `x-request-id` |
+| Headers expostos | `x-request-id` |
+| Credenciais | desabilitadas (`credentials: false`) |
+| Cache do preflight | 86400 s (24 h) |
+
+## Headers de segurança
+
+Aplicados pelo helmet em toda resposta. As linhas marcadas **configurado** vêm de `security-headers-middleware.ts`; as demais são padrões do helmet.
+
+| Header | Valor | Origem |
+| ------ | ----- | ------ |
+| `Content-Security-Policy` | `default-src 'none';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'none';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests` | **configurado** (`default-src` e `frame-ancestors`), demais diretivas padrão |
+| `X-Frame-Options` | `DENY` | **configurado** |
+| `Referrer-Policy` | `no-referrer` | **configurado** |
+| `Cross-Origin-Resource-Policy` | `same-origin` | **configurado** |
+| `Strict-Transport-Security` | `max-age=<HSTS_MAX_AGE>; includeSubDomains; preload`, só com `ENFORCE_HTTPS=true` | **configurado** |
+| `Cross-Origin-Opener-Policy` | `same-origin` | padrão |
+| `Origin-Agent-Cluster` | `?1` | padrão |
+| `X-Content-Type-Options` | `nosniff` | padrão |
+| `X-DNS-Prefetch-Control` | `off` | padrão |
+| `X-Download-Options` | `noopen` | padrão |
+| `X-Permitted-Cross-Domain-Policies` | `none` | padrão |
+| `X-XSS-Protection` | `0` | padrão |
+| `X-Powered-By` | removido | padrão |
+
+## Validação de entrada
+
+`ZodValidationPipe` em `infra/http/pipes/zod-validation-pipe.ts`, aplicado por parâmetro:
+
+```ts
+@Body(new ZodValidationPipe(createAccountBodySchema)) body: CreateAccountBody
+```
+
+| Comportamento | Detalhe |
+| ------------- | ------- |
+| Saída | O valor devolvido pelo schema, com as transformações aplicadas |
+| Falha | Lança `ValidationError` com um item em `details` por problema |
+| Idioma das mensagens | Locale português do Zod (`z.locales.pt()`) |
+
+| Schema compartilhado | Arquivo | Aceita | Devolve |
+| -------------------- | ------- | ------ | ------- |
+| `moneySchema` | `infra/http/schemas/money-schema.ts` | inteiro (centavos) | `Money` |
+
+## Autenticação
+
+| Peça | Arquivo | Comportamento |
+| ---- | ------- | ------------- |
+| `@Public()` | `infra/auth/public-decorator.ts` | Grava o metadado `public-route = true` na rota; nenhum código lê esse metadado nesta versão |
+| `@CurrentUser()` | `infra/auth/current-user-decorator.ts` | Devolve `request.user` (`{ id: string }`); lança `UnauthenticatedError` se ele não existir |
+
+Nenhum código preenche `request.user` nesta versão, então uma rota que use `@CurrentUser()` responde sempre 401.
+
+## Presenters
+
+| Presenter | Entrada | Saída |
+| --------- | ------- | ----- |
+| `MoneyPresenter.toHTTP` | `Money` | `{ "amountInCents": 123456, "formatted": "1234.56" }` |

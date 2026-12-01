@@ -1,0 +1,74 @@
+# Erros da API
+
+> **Cobre** `server/src/infra/http/errors`, `server/src/infra/http/filters/all-exceptions-filter.ts`
+
+Toda resposta de erro tem o mesmo corpo, produzido pelo `AllExceptionsFilter`.
+
+## Corpo
+
+```json
+{
+  "statusCode": 422,
+  "code": "VALIDATION_FAILED",
+  "message": "Falha na validação",
+  "details": [{ "field": "name", "message": "Tipo inválido: esperado string, recebido undefined" }],
+  "path": "/accounts",
+  "timestamp": "2026-12-01T12:00:00.000Z",
+  "requestId": "6d0f1a1e-2b6b-4a5f-9a0e-2f2b0e7d51c3"
+}
+```
+
+| Campo | Tipo | Presença | Conteúdo |
+| ----- | ---- | -------- | -------- |
+| `statusCode` | `number` | sempre | Status HTTP da resposta |
+| `code` | `string` | sempre | Código estável em inglês; é o campo que o cliente usa para decidir o que fazer |
+| `message` | `string` | sempre | Texto em português, pronto para exibição |
+| `details` | `{ field, message }[]` | só em `VALIDATION_FAILED` | Um item por problema de validação |
+| `details[].field` | `string` | | Caminho do campo (`creditCard.limit`); quando o problema não é de um campo, a origem do valor (`body`, `query`, `param`) |
+| `details[].message` | `string` | | Texto em português |
+| `path` | `string` | sempre | URL da requisição |
+| `timestamp` | `string` (ISO 8601) | sempre | Momento da resposta |
+| `requestId` | `string` | sempre | Valor do header `x-request-id`; um UUID novo se a requisição não o tiver |
+
+## Classificação da exceção
+
+O filtro testa nesta ordem e usa a primeira que casar:
+
+| Ordem | Exceção | `statusCode` | `code` | `message` |
+| ----- | ------- | ------------ | ------ | --------- |
+| 1 | `ValidationError` | Pelo mapa abaixo | `VALIDATION_FAILED` | `Falha na validação`, com `details` |
+| 2 | Subclasse de `BaseError` | Pelo mapa abaixo | O `code` do erro | A mensagem do erro |
+| 3 | `HttpException` do Nest, status < 500 | O da exceção | Nome do status (`NOT_FOUND`); `HTTP_ERROR` se o status não tiver nome | A mensagem do Nest, em inglês (`Cannot GET /nao-existe`) |
+| 4 | `HttpException` do Nest, status ≥ 500 | O da exceção | Nome do status | `Erro interno do servidor` |
+| 5 | Qualquer outra | 500 | `INTERNAL_SERVER_ERROR` | `Erro interno do servidor` |
+
+Respostas com status ≥ 500 geram um log de erro com método, caminho, status, `requestId` e stack. Respostas 4xx não são logadas.
+
+## Mapa `code` → status
+
+Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora do mapa responde **400**.
+
+| `code` | Status | Lançado por |
+| ------ | ------ | ----------- |
+| `VALIDATION_FAILED` | 422 | `ValidationError`, no `ZodValidationPipe` |
+| `INVARIANT_VIOLATION` | 422 | `InvariantError`, em entidade ou Value Object |
+| `UNAUTHENTICATED` | 401 | `UnauthenticatedError`, no `@CurrentUser()` |
+| `INVALID_CREDENTIALS` | 401 | Nenhum código nesta versão |
+| `INVALID_REFRESH_TOKEN` | 401 | Nenhum código nesta versão |
+| `RESOURCE_NOT_FOUND` | 404 | `ResourceNotFoundError` |
+| `NOT_ALLOWED` | 403 | `NotAllowedError` |
+| `INSECURE_TRANSPORT` | 403 | `InsecureTransportError`, no `HttpsRedirectMiddleware` |
+| `EMAIL_ALREADY_IN_USE` | 409 | Nenhum código nesta versão |
+| `TRANSACTION_STATUS_CONFLICT` | 409 | Nenhum código nesta versão |
+
+## Classes de erro
+
+| Classe | Arquivo | `code` | Mensagem padrão |
+| ------ | ------- | ------ | --------------- |
+| `BaseError` (abstrata) | `src/core/errors/base-error.ts` | definido pela subclasse | — |
+| `InvariantError` | `src/core/errors/invariant-error.ts` | `INVARIANT_VIOLATION` | nenhuma; a mensagem é obrigatória |
+| `ResourceNotFoundError` | `src/core/errors/resource-not-found-error.ts` | `RESOURCE_NOT_FOUND` | `Registro não encontrado` |
+| `NotAllowedError` | `src/core/errors/not-allowed-error.ts` | `NOT_ALLOWED` | `Operação não permitida` |
+| `UnauthenticatedError` | `src/infra/auth/errors/unauthenticated-error.ts` | `UNAUTHENTICATED` | `Autenticação necessária` |
+| `ValidationError` | `src/infra/http/errors/validation-error.ts` | `VALIDATION_FAILED` | `Falha na validação` |
+| `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |

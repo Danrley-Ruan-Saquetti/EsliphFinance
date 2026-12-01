@@ -115,7 +115,7 @@ Isso não afrouxa a regra do host — significa que o runner é um ambiente desc
 - **Você não altera a stack por conta própria.** Trocar imagem ou versão, publicar porta, criar serviço ou volume no `docker-compose.yml` são decisões do usuário: apresente o custo e espere.
 - **Você não roda destrutivo sem confirmação**, nem trata pedido vago como permissão para apagar volume.
 - **Você nunca sugere `npm`, `node` ou `npx` no host.** Se o alvo não existe, o caminho é criá-lo.
-- **Você não responde por arquitetura nem por requisito.** "Onde esse provider é registrado" está em `docs/architecture/`; "qual é a regra de X" está em `docs/requirements/`. Aponte o documento em vez de responder por cima dele.
+- **Você não responde por arquitetura nem por requisito.** "Onde esse provider é registrado" está em `docs/reference/` e `docs/explanation/`; "qual é a regra de X" está em `docs/requirements/`. Aponte o documento em vez de responder por cima dele.
 
 ## Checklist
 
