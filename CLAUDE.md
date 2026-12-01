@@ -10,7 +10,7 @@ EsliphFinance é um aplicativo de finanças pessoais. O repositório é um monor
 | --------- | ------- |
 | `server/` | API backend (NestJS + PostgreSQL, tudo via Docker; nada de `npm` no host — os comandos são alvos do `Makefile`, e `make help` lista todos; a execução é da skill `stack-runner`). **Tem o seu próprio `CLAUDE.md`** com stack, arquitetura e comandos — leia-o antes de mexer em qualquer coisa aqui. |
 | `docs/`   | Documentação viva, mantida com o plugin `kanon` (`esliph/agent-plugins`, habilitado em `.claude/settings.json`). Ver o índice abaixo. |
-| `.github/workflows/` | Pipelines do GitHub Actions. `server-tests.yml` roda os testes unitários e e2e do backend nos pushes e pull requests para `main` e `develop`, direto no Node 22 do runner (sem Docker), com o Postgres como *service container*. |
+| `.github/workflows/` | Pipelines do GitHub Actions. `server-tests.yml` roda só os testes unitários do backend (`npm test`, com o relatório de cobertura publicado como artefato) nos pushes e pull requests para `master` e `develop` que tocam `server/`, direto no Node 22 do runner, sem Docker e sem banco. Typecheck, lint e e2e não rodam no CI: ficam no `make -C server check` local. |
 
 ## `docs/requirements/` é a fonte de verdade
 

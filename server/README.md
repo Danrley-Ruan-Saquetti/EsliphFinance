@@ -237,7 +237,7 @@ make db-reset                             # recria o banco do zero e migra (APAG
 
 O SQL gerado e os metadados ficam em `src/infra/database/drizzle/migrations/` e são versionados. O Drizzle registra o que já foi aplicado na tabela `drizzle.__drizzle_migrations`, então `make db-migrate` é idempotente.
 
-`make db-migrate` roda pelo serviço `migrate` do `docker-compose.yml` (perfil `migration`), que espera o Postgres ficar saudável antes de executar — o mesmo caminho usado pelo CI antes dos testes e2e.
+`make db-migrate` roda pelo serviço `migrate` do `docker-compose.yml` (perfil `migration`), que espera o Postgres ficar saudável antes de executar.
 
 ### Mappers e repositórios
 

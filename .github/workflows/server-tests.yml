@@ -3,14 +3,14 @@ name: Server Tests
 on:
   push:
     branches:
-      - main
+      - master
       - develop
     paths:
       - "server/**"
       - ".github/workflows/server-tests.yml"
   pull_request:
     branches:
-      - main
+      - master
       - develop
     paths:
       - "server/**"

@@ -7,7 +7,7 @@ description: Use quando o pedido for rodar o gate completo do backend (typecheck
 
 ## Overview
 
-O gate de fechamento deste backend já existe como um passo só: checagem de tipos, lint, testes unitários e testes e2e, nessa ordem, parando no primeiro que falhar. É o comportamento certo e é o que o CI cobra. O custo é que roda tudo em série num único processo — o e2e é o mais lento de todos e só começa depois que os outros três terminaram.
+O gate de fechamento deste backend já existe como um passo só: checagem de tipos, lint, testes unitários e testes e2e, nessa ordem, parando no primeiro que falhar. É o comportamento certo. O custo é que roda tudo em série num único processo — o e2e é o mais lento de todos e só começa depois que os outros três terminaram.
 
 Esta skill não substitui esse gate: ela decide **agrupar e paralelizar** a mesma checagem em três subagentes independentes e agregar o resultado no fim. Você troca o fail-fast (para no primeiro erro) por tempo de parede menor — o grupo mais lento passa a determinar a duração total, em vez da soma de todos.
 

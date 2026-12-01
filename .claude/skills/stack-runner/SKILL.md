@@ -77,7 +77,7 @@ Três classes, e confundi-las é a maior parte dos erros:
 
 **Vou rodar e2e pela primeira vez, ou depois de uma migration nova** → `db-migrate` e então `test-e2e`. Os e2e batem no banco real com o schema já aplicado; sem migrar, quebram em tabela inexistente e a mensagem não diz que o problema é esse.
 
-**Estou fechando uma tarefa** → `check`. É exatamente o que o CI cobra, e roda os quatro passos em ordem: um `typecheck` vermelho evita esperar os e2e para descobrir que não compila.
+**Estou fechando uma tarefa** → `check`. Roda os quatro passos em ordem: um `typecheck` vermelho evita esperar os e2e para descobrir que não compila.
 
 **Adicionei uma dependência** → `add PKG=` ou `add-dev PKG=`, e confira que `package-lock.json` entrou no commit: o CI usa `npm ci`, que falha se o lockfile estiver dessincronizado do `package.json`.
 
@@ -105,7 +105,7 @@ Se o comando também precisar existir no CI, ele tem de funcionar **sem o Compos
 
 ## O CI é a exceção deliberada
 
-`.github/workflows/server-tests.yml` roda **sem Docker**: Node 22 pelo `actions/setup-node`, os scripts npm diretos (`npm ci`, `npm test`, `npm run db:migrate`, `npm run test:e2e`) e o Postgres como *service container* do GitHub Actions em `localhost:5432`. Dispara a cada push e pull request para `main` e `develop` que toque em `server/`.
+`.github/workflows/server-tests.yml` roda **sem Docker**: Node 22 pelo `actions/setup-node` e os scripts npm direto. Quais passos ele roda e em que gatilhos está no próprio workflow — leia-o antes de afirmar o que o CI cobra, em vez de confiar numa descrição dele.
 
 Isso não afrouxa a regra do host — significa que o runner é um ambiente descartável onde o container não agrega. A consequência prática é a de sempre: **todo alvo tem um script npm equivalente por trás**, e é esse script que o CI chama. Ao criar um, verifique se ele depende de algo que só existe no Compose (o host `database`, um volume, um perfil) e ajuste antes que o pipeline descubra por você.
 
