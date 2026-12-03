@@ -3,7 +3,7 @@ id: grupos-de-contas
 title: Grupos de Contas e os tipos Padrão e Cartão de Crédito
 type: concept
 surface: app
-tags: [grupo de contas, grupos, tipo do grupo, padrão, cartão de crédito, organizar contas, excluir grupo]
+tags: [grupo de contas, grupos, tipo do grupo, padrão, cartão de crédito, organizar contas, excluir grupo, nome repetido]
 entities: [Grupo de Contas, Tipo do Grupo de Contas, Conta]
 language: pt-BR
 ---
@@ -23,7 +23,7 @@ No EsliphFinance, toda Conta pertence a um Grupo de Contas. O tipo do grupo defi
 
 | Campo | Regra |
 | --- | --- |
-| Nome | Obrigatório. |
+| Nome | Obrigatório. Não pode repetir o nome de outro Grupo de Contas seu, mesmo com maiúsculas e minúsculas diferentes. |
 | Tipo | "Padrão" ou "Cartão de Crédito". Quando não é escolhido, o grupo é "Padrão". |
 
 ## Quando o grupo tem Contas

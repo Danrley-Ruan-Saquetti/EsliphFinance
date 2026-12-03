@@ -3,7 +3,7 @@ id: cadastro-de-usuario
 title: Criar a conta de usuário no EsliphFinance
 type: reference
 surface: app
-tags: [cadastro, criar conta, registrar, nome, e-mail, senha, tamanho da senha, e-mail em uso]
+tags: [cadastro, criar conta, registrar, nome, e-mail, senha, tamanho da senha, e-mail em uso, fuso horário]
 entities: [Usuário]
 language: pt-BR
 ---
@@ -19,6 +19,7 @@ Para usar o EsliphFinance, a pessoa cria uma conta de usuário. Todos os registr
 | Nome | Obrigatório. |
 | E-mail | Obrigatório. Cada e-mail só pode ser usado em uma conta de usuário. |
 | Senha | Obrigatória, com no mínimo 8 caracteres. |
+| Fuso horário | Quando não é informado, é "America/Sao_Paulo". É ele que define qual é o dia de hoje para o app. |
 
 ## Quando o e-mail já está em uso
 

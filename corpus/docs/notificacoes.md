@@ -3,8 +3,8 @@ id: notificacoes
 title: Notificações do EsliphFinance
 type: concept
 surface: app
-tags: [notificação, notificações, aviso, alerta, lembrete, vencimento da fatura, transações do dia, orçamento estourado]
-entities: [Fatura, Transação, Orçamento]
+tags: [notificação, notificações, aviso, alerta, lembrete, vencimento da fatura, transações do dia, orçamento estourado, meta atingida]
+entities: [Fatura, Transação, Orçamento, Meta]
 language: pt-BR
 ---
 
@@ -14,4 +14,5 @@ O EsliphFinance envia notificações sobre:
 
 - o vencimento das Faturas do cartão de crédito;
 - as Transações "Previstas" do dia;
-- o Orçamento que atingiu o percentual configurado ou foi ultrapassado.
+- o Orçamento que atingiu o percentual configurado ou foi ultrapassado;
+- a Meta cujo progresso atingiu o valor alvo.

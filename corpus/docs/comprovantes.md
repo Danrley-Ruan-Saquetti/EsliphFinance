@@ -11,3 +11,5 @@ language: pt-BR
 # Anexar comprovantes às Transações
 
 No EsliphFinance, é possível anexar comprovantes a uma Transação. Uma Transação pode ter anexos.
+
+Quando a Transação é excluída, os anexos dela também são excluídos.

@@ -17,7 +17,11 @@ No EsliphFinance, toda Transação tem uma situação: "Prevista" ou "Efetivada"
 - Uma Transação com data futura é criada como "Prevista".
 - Uma Transação com data de hoje ou anterior é criada como "Efetivada".
 
-A pessoa pode configurar outro padrão.
+A pessoa pode configurar que as Transações com data de hoje ou anterior também sejam criadas como "Prevista".
+
+Uma Transação com data futura não pode estar "Efetivada".
+
+O dia de hoje é o do fuso horário da conta de usuário.
 
 ## Saldo e saldo projetado
 

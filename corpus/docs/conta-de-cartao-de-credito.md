@@ -28,4 +28,4 @@ Quando o mês não tem o dia informado, por exemplo o dia 31 em um mês de 30 di
 
 A Conta de cartão de crédito não tem saldo. Ela é controlada pelo limite e pelas Faturas.
 
-O limite disponível é o limite menos as Faturas em aberto e menos os lançamentos que ainda não entraram em nenhuma Fatura.
+O limite disponível é o limite menos o saldo devedor da Fatura "Aberta", das Faturas fechadas que ainda não venceram e das parcelas que já foram atribuídas a Faturas futuras. O saldo devedor de uma Fatura é o valor total dela menos os pagamentos já feitos.
