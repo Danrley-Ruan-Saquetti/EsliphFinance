@@ -59,3 +59,11 @@
 ## RF-0015 — O sistema deve emitir notificações ao usuário.
 
 - **status:** active
+
+## RF-0016 — O sistema deve permitir registrar Estornos de Transações.
+
+- **status:** active
+
+## RF-0017 — O sistema deve permitir ajustar o saldo de Contas.
+
+- **status:** active

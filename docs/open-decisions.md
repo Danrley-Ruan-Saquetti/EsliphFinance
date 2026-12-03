@@ -56,3 +56,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 2, com prazo de carência de 30 dias. Ela protege contra a exclusão por engano, que a alternativa 3 torna irreversível, e não retém dados pessoais sem prazo, como faz a alternativa 1. É a convenção dos aplicativos de mercado. A reativação precisa ser uma operação própria, e não uma exceção à RN-0013, para que a autenticação continue recusando o _Usuário_ excluído. A RN-0014 passa a valer apenas durante a carência, e os registros financeiros preservados pela RN-0012 continuam ligados ao _Usuário_ anonimizado.
 
 **Situação**: Aguardando a decisão do responsável pelo produto, que inclui a duração da carência. A alternativa 2 não depende do envio de e-mails: a reativação pode ser feita no próprio aplicativo, com **e-mail** e **senha**.
+
+## DA-0004 — Efetivação automática de Transações Previstas cuja data chegou
+
+- **status:** open
+
+**Contexto**: A situação da _Transação_ é definida na criação (RN-0049, RN-0130), e uma _Transação_ com **data** futura não pode estar "Efetivada" (RN-0131). As parcelas futuras (RN-0064) e as ocorrências de repetição nascem "Previstas", e nenhuma regra diz o que ocorre quando a **data** delas chega: continuam "Previstas" até a efetivação manual (RN-0086). Como o consumo do _Orçamento_ (RN-0070) e o painel (RN-0142, RN-0143) passaram a separar ou somar o previsto, a parcela de março do cartão continuaria aparecendo como "prevista" em abril, e o **saldo** de uma conta "Padrão" não refletiria o débito automático que de fato ocorreu.
+
+**Impacto**: RF-0008, RN-0049, RN-0050, RN-0063, RN-0064, RN-0081, RN-0086, RN-0131, RN-0142, RN-0143.
+
+**Alternativas**:
+
+1. Efetivar automaticamente, na sua **data**, as _Transações_ "Previstas" de _Contas_ de um **grupo** do **tipo** "Cartão de Crédito", mantendo manual a efetivação nas _Contas_ "Padrão".
+2. Efetivar automaticamente, na sua **data**, as _Transações_ "Previstas" de todas as _Contas_.
+3. Manter a efetivação sempre manual, apoiada pela notificação das _Transações_ "Previstas" do dia (RN-0081).
+
+**Recomendação do analista**: Alternativa 1. No cartão, a compra parcelada já aconteceu e a parcela apenas cai na _Fatura_: não há o que confirmar, e exigir efetivação mensal é atrito puro. Na conta "Padrão", a efetivação é justamente o momento em que o usuário confere que o dinheiro saiu, e efetivar sozinho faria o **saldo** mostrar um débito que pode não ter ocorrido. A alternativa 2 erra nesse ponto; a 3 mantém o problema da parcela de cartão eternamente "prevista".
+
+**Situação**: Aguardando a decisão do responsável pelo produto.

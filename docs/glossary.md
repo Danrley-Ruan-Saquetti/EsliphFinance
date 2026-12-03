@@ -7,20 +7,24 @@ A coluna **Nome no código** é o identificador que o código **deve** usar, nã
 | Termo | Definição | Nome no código | Não confundir com | Fonte | Status |
 | --- | --- | --- | --- | --- | --- |
 | Usuário | Pessoa dona de todos os registros do sistema; nenhum registro existe fora de um Usuário | `User` | — | RN-0001, RN-0010 | active |
+| Fuso horário do Usuário | Fuso IANA do Usuário (padrão "America/Sao_Paulo") que define a data atual para as regras de negócio | `timeZone` | Instante técnico, sempre em UTC | RN-0001, RN-0129, ADR-0012 | active |
+| Data de calendário | Dia sem horário, como a data da Transação, que nunca sofre conversão de fuso | `LocalDate` | Instante, que tem horário e é guardado em UTC | RN-0128, ADR-0012 | active |
 | Token de acesso | Credencial de curta duração que autoriza cada requisição | `AccessToken` | Token de renovação, que não autoriza requisição | RN-0004, RN-0005 | active |
 | Token de renovação | Segredo opaco de longa duração que emite um novo Token de acesso sem credencial, e é invalidado a cada uso | `RefreshToken` | Token de acesso; não é JWT | RN-0006, RN-0007, ADR-0008 | active |
 | Exclusão lógica | Remoção que preserva o registro e os vinculados a ele, impedindo autenticação e novo uso do e-mail | `deletedAt` | Arquivamento, que é ocultar da seleção sem remover | RN-0012, RN-0014 | active |
-| Arquivamento | Estado que retira o registro da seleção em novos lançamentos, preservando o histórico e admitindo desarquivamento | `archivedAt` | Exclusão lógica | RN-0024, RN-0025, RN-0083 | active |
+| Arquivamento | Estado que retira o registro da seleção em novos lançamentos, preservando o histórico e admitindo desarquivamento | `archivedAt` | Exclusão lógica | RN-0024, RN-0025, RN-0083, RN-0104, RN-0106 | active |
+| Ação de risco | Operação de efeito amplo ou irreversível, executada só depois da confirmação explícita do Usuário | `RiskyAction` | Exclusão comum, que não exige confirmação explícita | RN-0113, RN-0114 | active |
 | Grupo de Contas | Agrupamento que define a natureza operacional das Contas nele — se têm saldo ou limite e Faturas | `AccountGroup` | Categoria, que classifica lançamento e não conta | RN-0015, RN-0016 | active |
 | Tipo do Grupo de Contas | Classificação do Grupo de Contas em "Padrão" ou "Cartão de Crédito" | `AccountGroupType` | Tipo da Transação; Tipo da repetição | RN-0015 | active |
 | Conta | Onde o dinheiro está: tem saldo quando o grupo é "Padrão", e limite e Faturas quando é "Cartão de Crédito" | `Account` | Cartão de Débito, que é meio de pagamento e não Conta | RN-0018, RN-0022 | active |
 | Cartão de Débito | Meio de pagamento vinculado a uma Conta de grupo "Padrão", cujo uso afeta o saldo dela diretamente | `DebitCard` | Conta; Cartão de crédito, que é Conta de grupo "Cartão de Crédito" | RN-0026, RN-0028 | active |
-| Saldo | Saldo inicial da Conta acrescido das Transações efetivadas vinculadas a ela | `balance` | Saldo projetado; Saldo consolidado; Limite disponível | RN-0021 | active |
+| Saldo | Saldo inicial da Conta acrescido das Transações efetivadas, dos Estornos e dos Ajustes de saldo, e subtraído dos Pagamentos de Fatura debitados nela; pode ser negativo | `balance` | Saldo projetado; Saldo consolidado; Limite disponível | RN-0021 | active |
 | Saldo inicial | Valor declarado no cadastro da Conta, do qual o saldo parte | `initialBalance` | Saldo | RN-0018 | active |
+| Ajuste de saldo | Diferença registrada quando o Usuário informa o saldo real de uma Conta "Padrão", que compõe o saldo sem compor receita, despesa nem Orçamento | `BalanceAdjustment` | Transação, que tem categoria e compõe os totais; Saldo inicial, que o ajuste não reescreve | RN-0132, RN-0134, RN-0135 | active |
 | Saldo projetado | Saldo acrescido das Transações "Previstas" | `projectedBalance` | Saldo, que só conta o efetivado | RN-0050 | active |
 | Saldo consolidado | Soma dos saldos das Contas não arquivadas de grupos "Padrão" | `consolidatedBalance` | Saldo, que é de uma Conta só | RN-0077 | active |
 | Limite | Teto de crédito de uma Conta de grupo "Cartão de Crédito" | `limit` | Saldo, que a Conta de cartão não possui; Valor limite do Orçamento | RN-0019, RN-0022 | active |
-| Limite disponível | Limite subtraído das Faturas em aberto e dos lançamentos ainda não faturados | `availableLimit` | Limite | RN-0023 | active |
+| Limite disponível | Limite subtraído do saldo devedor da Fatura "Aberta", das Faturas fechadas ainda não vencidas e das parcelas atribuídas a Faturas futuras | `availableLimit` | Limite | RN-0023 | active |
 | Dia de fechamento | Dia em que a Fatura para de receber lançamentos, ajustado ao último dia do mês quando não existir | `closingDay` | Dia de vencimento | RN-0019, RN-0020 | active |
 | Dia de vencimento | Dia em que a Fatura precisa ser paga, ajustado ao último dia do mês quando não existir | `dueDay` | Dia de fechamento | RN-0019, RN-0020 | active |
 | Categoria | Classificação hierárquica e obrigatória do lançamento de Receita ou Despesa, e espinha do relatório | `Category` | Tag, que é livre, múltipla e opcional | RN-0029, RN-0042 | active |
@@ -35,14 +39,17 @@ A coluna **Nome no código** é o identificador que o código **deve** usar, nã
 | Reversão | Passagem da Transação de "Efetivada" de volta para "Prevista" | `revert` | Efetivação; Estorno, que é lançamento novo | RN-0087 | active |
 | Valor monetário | Quantia sempre representada como inteiro em centavos, com duas casas apenas na exibição | `Money` | — | RNF-0004, ADR-0003 | active |
 | Fatura | Conjunto dos lançamentos de uma Conta de cartão num período de fechamento, com valor total e data de vencimento | `Invoice` | Conta, que a Fatura não é | RN-0052, RN-0054 | active |
-| Situação da Fatura | Estado da Fatura em "Aberta", "Fechada", "Parcialmente Paga" ou "Paga" | `InvoiceStatus` | Situação da Transação | RN-0055 | active |
+| Situação da Fatura | Estado da Fatura em "Aberta", "Fechada", "Parcialmente Paga" ou "Paga", derivado do fechamento e do saldo devedor | `InvoiceStatus` | Situação da Transação | RN-0055, RN-0090, RN-0092 | active |
+| Saldo devedor | Valor total da Fatura subtraído dos pagamentos realizados; negativo quando o pagamento excede o valor total | `amountDue` | Valor total, que não desconta pagamentos; Saldo, que a Conta de cartão não possui | RN-0091 | active |
+| Saldo anterior | Saldo devedor de uma Fatura vencida que compõe o valor total da Fatura seguinte, como dívida ou crédito, sem constituir Transação | `previousBalance` | Despesa, que já foi registrada na compra | RN-0094 | active |
 | Pagamento de Fatura | Operação própria que debita uma Conta de grupo "Padrão" e abate o saldo devedor da Fatura | `InvoicePayment` | Transferência; Despesa, que já foi registrada na compra | RN-0056, RN-0057 | active |
-| Estorno | Lançamento que abate o valor total da Fatura correspondente | `refund` | Receita, que aumenta o patrimônio; Reversão | RN-0058 | active |
+| Estorno | Devolução, total ou parcial, de uma Transação "Despesa" efetivada, vinculada a ela e na mesma Conta, que abate a despesa na sua data | `Refund` | Receita, que aumenta o patrimônio; Reversão | RN-0058, RN-0095, RN-0099 | active |
 | Repetição | Configuração que faz uma Transação se repetir, do tipo "Padrão" ou "Parcelas" | `Recurrence` | — | RN-0059, RN-0060 | active |
 | Parcelamento | Repetição do tipo "Parcelas", com quantidade definida e diferença de arredondamento na primeira parcela | `Installment` | Repetição "Padrão", que é indefinida e gerada sob demanda | RN-0064, RN-0065 | active |
 | Ocorrência | Instância de uma Repetição "Padrão", gerada sob demanda e persistida só quando editada ou efetivada | `RecurrenceOccurrence` | Parcela, que nasce persistida | RN-0063 | active |
+| Encerramento das repetições | Ação de risco que, de uma vez, fixa a data final das Repetições "Padrão" de uma Conta e exclui as suas parcelas "Previstas" futuras | `endAccountRecurrences` | Arquivamento da Conta, que o encerramento apenas destrava | RN-0110, RN-0111, RN-0112 | active |
 | Escopo de edição da série | Alcance de uma edição ou exclusão de Ocorrência: "Somente esta", "Esta e as futuras" ou "Todas" | `RecurrenceEditScope` | — | RN-0066, RN-0067 | active |
-| Orçamento | Valor limite de gasto de uma Categoria e suas subcategorias num período, com alerta configurável | `Budget` | Meta, que acumula em vez de limitar | RN-0069, RN-0070 | active |
-| Meta | Valor alvo a acumular numa Conta vinculada, com data alvo opcional | `Goal` | Orçamento | RN-0073, RN-0074 | active |
+| Orçamento | Valor limite mensal de gasto de uma Categoria e suas subcategorias, repetido a cada mês a partir do mês de início, sem acumular sobra nem estouro, com alerta configurável | `Budget` | Meta, que acumula em vez de limitar | RN-0069, RN-0070, RN-0120, RN-0124 | active |
+| Meta | Valor alvo a acumular numa Conta vinculada de grupo "Padrão", exclusiva dela, com data alvo opcional | `Goal` | Orçamento | RN-0073, RN-0074, RN-0125, RN-0126 | active |
 | Lançamento Favorito | Dados pré-preenchidos de uma Transação, guardados para registro rápido | `FavoriteEntry` | Transação, que o Lançamento Favorito apenas gera | RN-0075, RN-0076 | active |
 | Projeção de fluxo de caixa | Previsão que considera as Transações "Previstas" e as ocorrências futuras das Repetições | `CashFlowProjection` | Saldo consolidado, que é do presente | RN-0079 | active |

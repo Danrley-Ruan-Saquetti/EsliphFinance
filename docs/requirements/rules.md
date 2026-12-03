@@ -2,7 +2,7 @@
 
 ## Usuários
 
-### RN-0001 — O cadastro do _Usuário_ deve conter o **nome**, o **e-mail** e a **senha**.
+### RN-0001 — O cadastro do _Usuário_ deve conter o **nome**, o **e-mail**, a **senha** e o **fuso horário** (Default: "America/Sao_Paulo").
 
 - **status:** active
 
@@ -58,6 +58,16 @@
 
 - **status:** active
 
+## Datas e fuso horário
+
+### RN-0128 — A **data** da _Transação_ e a do _Estorno_ são datas de calendário, sem horário.
+
+- **status:** active
+
+### RN-0129 — A data atual considerada pelas regras de negócio é a do **fuso horário** do _Usuário_.
+
+- **status:** active
+
 ## Grupos de Contas
 
 ### RN-0015 — Os _Grupos de Contas_ podem ser do **tipo** "Padrão" ou "Cartão de Crédito".
@@ -76,6 +86,10 @@
 
 - **status:** active
 
+### RN-0138 — O **nome** do _Grupo de Contas_ deve ser único entre os _Grupos de Contas_ do _Usuário_, sem distinção entre maiúsculas e minúsculas.
+
+- **status:** active
+
 ## Contas
 
 ### RN-0018 — O cadastro da _Conta_ deve conter o **nome**, o **grupo** (referente à _Grupo de Contas_), o **saldo inicial** (Default: 0), o **ícone** e a **cor**.
@@ -90,7 +104,7 @@
 
 - **status:** active
 
-### RN-0021 — O **saldo** de uma _Conta_ é o **saldo inicial** acrescido das _Transações_ efetivadas vinculadas a ela.
+### RN-0021 — O **saldo** de uma _Conta_ é o **saldo inicial** acrescido das _Transações_ efetivadas vinculadas a ela, dos _Estornos_ e dos **ajustes de saldo**, e subtraído dos **pagamentos** de _Fatura_ debitados nela.
 
 - **status:** active
 
@@ -98,15 +112,71 @@
 
 - **status:** active
 
-### RN-0023 — O **limite disponível** de uma _Conta_ do **tipo** "Cartão de Crédito" é o **limite** subtraído das _Faturas_ em aberto e dos lançamentos ainda não faturados.
+### RN-0023 — O **limite disponível** de uma _Conta_ do **tipo** "Cartão de Crédito" é o **limite** subtraído do **saldo devedor** da _Fatura_ "Aberta", das _Faturas_ fechadas ainda não vencidas e das parcelas atribuídas a _Faturas_ futuras.
 
 - **status:** active
 
-### RN-0024 — A _Conta_ não pode ser excluída quando possuir _Transações_ vinculadas, podendo ser arquivada.
+### RN-0024 — A _Conta_ não pode ser excluída quando possuir _Transações_, **pagamentos** de _Fatura_, **ajustes de saldo**, _Cartões de Débito_ ou _Metas_ vinculados, podendo ser arquivada.
 
 - **status:** active
 
 ### RN-0025 — A _Conta_ arquivada não deve ser exibida para seleção em novos lançamentos, preservando o histórico existente.
+
+- **status:** active
+
+### RN-0106 — A _Conta_ arquivada pode ser desarquivada, voltando a ser exibida para seleção em novos lançamentos.
+
+- **status:** active
+
+### RN-0107 — A _Conta_ de um **grupo** do **tipo** "Padrão" só pode ser arquivada com **saldo** igual a zero.
+
+- **status:** active
+
+### RN-0108 — A _Conta_ de um **grupo** do **tipo** "Cartão de Crédito" só pode ser arquivada quando o **limite disponível** for igual ao **limite**.
+
+- **status:** active
+
+### RN-0109 — A _Conta_ não pode ser arquivada enquanto possuir _Transações_ "Previstas" ou repetições do **tipo** "Padrão" sem **data final** ou com **data final** futura.
+
+- **status:** active
+
+### RN-0110 — O _Usuário_ pode encerrar, em uma única operação, todas as repetições vinculadas a uma _Conta_.
+
+- **status:** active
+
+### RN-0111 — O encerramento das repetições de uma _Conta_ fixa a **data final** das repetições do **tipo** "Padrão" na data da operação.
+
+- **status:** active
+
+### RN-0112 — O encerramento das repetições de uma _Conta_ exclui as parcelas "Previstas" com **data** futura.
+
+- **status:** active
+
+### RN-0113 — O encerramento das repetições de uma _Conta_ é uma **ação de risco**.
+
+- **status:** active
+
+### RN-0132 — O _Usuário_ pode informar o **saldo** real de uma _Conta_ de um **grupo** do **tipo** "Padrão", sendo registrado um **ajuste de saldo** com a diferença em relação ao **saldo** calculado.
+
+- **status:** active
+
+### RN-0133 — O cadastro do **ajuste de saldo** deve conter a **data**, a **conta** (referente à _Conta_) e o **valor** da diferença.
+
+- **status:** active
+
+### RN-0134 — O **ajuste de saldo** não compõe os totais de receita e despesa nos relatórios.
+
+- **status:** active
+
+### RN-0135 — O **ajuste de saldo** não consome _Orçamento_.
+
+- **status:** active
+
+### RN-0136 — O **saldo** de uma _Conta_ de um **grupo** do **tipo** "Padrão" pode ser negativo.
+
+- **status:** active
+
+### RN-0137 — O **nome** da _Conta_ deve ser único entre as _Contas_ do _Usuário_, sem distinção entre maiúsculas e minúsculas.
 
 - **status:** active
 
@@ -121,6 +191,22 @@
 - **status:** active
 
 ### RN-0028 — A _Transação_ realizada por meio de um _Cartão de Débito_ afeta diretamente o **saldo** da **conta vinculada**.
+
+- **status:** active
+
+### RN-0103 — O _Cartão de Débito_ não pode ser excluído quando possuir _Transações_ vinculadas, podendo ser arquivado.
+
+- **status:** active
+
+### RN-0104 — O _Cartão de Débito_ arquivado não deve ser exibido para seleção em novos lançamentos, preservando o histórico existente.
+
+- **status:** active
+
+### RN-0105 — O _Cartão de Débito_ arquivado pode ser desarquivado, voltando a ser exibido para seleção em novos lançamentos.
+
+- **status:** active
+
+### RN-0139 — O **nome** do _Cartão de Débito_ deve ser único entre os _Cartões de Débito_ do _Usuário_, sem distinção entre maiúsculas e minúsculas.
 
 - **status:** active
 
@@ -146,7 +232,7 @@
 
 - **status:** active
 
-### RN-0034 — A _Categoria_ não pode ser excluída quando possuir _Transações_ ou subcategorias vinculadas, podendo ser arquivada.
+### RN-0034 — A _Categoria_ não pode ser excluída quando possuir _Transações_, subcategorias ou _Orçamentos_ vinculados, podendo ser arquivada.
 
 - **status:** active
 
@@ -162,6 +248,10 @@
 
 - **status:** active
 
+### RN-0141 — O **nome** da _Categoria_ deve ser único entre as _Categorias_ do _Usuário_ vinculadas à mesma **categoria**, ou entre as que não possuem **categoria**, sem distinção entre maiúsculas e minúsculas.
+
+- **status:** active
+
 ## Tags
 
 ### RN-0036 — O cadastro de _Tags_ deve conter o **nome**.
@@ -173,6 +263,14 @@
 - **status:** active
 
 ### RN-0038 — As _Tags_ são independentes da hierarquia de _Categorias_.
+
+- **status:** active
+
+### RN-0115 — A exclusão da _Tag_ a remove das _Transações_ que a possuem.
+
+- **status:** active
+
+### RN-0140 — O **nome** da _Tag_ deve ser único entre as _Tags_ do _Usuário_, sem distinção entre maiúsculas e minúsculas.
 
 - **status:** active
 
@@ -218,7 +316,15 @@
 
 - **status:** active
 
-### RN-0049 — A _Transação_ com **data** futura é criada como "Prevista" e a _Transação_ com **data** igual ou anterior à atual é criada como "Efetivada", podendo o padrão ser configurado pelo usuário.
+### RN-0049 — A _Transação_ com **data** futura é criada como "Prevista", e a _Transação_ com **data** igual ou anterior à atual, como "Efetivada".
+
+- **status:** active
+
+### RN-0130 — O _Usuário_ pode configurar que as _Transações_ com **data** igual ou anterior à atual sejam criadas como "Prevista".
+
+- **status:** active
+
+### RN-0131 — A _Transação_ com **data** futura não pode estar "Efetivada".
 
 - **status:** active
 
@@ -243,6 +349,40 @@
 - **status:** active
 
 ### RN-0089 — A alteração do **tipo** da _Transação_ de ou para "Transferência" não é permitida na edição, sendo necessário excluir e criar um novo lançamento.
+
+- **status:** active
+
+### RN-0101 — A exclusão da _Transação_ é definitiva, removendo também os seus _Estornos_ e **anexos**.
+
+- **status:** active
+
+### RN-0102 — A _Transação_ do **tipo** "Despesa" lançada em uma _Conta_ de um **grupo** do **tipo** "Padrão" pode conter o **cartão de débito** (referente ao _Cartão de Débito_) vinculado a essa _Conta_.
+
+- **status:** active
+
+## Estornos
+
+### RN-0095 — O _Estorno_ é a devolução, total ou parcial, de uma _Transação_ do **tipo** "Despesa", registrado vinculado a ela e na mesma **conta**.
+
+- **status:** active
+
+### RN-0096 — O cadastro do _Estorno_ deve conter a **data**, o **valor** e a **transação estornada** (referente à _Transação_).
+
+- **status:** active
+
+### RN-0097 — O _Estorno_ só pode ser registrado para uma _Transação_ "Efetivada".
+
+- **status:** active
+
+### RN-0098 — A soma dos **valores** dos _Estornos_ de uma _Transação_ não pode ultrapassar o **valor** dela.
+
+- **status:** active
+
+### RN-0099 — O _Estorno_ abate o total de despesas da **categoria** da _Transação_ estornada no período da sua **data**, não compondo o total de receitas.
+
+- **status:** active
+
+### RN-0100 — O _Estorno_ abate o consumo do _Orçamento_ da **categoria** da _Transação_ estornada no período da sua **data**.
 
 - **status:** active
 
@@ -272,7 +412,27 @@
 
 - **status:** active
 
-### RN-0058 — O estorno lançado em uma _Conta_ do **tipo** "Cartão de Crédito" abate o **valor total** da _Fatura_ correspondente.
+### RN-0058 — O _Estorno_ de uma _Transação_ lançada em uma _Conta_ do **tipo** "Cartão de Crédito" abate o **valor total** da _Fatura_ cujo período contém a **data** do _Estorno_.
+
+- **status:** active
+
+### RN-0090 — A _Fatura_ permanece "Aberta" até o **dia de fechamento** do seu **período**, passando a "Fechada" no dia seguinte.
+
+- **status:** active
+
+### RN-0091 — O **saldo devedor** da _Fatura_ é o **valor total** subtraído dos **pagamentos** realizados.
+
+- **status:** active
+
+### RN-0092 — A _Fatura_ fechada é "Paga" quando o **saldo devedor** for igual ou inferior a zero, e "Parcialmente Paga" quando houver **pagamento** e o **saldo devedor** for positivo.
+
+- **status:** active
+
+### RN-0093 — Os lançamentos atribuídos a uma _Fatura_ fechada podem ser incluídos, alterados ou excluídos, sendo o **valor total** e a **situação** da _Fatura_ recalculados.
+
+- **status:** active
+
+### RN-0094 — O **saldo devedor** de uma _Fatura_ vencida, positivo ou negativo, compõe o **valor total** da _Fatura_ seguinte como **saldo anterior**, sem constituir uma _Transação_.
 
 - **status:** active
 
@@ -320,11 +480,35 @@
 
 ## Orçamentos
 
-### RN-0069 — O cadastro do _Orçamento_ deve conter a **categoria** (referente à _Categoria_), o **período** e o **valor limite**.
+### RN-0069 — O cadastro do _Orçamento_ deve conter a **categoria** (referente à _Categoria_), o **mês de início** e o **valor limite**.
 
 - **status:** active
 
-### RN-0070 — O consumo do _Orçamento_ corresponde às _Transações_ do **tipo** "Despesa" da **categoria** e de suas subcategorias dentro do **período**.
+### RN-0070 — O consumo do _Orçamento_ corresponde às _Transações_ do **tipo** "Despesa", "Efetivadas" e "Previstas", da **categoria** e de suas subcategorias dentro do mês, incluindo as ocorrências das repetições.
+
+- **status:** active
+
+### RN-0119 — O período do _Orçamento_ é o mês do calendário.
+
+- **status:** active
+
+### RN-0120 — O _Orçamento_ se repete a cada mês a partir do **mês de início**.
+
+- **status:** active
+
+### RN-0121 — A alteração do **valor limite** do _Orçamento_ vale a partir do mês corrente, preservando o **valor limite** dos meses anteriores.
+
+- **status:** active
+
+### RN-0122 — O **valor limite** do _Orçamento_ pode ser alterado para um mês específico, sem afetar os demais meses.
+
+- **status:** active
+
+### RN-0123 — Uma _Categoria_ pode possuir no máximo um _Orçamento_.
+
+- **status:** active
+
+### RN-0124 — O valor não consumido ou excedido em um mês do _Orçamento_ não é transferido para o mês seguinte.
 
 - **status:** active
 
@@ -333,6 +517,10 @@
 - **status:** active
 
 ### RN-0072 — O _Orçamento_ deve gerar alerta ao atingir um percentual configurável do **valor limite** e ao ultrapassá-lo.
+
+- **status:** active
+
+### RN-0117 — A exclusão do _Orçamento_ não afeta as _Transações_ da sua **categoria**.
 
 - **status:** active
 
@@ -346,6 +534,18 @@
 
 - **status:** active
 
+### RN-0125 — A **conta vinculada** da _Meta_ deve pertencer a um **grupo** do **tipo** "Padrão".
+
+- **status:** active
+
+### RN-0126 — Uma _Conta_ pode ser a **conta vinculada** de no máximo uma _Meta_.
+
+- **status:** active
+
+### RN-0116 — A exclusão da _Meta_ não afeta a **conta vinculada** nem o seu **saldo**.
+
+- **status:** active
+
 ## Lançamentos Favoritos
 
 ### RN-0075 — O _Lançamento Favorito_ armazena os dados pré-preenchidos de uma _Transação_ para registro rápido.
@@ -356,13 +556,29 @@
 
 - **status:** active
 
+### RN-0118 — A exclusão do _Lançamento Favorito_ não afeta as _Transações_ geradas a partir dele.
+
+- **status:** active
+
 ## Painel e Relatórios
 
 ### RN-0077 — O **saldo consolidado** corresponde à soma dos **saldos** das _Contas_ não arquivadas pertencentes a **grupos** do **tipo** "Padrão".
 
 - **status:** active
 
-### RN-0078 — O painel deve apresentar o **saldo consolidado**, o total de receitas e despesas do período, os gastos por _Categoria_ e a evolução mensal.
+### RN-0078 — O painel deve apresentar o **saldo consolidado**.
+
+- **status:** active
+
+### RN-0142 — O painel deve apresentar o total de receitas e o de despesas do mês selecionado, separando o efetivado do previsto.
+
+- **status:** active
+
+### RN-0143 — O painel deve apresentar os gastos por _Categoria_ do mês selecionado, separando o efetivado do previsto.
+
+- **status:** active
+
+### RN-0144 — O painel deve apresentar a evolução mensal das receitas e das despesas.
 
 - **status:** active
 
@@ -381,5 +597,15 @@
 - **status:** active
 
 ### RN-0082 — O sistema deve notificar o usuário quando um _Orçamento_ atingir o percentual configurado ou for ultrapassado.
+
+- **status:** active
+
+### RN-0127 — O sistema deve notificar o usuário quando o progresso da _Meta_ atingir o **valor alvo**.
+
+- **status:** active
+
+## Ações de risco
+
+### RN-0114 — A **ação de risco** deve exigir a confirmação explícita do _Usuário_ antes de ser executada.
 
 - **status:** active
