@@ -67,3 +67,11 @@
 ## RF-0017 — O sistema deve permitir ajustar o saldo de Contas.
 
 - **status:** active
+
+## RF-0018 — O sistema deve oferecer um assistente que responda dúvidas e execute ações no aplicativo a pedido do Usuário.
+
+- **status:** active
+
+## RF-0019 — O sistema deve permitir conectar Contas a instituições financeiras pelo Open Finance para importar Transações automaticamente.
+
+- **status:** active

@@ -280,7 +280,7 @@
 
 - **status:** active
 
-### RN-0040 — Uma _Transação_ deve conter a **data**, o **valor**, **descrição** (opcional), **conta** (referente à _Conta_), o **tipo** e a **situação**.
+### RN-0040 — Uma _Transação_ deve conter a **data**, o **valor**, **descrição** (opcional), **conta** (referente à _Conta_), o **tipo**, a **situação** e a **origem**.
 
 - **status:** active
 
@@ -288,7 +288,7 @@
 
 - **status:** active
 
-### RN-0042 — As _Transações_ do **tipo** "Receita" e "Despesa" devem conter a **categoria** (referente à _Categoria_), cuja **natureza** deve ser compatível com o **tipo** da _Transação_.
+### RN-0042 — As _Transações_ do **tipo** "Receita" e "Despesa" devem conter a **categoria** (referente à _Categoria_), cuja **natureza** deve ser compatível com o **tipo** da _Transação_, exceto a _Transação_ importada "A classificar".
 
 - **status:** active
 
@@ -352,11 +352,19 @@
 
 - **status:** active
 
-### RN-0101 — A exclusão da _Transação_ é definitiva, removendo também os seus _Estornos_ e **anexos**.
+### RN-0101 — A exclusão da _Transação_ é definitiva, removendo também os seus _Estornos_ e **anexos**, exceto a da _Transação_ de **origem** "Open Finance".
 
 - **status:** active
 
 ### RN-0102 — A _Transação_ do **tipo** "Despesa" lançada em uma _Conta_ de um **grupo** do **tipo** "Padrão" pode conter o **cartão de débito** (referente ao _Cartão de Débito_) vinculado a essa _Conta_.
+
+- **status:** active
+
+### RN-0155 — A **origem** da _Transação_ pode ser "Manual", "Assistente" ou "Open Finance".
+
+- **status:** active
+
+### RN-0156 — A **origem** da _Transação_ é definida na criação e não pode ser alterada.
 
 - **status:** active
 
@@ -604,8 +612,132 @@
 
 - **status:** active
 
+### RN-0176 — O sistema deve notificar o usuário 7 dias antes do fim da validade do consentimento de uma conexão.
+
+- **status:** active
+
 ## Ações de risco
 
 ### RN-0114 — A **ação de risco** deve exigir a confirmação explícita do _Usuário_ antes de ser executada.
+
+- **status:** active
+
+## Assistente
+
+### RN-0145 — O assistente responde dúvidas sobre o funcionamento do aplicativo com base na documentação publicada do produto.
+
+- **status:** active
+
+### RN-0146 — O assistente não deve afirmar sobre o funcionamento do aplicativo o que não constar da documentação publicada, informando ao _Usuário_ que não sabe a resposta.
+
+- **status:** active
+
+### RN-0147 — O assistente responde dúvidas sobre os registros do _Usuário_, consultando apenas os registros dos quais ele é dono.
+
+- **status:** active
+
+### RN-0148 — Os valores informados pelo assistente devem ser os calculados pelas regras do sistema.
+
+- **status:** active
+
+### RN-0149 — O assistente não deve recomendar a compra ou a venda de ativos financeiros específicos.
+
+- **status:** active
+
+### RN-0150 — O assistente executa, a pedido do _Usuário_, as operações que o _Usuário_ pode executar no aplicativo, sujeitas às mesmas regras.
+
+- **status:** active
+
+### RN-0151 — A operação que altera registros, solicitada ao assistente, só é executada após a confirmação do _Usuário_ sobre o que será feito.
+
+- **status:** active
+
+### RN-0152 — O assistente não executa **ações de risco**.
+
+- **status:** active
+
+### RN-0153 — O uso do assistente exige o consentimento prévio do _Usuário_ ao envio dos seus dados ao provedor do modelo.
+
+- **status:** active
+
+### RN-0154 — O _Usuário_ pode revogar o consentimento a qualquer momento, desativando o assistente.
+
+- **status:** active
+
+## Open Finance
+
+### RN-0157 — A _Conta_ pode ser conectada a uma conta de instituição financeira pelo Open Finance, mediante consentimento do _Usuário_ na instituição.
+
+- **status:** active
+
+### RN-0158 — A conexão deixa de importar ao fim da validade do consentimento, até que o _Usuário_ o renove.
+
+- **status:** active
+
+### RN-0159 — O _Usuário_ pode desconectar a _Conta_ a qualquer momento, preservando as _Transações_ já importadas.
+
+- **status:** active
+
+### RN-0160 — Ao conectar a _Conta_, o _Usuário_ escolhe a data inicial da importação, sendo a data da conexão o padrão.
+
+- **status:** active
+
+### RN-0161 — As movimentações da conta conectada são importadas como _Transações_ "Efetivadas" de **origem** "Open Finance".
+
+- **status:** active
+
+### RN-0162 — Ao concluir a primeira importação, é registrado um **ajuste de saldo** com a diferença entre o saldo informado pela instituição e o **saldo** calculado da _Conta_.
+
+- **status:** active
+
+### RN-0163 — A _Transação_ importada recebe a **categoria** que o _Usuário_ atribuiu à última _Transação_ de mesma **descrição** e **tipo**.
+
+- **status:** active
+
+### RN-0164 — A _Transação_ importada sem **categoria** sugerida é registrada sem **categoria**, ficando "A classificar" até que o _Usuário_ a classifique.
+
+- **status:** active
+
+### RN-0165 — As _Transações_ "A classificar" são apresentadas à parte nos totais por _Categoria_.
+
+- **status:** active
+
+### RN-0166 — O **valor**, a **data** e a **conta** da _Transação_ importada não podem ser alterados.
+
+- **status:** active
+
+### RN-0167 — A _Transação_ importada excluída é mantida como ignorada, sem compor **saldo** nem relatórios, e não é importada novamente.
+
+- **status:** active
+
+### RN-0168 — A _Transação_ importada é conciliada com a _Transação_ existente da mesma _Conta_ de mesmo **valor**, mesmo **tipo** e **data** com até 3 dias de diferença, em vez de gerar uma nova _Transação_.
+
+- **status:** active
+
+### RN-0169 — A conciliação com uma _Transação_ "Prevista" a efetiva com a **data** importada.
+
+- **status:** active
+
+### RN-0170 — A _Transação_ conciliada passa a seguir as restrições de edição e de exclusão da _Transação_ importada.
+
+- **status:** active
+
+### RN-0171 — Um débito e um crédito importados de mesmo **valor** e mesma **data**, entre duas _Contas_ conectadas do _Usuário_, são registrados como uma _Transação_ do **tipo** "Transferência".
+
+- **status:** active
+
+### RN-0172 — Um débito importado de uma _Conta_ de um **grupo** do **tipo** "Padrão" e um crédito de pagamento importado de uma _Conta_ do **tipo** "Cartão de Crédito", conectadas, de mesmo **valor** e mesma **data**, são registrados como **pagamento** da _Fatura_.
+
+- **status:** active
+
+### RN-0173 — O débito importado de **valor** igual ao **saldo devedor** de uma _Fatura_ fechada e não vencida do _Usuário_ é registrado como **pagamento** dessa _Fatura_.
+
+- **status:** active
+
+### RN-0174 — O crédito importado em uma _Conta_ do **tipo** "Cartão de Crédito", que não seja pagamento, é registrado como _Estorno_ da _Transação_ do **tipo** "Despesa" da mesma _Conta_ de mesma **descrição** e **valor** igual ou superior, quando houver.
+
+- **status:** active
+
+### RN-0175 — A conciliação pode ser desfeita pelo _Usuário_, restaurando as _Transações_ envolvidas como eram antes dela.
 
 - **status:** active

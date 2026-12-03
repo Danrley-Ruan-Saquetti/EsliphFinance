@@ -61,7 +61,7 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 - **status:** open
 
-**Contexto**: A situação da _Transação_ é definida na criação (RN-0049, RN-0130), e uma _Transação_ com **data** futura não pode estar "Efetivada" (RN-0131). As parcelas futuras (RN-0064) e as ocorrências de repetição nascem "Previstas", e nenhuma regra diz o que ocorre quando a **data** delas chega: continuam "Previstas" até a efetivação manual (RN-0086). Como o consumo do _Orçamento_ (RN-0070) e o painel (RN-0142, RN-0143) passaram a separar ou somar o previsto, a parcela de março do cartão continuaria aparecendo como "prevista" em abril, e o **saldo** de uma conta "Padrão" não refletiria o débito automático que de fato ocorreu.
+**Contexto**: A situação da _Transação_ é definida na criação (RN-0049, RN-0130), e uma _Transação_ com **data** futura não pode estar "Efetivada" (RN-0131). As parcelas futuras (RN-0064) e as ocorrências de repetição nascem "Previstas", e nenhuma regra diz o que ocorre quando a **data** delas chega: continuam "Previstas" até a efetivação manual (RN-0086). Como o consumo do _Orçamento_ (RN-0070) e o painel (RN-0142, RN-0143) passaram a separar ou somar o previsto, a parcela de março do cartão continuaria aparecendo como "prevista" em abril, e o **saldo** de uma conta "Padrão" não refletiria o débito automático que de fato ocorreu. Nas _Contas_ conectadas pelo Open Finance, a conciliação já efetiva a _Transação_ "Prevista" correspondente (RN-0169); esta decisão vale para as _Contas_ não conectadas.
 
 **Impacto**: RF-0008, RN-0049, RN-0050, RN-0063, RN-0064, RN-0081, RN-0086, RN-0131, RN-0142, RN-0143.
 
@@ -74,3 +74,20 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. No cartão, a compra parcelada já aconteceu e a parcela apenas cai na _Fatura_: não há o que confirmar, e exigir efetivação mensal é atrito puro. Na conta "Padrão", a efetivação é justamente o momento em que o usuário confere que o dinheiro saiu, e efetivar sozinho faria o **saldo** mostrar um débito que pode não ter ocorrido. A alternativa 2 erra nesse ponto; a 3 mantém o problema da parcela de cartão eternamente "prevista".
 
 **Situação**: Aguardando a decisão do responsável pelo produto.
+
+## DA-0005 — Forma de acesso ao Open Finance
+
+- **status:** open
+
+**Contexto**: As regras de importação (RF-0019, RN-0157 a RN-0175) supõem acesso aos dados das contas do _Usuário_ pelo Open Finance Brasil. Receber esses dados exige ser instituição participante autorizada pelo Banco Central ou contratar um agregador que o seja. A escolha não muda nenhuma regra de negócio, mas trava a implementação e define custo, prazo e quais instituições ficam disponíveis.
+
+**Impacto**: RF-0019, RNF-0009, RNF-0010, RN-0157, RN-0158, RN-0161.
+
+**Alternativas**:
+
+1. Tornar-se instituição participante do Open Finance, com autorização própria junto ao Banco Central.
+2. Contratar um agregador autorizado, que intermedeia o consentimento e entrega as movimentações por API.
+
+**Recomendação do analista**: Alternativa 2. A autorização própria é um processo regulatório e de certificação desproporcional para um aplicativo de finanças pessoais, e o agregador já resolve o consentimento por redirecionamento à instituição, que é o que a RNF-0010 exige. O custo é a dependência de um fornecedor e a cobrança por conexão, que precisa ser comparada entre os agregadores antes da escolha.
+
+**Situação**: Aguardando a pesquisa de agregadores (cobertura de instituições, preço por conexão, cartão de crédito incluso) e a decisão do responsável pelo produto. A escolha do fornecedor, quando tomada, é registrada como ADR.

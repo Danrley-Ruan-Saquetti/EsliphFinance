@@ -31,3 +31,11 @@
 ## RNF-0008 — Operações que afetam o saldo de mais de uma _Conta_ simultaneamente devem ser atômicas, garantindo que nenhuma _Conta_ fique com o saldo inconsistente em caso de falha.
 
 - **status:** active
+
+## RNF-0009 — As _Contas_ conectadas pelo Open Finance devem ser sincronizadas automaticamente ao menos uma vez por dia.
+
+- **status:** active
+
+## RNF-0010 — O sistema não deve armazenar as credenciais bancárias do _Usuário_.
+
+- **status:** active
