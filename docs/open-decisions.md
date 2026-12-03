@@ -38,3 +38,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. A alternativa 2 deixa _Transações_ cuja **categoria** contradiz o seu **tipo**, o que quebra os gastos por _Categoria_ do painel (RN-0078) e qualquer total agrupado por **natureza**. A alternativa 3 é um caso particular da 1, mais restritivo sem ganho: ampliar nunca deixa lançamento órfão, e restringir é seguro quando não há lançamento incompatível.
 
 **Situação**: Bloqueada até a existência do contexto de _Transações_, sem o qual a regra não é verificável.
+
+## DA-0003 — Retorno do Usuário excluído e destino do seu e-mail
+
+- **status:** open
+
+**Contexto**: A exclusão do _Usuário_ é lógica (RN-0012), o _Usuário_ excluído não pode se autenticar (RN-0013) e o seu **e-mail** permanece indisponível para novos cadastros (RN-0014). Nenhuma regra prevê a reativação da conta, de modo que quem a exclui, inclusive por engano, perde em definitivo o acesso aos seus registros e o próprio **e-mail** no aplicativo. Os dados pessoais do _Usuário_ excluído também ficam retidos sem prazo, o que tensiona o direito do titular à eliminação dos seus dados (LGPD, art. 18).
+
+**Impacto**: RF-0001, RN-0002, RN-0012, RN-0013, RN-0014.
+
+**Alternativas**:
+
+1. Manter as regras atuais: o **e-mail** do _Usuário_ excluído fica indisponível para sempre e a conta não pode ser reativada.
+2. Permitir a reativação da conta pelo próprio _Usuário_ dentro de um prazo de carência após a exclusão; ao fim do prazo, os dados pessoais são anonimizados e o **e-mail** volta a ficar disponível para novos cadastros.
+3. Anonimizar os dados pessoais no momento da exclusão, liberando o **e-mail** de imediato, sem possibilidade de reativação.
+
+**Recomendação do analista**: Alternativa 2, com prazo de carência de 30 dias. Ela protege contra a exclusão por engano, que a alternativa 3 torna irreversível, e não retém dados pessoais sem prazo, como faz a alternativa 1. É a convenção dos aplicativos de mercado. A reativação precisa ser uma operação própria, e não uma exceção à RN-0013, para que a autenticação continue recusando o _Usuário_ excluído. A RN-0014 passa a valer apenas durante a carência, e os registros financeiros preservados pela RN-0012 continuam ligados ao _Usuário_ anonimizado.
+
+**Situação**: Aguardando a decisão do responsável pelo produto, que inclui a duração da carência. A alternativa 2 não depende do envio de e-mails: a reativação pode ser feita no próprio aplicativo, com **e-mail** e **senha**.

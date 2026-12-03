@@ -1,0 +1,43 @@
+---
+id: categorias-e-subcategorias
+title: Categorias, subcategorias e natureza (Receita, Despesa ou Ambas)
+type: concept
+surface: app
+tags: [categoria, categorias, subcategoria, natureza, receita, despesa, ambas, arquivar categoria, desarquivar categoria, excluir categoria]
+entities: [Categoria, Subcategoria, Natureza, Arquivamento, Transação]
+language: pt-BR
+---
+
+# Categorias, subcategorias e natureza (Receita, Despesa ou Ambas)
+
+No EsliphFinance, a Categoria classifica as receitas e as despesas. Toda Transação de receita ou de despesa precisa de uma Categoria.
+
+## O que o cadastro pede
+
+| Campo | Regra |
+| --- | --- |
+| Nome | Obrigatório. |
+| Natureza | "Receita", "Despesa" ou "Ambas". Obrigatória. |
+| Ícone | Obrigatório. |
+| Cor | Obrigatória. |
+
+## Natureza
+
+A natureza diz em que tipo de Transação a Categoria pode ser usada:
+
+- "Receita": em Transações do tipo "Receita".
+- "Despesa": em Transações do tipo "Despesa".
+- "Ambas": nos dois tipos.
+
+## Subcategorias
+
+- Uma Categoria pode ser subcategoria de outra Categoria.
+- Há um só nível: uma subcategoria não pode ter subcategorias, e uma Categoria não pode ser movida para ficar dentro de uma subcategoria.
+- A natureza da subcategoria precisa ser compatível com a natureza da Categoria a que ela pertence.
+
+## Excluir, arquivar e desarquivar
+
+- Uma Categoria que tem Transações ou subcategorias não pode ser excluída. Ela pode ser arquivada.
+- Uma Categoria arquivada não aparece para seleção em novos lançamentos, e as Transações que ela já tem continuam no histórico.
+- Uma Categoria arquivada pode ser desarquivada e volta a aparecer para seleção em novos lançamentos.
+- As subcategorias de uma Categoria arquivada também deixam de aparecer para seleção em novos lançamentos, mesmo que elas mesmas não estejam arquivadas.

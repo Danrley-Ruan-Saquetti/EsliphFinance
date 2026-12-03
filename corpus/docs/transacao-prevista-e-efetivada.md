@@ -1,0 +1,37 @@
+---
+id: transacao-prevista-e-efetivada
+title: Transação Prevista e Efetivada - efetivar e reverter
+type: concept
+surface: app
+tags: [prevista, efetivada, situação, efetivar, confirmar pagamento, reverter, lançamento futuro, saldo projetado, agendado]
+entities: [Transação, Situação da Transação, Efetivação, Reversão, Saldo, Saldo projetado]
+language: pt-BR
+---
+
+# Transação Prevista e Efetivada: efetivar e reverter
+
+No EsliphFinance, toda Transação tem uma situação: "Prevista" ou "Efetivada".
+
+## Situação ao criar a Transação
+
+- Uma Transação com data futura é criada como "Prevista".
+- Uma Transação com data de hoje ou anterior é criada como "Efetivada".
+
+A pessoa pode configurar outro padrão.
+
+## Saldo e saldo projetado
+
+Só as Transações "Efetivadas" entram no saldo da Conta. As Transações "Previstas" entram no saldo projetado.
+
+## Efetivar uma Transação
+
+Efetivar é passar uma Transação de "Prevista" para "Efetivada".
+
+- Só uma Transação "Prevista" pode ser efetivada. Uma Transação que já está "Efetivada" não pode ser efetivada de novo.
+- Ao efetivar, é possível informar a data em que a Transação de fato aconteceu, e a data da Transação passa a ser essa.
+
+## Reverter uma Transação
+
+Reverter é voltar uma Transação de "Efetivada" para "Prevista".
+
+- Só uma Transação "Efetivada" pode ser revertida. Uma Transação que já está "Prevista" não pode ser revertida.

@@ -2,7 +2,7 @@
 
 O corpus é o conjunto de documentos que o assistente do EsliphFinance consulta para responder a quem usa o produto. Este arquivo diz onde ele mora, como é escrito, o que é superfície pública e de onde vêm os fatos. Ele não é publicado.
 
-Semeado em 2026-12-03. Ainda não há documento, registro de fontes, conjunto de perguntas nem divergências.
+Semeado em 2026-12-03. A primeira extração, a partir dos requisitos, foi feita no mesmo dia e criou os documentos e o registro de fontes. Ainda não há conjunto de perguntas nem divergências.
 
 ## Onde mora
 
@@ -91,5 +91,8 @@ Documentadas por inteiro, valor incluído, quando houver.
 | RN-0003 — tamanho mínimo da senha | 2026-12-03 |
 | RN-0005, RN-0006 — prazos de expiração da sessão | 2026-12-03 |
 | Limite de tentativas de login | 2026-12-03 |
+| RN-0002 — recusa do cadastro por e-mail já em uso | 2026-12-03 |
 
-Os prazos de RN-0005 e RN-0006 não têm valor na regra; o valor vem da fonte que o fixar. O limite de tentativas de login é público, mas nenhuma regra o define: continua lacuna e não é inventado.
+Os prazos de RN-0005 e RN-0006 não têm valor na regra; o valor vem da fonte que o fixar. O `server/` tem valores padrão configuráveis pelo operador, mas eles não fixam o prazo de produção: os documentos não trazem número até o valor de produção ser fixado (decidido em 2026-12-03). O limite de tentativas de login é público, mas nenhuma regra o define: continua lacuna e não é inventado.
+
+A RN-0014 (o e-mail de um _Usuário_ excluído continua indisponível) e o que acontece com a conta excluída estão sob a DA-0003, que está `open`: até ela ser resolvida, o corpus não diz se a conta excluída pode voltar nem se o e-mail dela pode ser reusado.
