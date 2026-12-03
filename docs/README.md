@@ -60,6 +60,10 @@ Para uma visão geral do projeto, comece pelo [README do repositório](../README
 | Que dívida assumimos de propósito? | [`decisions/debt/`](decisions/debt/): `TDR-nnnn` |
 | Quando uma mudança está pronta? | [`definition-of-done.md`](definition-of-done.md) |
 
+## O corpus do assistente
+
+Os documentos que o assistente do app consulta para responder a quem usa o produto ficam fora de `docs/`, em [`corpus/`](../corpus/). Eles descrevem só o que a pessoa vê no app, em português e sem detalhe interno. A declaração, em [`corpus/CORPUS.md`](../corpus/CORPUS.md), diz o que é público, de onde vem cada fato e quais regras são protegidas.
+
 ## Onde um fato novo entra
 
 - **Uma regra, uma decisão, um termo, uma lacuna** vai para a fonte de verdade, no artefato da tabela acima. Comportamento sem regra escrita vira uma `DA`, e não uma regra inventada no código.

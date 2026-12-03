@@ -10,6 +10,7 @@ EsliphFinance é um aplicativo de finanças pessoais. O repositório é um monor
 | --------- | ------- |
 | `server/` | API backend (NestJS + PostgreSQL, tudo via Docker; nada de `npm` no host — os comandos são alvos do `Makefile`, e `make help` lista todos; a execução é da skill `stack-runner`). **Tem o seu próprio `CLAUDE.md`** com as regras do backend e onde está cada documento — leia-o antes de mexer em qualquer coisa aqui. |
 | `docs/`   | Documentação. A fonte de verdade (requisitos, ADRs, DAs, TDRs, glossário, charter) é mantida com o plugin `kanon` (`esliph/agent-plugins`, habilitado em `.claude/settings.json`); o que está construído e como se trabalha nele segue o Diátaxis (`tutorials/`, `how-to/`, `reference/`, `explanation/`). O mapa é `docs/README.md`. |
+| `corpus/` | Corpus do assistente do app: os documentos que ele consulta para responder a quem usa o produto. Só `corpus/docs/` é publicado; a declaração (`corpus/CORPUS.md`) diz a superfície, as fontes e as regras protegidas, e o registro de fontes, as perguntas e as divergências ficam em `corpus/ledger/`. É mantido com a skill `corpus`. |
 | `.github/workflows/` | Pipelines do GitHub Actions. `server-tests.yml` roda só os testes unitários do backend (`npm test`, com o relatório de cobertura publicado como artefato) nos pushes e pull requests para `master` e `develop` que tocam `server/`, direto no Node 22 do runner, sem Docker e sem banco. Typecheck, lint e e2e não rodam no CI: ficam no `make -C server check` local. |
 
 ## `docs/requirements/` é a fonte de verdade
