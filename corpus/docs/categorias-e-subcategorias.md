@@ -10,7 +10,7 @@ language: pt-BR
 
 # Categorias, subcategorias e natureza (Receita, Despesa ou Ambas)
 
-No EsliphFinance, a Categoria classifica as receitas e as despesas. Toda Transação de receita ou de despesa precisa de uma Categoria.
+No EsliphFinance, a Categoria classifica as receitas e as despesas. Toda Transação de receita ou de despesa precisa de uma Categoria. A única exceção é a Transação trazida do banco pelo Open Finance que chegou sem Categoria: ela fica "A classificar" até a pessoa escolher a Categoria.
 
 ## O que o cadastro pede
 

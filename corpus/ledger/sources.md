@@ -28,6 +28,8 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | o-que-e-o-esliphfinance | O que dá para fazer no app | Notificações | document | docs/requirements/functional.md | RF-0015 | 268b31f |
 | o-que-e-o-esliphfinance | O que dá para fazer no app | Registrar estornos de despesas | document | docs/requirements/functional.md | RF-0016 | 04b2b8d |
 | o-que-e-o-esliphfinance | O que dá para fazer no app | Ajustar o saldo de uma Conta | document | docs/requirements/functional.md | RF-0017 | 04b2b8d |
+| o-que-e-o-esliphfinance | O que dá para fazer no app | Conversar com o assistente | document | docs/requirements/functional.md | RF-0018 | pending |
+| o-que-e-o-esliphfinance | O que dá para fazer no app | Conectar Contas ao banco pelo Open Finance | document | docs/requirements/functional.md | RF-0019 | pending |
 | cadastro-de-usuario | Criar a conta de usuário no EsliphFinance | Todos os registros pertencem à conta de usuário | document | docs/requirements/rules.md | RN-0010 | 268b31f |
 | cadastro-de-usuario | O que o cadastro pede | Nome, e-mail, senha e fuso horário (padrão "America/Sao_Paulo") | document | docs/requirements/rules.md | RN-0001 | 04b2b8d |
 | cadastro-de-usuario | O que o cadastro pede | O fuso horário define o dia de hoje | document | docs/requirements/rules.md | RN-0129 | 04b2b8d |
@@ -89,10 +91,10 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | cartao-de-debito | Excluir, arquivar e desarquivar | Com Transações não é excluído, pode ser arquivado | document | docs/requirements/rules.md | RN-0103 | 04b2b8d |
 | cartao-de-debito | Excluir, arquivar e desarquivar | Arquivado some da seleção e mantém o histórico | document | docs/requirements/rules.md | RN-0104 | 04b2b8d |
 | cartao-de-debito | Excluir, arquivar e desarquivar | Arquivado pode ser desarquivado | document | docs/requirements/rules.md | RN-0105 | 04b2b8d |
-| categorias-e-subcategorias | Categorias, subcategorias e natureza | Receita e Despesa exigem Categoria | document | docs/requirements/rules.md | RN-0042 | 268b31f |
+| categorias-e-subcategorias | Categorias, subcategorias e natureza | Receita e Despesa exigem Categoria, exceto a Transação importada "A classificar" | document | docs/requirements/rules.md | RN-0042 | pending |
 | categorias-e-subcategorias | O que o cadastro pede | Nome, natureza, ícone e cor | document | docs/requirements/rules.md | RN-0029 | 268b31f |
 | categorias-e-subcategorias | Natureza | Naturezas "Receita", "Despesa" e "Ambas" | document | docs/requirements/rules.md | RN-0030 | 268b31f |
-| categorias-e-subcategorias | Natureza | A natureza precisa ser compatível com o tipo da Transação | document | docs/requirements/rules.md | RN-0042 | 268b31f |
+| categorias-e-subcategorias | Natureza | A natureza precisa ser compatível com o tipo da Transação | document | docs/requirements/rules.md | RN-0042 | pending |
 | categorias-e-subcategorias | Subcategorias | Categoria pode ser subcategoria de outra | document | docs/requirements/rules.md | RN-0031 | 268b31f |
 | categorias-e-subcategorias | Subcategorias | Um só nível de subcategoria | document | docs/requirements/rules.md | RN-0032 | 268b31f |
 | categorias-e-subcategorias | Subcategorias | Natureza da subcategoria compatível com a da Categoria | document | docs/requirements/rules.md | RN-0033 | 268b31f |
@@ -101,6 +103,7 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | categorias-e-subcategorias | Excluir, arquivar e desarquivar | Arquivada pode ser desarquivada | document | docs/requirements/rules.md | RN-0083 | 268b31f |
 | categorias-e-subcategorias | Excluir, arquivar e desarquivar | Subcategoria de Categoria arquivada some da seleção | document | docs/requirements/rules.md | RN-0084 | 268b31f |
 | categorias-e-subcategorias | O que o cadastro pede | Nome único no mesmo nível, sem distinção de maiúsculas e minúsculas | document | docs/requirements/rules.md | RN-0141 | 04b2b8d |
+| categorias-e-subcategorias | Categorias, subcategorias e natureza | Importada sem Categoria sugerida fica "A classificar" | document | docs/requirements/rules.md | RN-0164 | pending |
 | tags | O que o cadastro pede | Nome | document | docs/requirements/rules.md | RN-0036 | 268b31f |
 | tags | Como as Tags funcionam | Nenhuma, uma ou várias Tags por Transação | document | docs/requirements/rules.md | RN-0037 | 268b31f |
 | tags | Como as Tags funcionam | Tags independentes da hierarquia de Categorias | document | docs/requirements/rules.md | RN-0038 | 268b31f |
@@ -108,10 +111,10 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | tags | Excluir uma Tag | A Tag excluída sai das Transações que a tinham | document | docs/requirements/rules.md | RN-0115 | 04b2b8d |
 | transacoes | Os três tipos de Transação | Tipos "Receita", "Despesa" e "Transferência" | document | docs/requirements/rules.md | RN-0039 | 268b31f |
 | transacoes | Os três tipos de Transação | Transferência move dinheiro entre Contas do mesmo dono | document | docs/glossary.md | Transferência | 268b31f |
-| transacoes | O que a Transação pede | Data, valor, descrição opcional, conta, tipo e situação | document | docs/requirements/rules.md | RN-0040 | 268b31f |
+| transacoes | O que a Transação pede | Data, valor, descrição opcional, conta, tipo, situação e origem | document | docs/requirements/rules.md | RN-0040 | pending |
 | transacoes | O que a Transação pede | Situações "Prevista" e "Efetivada" | document | docs/requirements/rules.md | RN-0048 | 268b31f |
 | transacoes | O que a Transação pede | Valor maior que zero, sinal pelo tipo | document | docs/requirements/rules.md | RN-0041 | 268b31f |
-| transacoes | O que a Transação pede | Categoria obrigatória em Receita e Despesa, com natureza compatível | document | docs/requirements/rules.md | RN-0042 | 268b31f |
+| transacoes | O que a Transação pede | Categoria obrigatória em Receita e Despesa, com natureza compatível, exceto a importada "A classificar" | document | docs/requirements/rules.md | RN-0042 | pending |
 | transacoes | O que a Transação pede | Transferência sem Categoria | document | docs/requirements/rules.md | RN-0043 | 268b31f |
 | transacoes | O que a Transação pede | Valores exibidos com duas casas decimais | document | docs/requirements/non-functional.md | RNF-0004 | 268b31f |
 | transacoes | O que a Transação pede | Tags na Transação | document | docs/requirements/rules.md | RN-0037 | 268b31f |
@@ -119,7 +122,13 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | transacoes | Mudar o tipo de uma Transação | Não se muda o tipo de ou para Transferência na edição | document | docs/requirements/rules.md | RN-0089 | 268b31f |
 | transacoes | O que a Transação pede | Data é dia do calendário, sem horário | document | docs/requirements/rules.md | RN-0128 | 04b2b8d |
 | transacoes | O que a Transação pede | Despesa em Conta "Padrão" pode indicar o Cartão de Débito vinculado a ela | document | docs/requirements/rules.md | RN-0102 | 04b2b8d |
-| transacoes | Excluir uma Transação | Exclusão definitiva, que remove estornos e anexos | document | docs/requirements/rules.md | RN-0101 | 04b2b8d |
+| transacoes | Excluir uma Transação | Exclusão definitiva, que remove estornos e anexos, exceto a da Transação importada | document | docs/requirements/rules.md | RN-0101 | pending |
+| transacoes | O que a Transação pede | Origens "Manual", "Assistente" e "Open Finance" | document | docs/requirements/rules.md | RN-0155 | pending |
+| transacoes | O que a Transação pede | Origem é o caminho por onde a Transação foi registrada | document | docs/glossary.md | Origem da Transação | pending |
+| transacoes | O que a Transação pede | Origem definida na criação e não alterável | document | docs/requirements/rules.md | RN-0156 | pending |
+| transacoes | O que a Transação pede | Importada sem Categoria sugerida fica "A classificar" | document | docs/requirements/rules.md | RN-0164 | pending |
+| transacoes | Excluir uma Transação | Importada excluída fica ignorada: fora do saldo e dos relatórios, não volta do banco | document | docs/requirements/rules.md | RN-0167 | pending |
+| transacoes | Excluir uma Transação | Transação unida a uma importada segue a exclusão da importada | document | docs/requirements/rules.md | RN-0170 | pending |
 | transferencias | Transferência entre Contas | Move dinheiro entre Contas do mesmo dono | document | docs/glossary.md | Transferência | 268b31f |
 | transferencias | O que a Transferência pede | Conta de origem e conta de destino | document | docs/requirements/rules.md | RN-0044 | 268b31f |
 | transferencias | O que a Transferência pede | As duas Contas de grupo "Padrão" | document | docs/requirements/rules.md | RN-0045 | 268b31f |
@@ -204,7 +213,8 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | lancamentos-favoritos | Lançamentos Favoritos | Exclusão não afeta as Transações geradas | document | docs/requirements/rules.md | RN-0118 | 04b2b8d |
 | comprovantes | Anexar comprovantes às Transações | É possível anexar comprovantes | document | docs/requirements/functional.md | RF-0013 | 268b31f |
 | comprovantes | Anexar comprovantes às Transações | Transação pode ter anexos | document | docs/requirements/rules.md | RN-0051 | 268b31f |
-| comprovantes | Anexar comprovantes às Transações | A exclusão da Transação remove os anexos | document | docs/requirements/rules.md | RN-0101 | 04b2b8d |
+| comprovantes | Anexar comprovantes às Transações | A exclusão definitiva da Transação remove os anexos; a importada não é excluída de vez | document | docs/requirements/rules.md | RN-0101 | pending |
+| comprovantes | Anexar comprovantes às Transações | Importada excluída fica ignorada | document | docs/requirements/rules.md | RN-0167 | pending |
 | painel-e-relatorios | Painel e relatórios | Painel com indicadores e relatórios | document | docs/requirements/functional.md | RF-0014 | 268b31f |
 | painel-e-relatorios | O que o painel mostra | Saldo consolidado | document | docs/requirements/rules.md | RN-0078 | 04b2b8d |
 | painel-e-relatorios | O que o painel mostra | Receitas e despesas do mês selecionado, efetivado separado do previsto | document | docs/requirements/rules.md | RN-0142 | 04b2b8d |
@@ -216,10 +226,13 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | painel-e-relatorios | Projeção de fluxo de caixa | Considera "Previstas" e ocorrências futuras das repetições | document | docs/requirements/rules.md | RN-0079 | 268b31f |
 | painel-e-relatorios | Estornos e ajustes de saldo nos relatórios | Estorno abate as despesas da Categoria no período da sua data e fica fora das receitas | document | docs/requirements/rules.md | RN-0099 | 04b2b8d |
 | painel-e-relatorios | Estornos e ajustes de saldo nos relatórios | Ajuste de saldo fora dos totais de receita e despesa | document | docs/requirements/rules.md | RN-0134 | 04b2b8d |
+| painel-e-relatorios | Transações "A classificar" nos relatórios | Importada sem Categoria sugerida fica "A classificar" | document | docs/requirements/rules.md | RN-0164 | pending |
+| painel-e-relatorios | Transações "A classificar" nos relatórios | "A classificar" à parte nos totais por Categoria | document | docs/requirements/rules.md | RN-0165 | pending |
 | notificacoes | Notificações do EsliphFinance | Vencimento de Faturas | document | docs/requirements/rules.md | RN-0080 | 268b31f |
 | notificacoes | Notificações do EsliphFinance | Transações "Previstas" do dia | document | docs/requirements/rules.md | RN-0081 | 268b31f |
 | notificacoes | Notificações do EsliphFinance | Orçamento no percentual ou ultrapassado | document | docs/requirements/rules.md | RN-0082 | 268b31f |
 | notificacoes | Notificações do EsliphFinance | Meta que atingiu o valor alvo | document | docs/requirements/rules.md | RN-0127 | 04b2b8d |
+| notificacoes | Notificações do EsliphFinance | Fim da validade do consentimento de uma conexão, 7 dias antes | document | docs/requirements/rules.md | RN-0176 | pending |
 | estornos | Estorno de uma despesa | Devolução total ou parcial de uma Despesa, ligada a ela e na mesma Conta | document | docs/requirements/rules.md | RN-0095 | 04b2b8d |
 | estornos | Estorno de uma despesa | Não é receita nem reversão | document | docs/glossary.md | Estorno | 04b2b8d |
 | estornos | Estorno de uma despesa | Reverter = "Efetivada" → "Prevista" | document | docs/glossary.md | Reversão | 268b31f |
@@ -232,7 +245,8 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | estornos | O que o estorno muda | Abate as despesas da Categoria no período da sua data e fica fora das receitas | document | docs/requirements/rules.md | RN-0099 | 04b2b8d |
 | estornos | O que o estorno muda | Abate o consumo do Orçamento no período da sua data | document | docs/requirements/rules.md | RN-0100 | 04b2b8d |
 | estornos | O que o estorno muda | O período do Orçamento é o mês do calendário | document | docs/requirements/rules.md | RN-0119 | 04b2b8d |
-| estornos | Excluir a despesa estornada | Exclusão definitiva da Transação remove os estornos | document | docs/requirements/rules.md | RN-0101 | 04b2b8d |
+| estornos | Excluir a despesa estornada | Exclusão definitiva da Transação remove os estornos; a importada não é excluída de vez | document | docs/requirements/rules.md | RN-0101 | pending |
+| estornos | Excluir a despesa estornada | Importada excluída fica ignorada | document | docs/requirements/rules.md | RN-0167 | pending |
 | ajuste-de-saldo | Ajustar o saldo de uma Conta para o saldo real | Informar o saldo real de Conta "Padrão" registra um ajuste com a diferença | document | docs/requirements/rules.md | RN-0132 | 04b2b8d |
 | ajuste-de-saldo | Ajustar o saldo de uma Conta para o saldo real | Contas de cartão não têm saldo | document | docs/requirements/rules.md | RN-0022 | 268b31f |
 | ajuste-de-saldo | O que o ajuste de saldo guarda | Data, conta e valor da diferença | document | docs/requirements/rules.md | RN-0133 | 04b2b8d |
@@ -242,6 +256,7 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | ajuste-de-saldo | Como o ajuste de saldo se comporta | Não consome Orçamento | document | docs/requirements/rules.md | RN-0135 | 04b2b8d |
 | ajuste-de-saldo | Como o ajuste de saldo se comporta | Saldo de Conta "Padrão" pode ser negativo | document | docs/requirements/rules.md | RN-0136 | 04b2b8d |
 | ajuste-de-saldo | Como o ajuste de saldo se comporta | Conta com ajustes não é excluída, pode ser arquivada | document | docs/requirements/rules.md | RN-0024 | 04b2b8d |
+| ajuste-de-saldo | Ajuste ao conectar a Conta ao banco | Ao fim da primeira importação, ajuste com a diferença entre o saldo do banco e o calculado | document | docs/requirements/rules.md | RN-0162 | pending |
 | encerrar-repeticoes-da-conta | Encerrar todas as repetições de uma Conta de uma vez | Encerrar numa só operação todas as repetições da Conta | document | docs/requirements/rules.md | RN-0110 | 04b2b8d |
 | encerrar-repeticoes-da-conta | O que o encerramento faz | Repetições "Padrão" ganham data final na data da operação | document | docs/requirements/rules.md | RN-0111 | 04b2b8d |
 | encerrar-repeticoes-da-conta | O que o encerramento faz | Parcelas "Previstas" com data futura são excluídas | document | docs/requirements/rules.md | RN-0112 | 04b2b8d |
@@ -254,3 +269,46 @@ Todos os fatos abaixo vêm de documentos: o app ainda não tem telas e o `server
 | datas-e-fuso-horario | O dia de hoje | O dia de hoje é o do fuso horário do usuário | document | docs/requirements/rules.md | RN-0129 | 04b2b8d |
 | datas-e-fuso-horario | O dia de hoje | Exemplo: data futura → "Prevista"; hoje ou antes → "Efetivada" | document | docs/requirements/rules.md | RN-0049 | 04b2b8d |
 | datas-e-fuso-horario | Fuso horário da conta de usuário | Informado no cadastro, padrão "America/Sao_Paulo" | document | docs/requirements/rules.md | RN-0001 | 04b2b8d |
+| assistente | Assistente do EsliphFinance | Assistente que responde dúvidas e faz operações no app | document | docs/requirements/functional.md | RF-0018 | pending |
+| assistente | Dúvidas sobre como o app funciona | Responde com base na documentação publicada | document | docs/requirements/rules.md | RN-0145 | pending |
+| assistente | Dúvidas sobre como o app funciona | Fora da documentação, diz que não sabe | document | docs/requirements/rules.md | RN-0146 | pending |
+| assistente | Dúvidas sobre o seu dinheiro | Responde sobre os registros, só os do próprio usuário | document | docs/requirements/rules.md | RN-0147 | pending |
+| assistente | Dúvidas sobre o seu dinheiro | Valores informados são os calculados pelo app | document | docs/requirements/rules.md | RN-0148 | pending |
+| assistente | Dúvidas sobre o seu dinheiro | Não recomenda comprar ou vender ativo específico | document | docs/requirements/rules.md | RN-0149 | pending |
+| assistente | Operações pelo assistente | Executa as operações que o usuário pode fazer, com as mesmas regras | document | docs/requirements/rules.md | RN-0150 | pending |
+| assistente | Operações pelo assistente | Mostra o que vai fazer e só executa após confirmação | document | docs/requirements/rules.md | RN-0151 | pending |
+| assistente | Operações pelo assistente | Transação registrada pelo assistente tem origem "Assistente" | document | docs/requirements/rules.md | RN-0155 | pending |
+| assistente | Operações pelo assistente | Origem é o caminho por onde a Transação foi registrada | document | docs/glossary.md | Origem da Transação | pending |
+| assistente | Operações pelo assistente | Não executa ações de risco | document | docs/requirements/rules.md | RN-0152 | pending |
+| assistente | Operações pelo assistente | Encerrar todas as repetições de uma Conta é ação de risco | document | docs/requirements/rules.md | RN-0113 | 04b2b8d |
+| assistente | Operações pelo assistente | O usuário encerra as repetições de uma Conta no app | document | docs/requirements/rules.md | RN-0110 | 04b2b8d |
+| assistente | Consentimento para usar o assistente | Consentimento prévio ao envio dos dados ao provedor do modelo | document | docs/requirements/rules.md | RN-0153 | pending |
+| assistente | Consentimento para usar o assistente | Revogar a qualquer momento desativa o assistente | document | docs/requirements/rules.md | RN-0154 | pending |
+| conectar-conta-ao-banco | Conectar uma Conta ao banco pelo Open Finance | Conta pode ser conectada à instituição pelo Open Finance | document | docs/requirements/rules.md | RN-0157 | pending |
+| conectar-conta-ao-banco | Conectar uma Conta ao banco pelo Open Finance | Movimentações trazidas automaticamente como Transações | document | docs/requirements/functional.md | RF-0019 | pending |
+| conectar-conta-ao-banco | Como a conexão funciona | Consentimento dado na própria instituição | document | docs/requirements/rules.md | RN-0157 | pending |
+| conectar-conta-ao-banco | Como a conexão funciona | O app não guarda credenciais bancárias | document | docs/requirements/non-functional.md | RNF-0010 | pending |
+| conectar-conta-ao-banco | Como a conexão funciona | Data inicial escolhida, padrão o dia da conexão | document | docs/requirements/rules.md | RN-0160 | pending |
+| conectar-conta-ao-banco | Como a conexão funciona | Sincronização automática ao menos uma vez por dia | document | docs/requirements/non-functional.md | RNF-0009 | pending |
+| conectar-conta-ao-banco | Como a conexão funciona | Chegam como "Efetivadas", origem "Open Finance" | document | docs/requirements/rules.md | RN-0161 | pending |
+| conectar-conta-ao-banco | Como a conexão funciona | Ajuste de saldo ao fim da primeira importação | document | docs/requirements/rules.md | RN-0162 | pending |
+| conectar-conta-ao-banco | Validade do consentimento | Para de trazer ao fim da validade, até renovar | document | docs/requirements/rules.md | RN-0158 | pending |
+| conectar-conta-ao-banco | Validade do consentimento | Aviso 7 dias antes do fim da validade | document | docs/requirements/rules.md | RN-0176 | pending |
+| conectar-conta-ao-banco | Desconectar | Desconectar a qualquer momento, importadas continuam | document | docs/requirements/rules.md | RN-0159 | pending |
+| transacoes-trazidas-do-banco | Transações trazidas do banco pelo Open Finance | Têm origem "Open Finance" | document | docs/requirements/rules.md | RN-0161 | pending |
+| transacoes-trazidas-do-banco | Categoria | Recebe a Categoria da última Transação de mesma descrição e tipo | document | docs/requirements/rules.md | RN-0163 | pending |
+| transacoes-trazidas-do-banco | Categoria | Sem sugestão, fica "A classificar" | document | docs/requirements/rules.md | RN-0164 | pending |
+| transacoes-trazidas-do-banco | Categoria | Única Receita ou Despesa sem Categoria | document | docs/requirements/rules.md | RN-0042 | pending |
+| transacoes-trazidas-do-banco | Categoria | "A classificar" à parte nos totais por Categoria | document | docs/requirements/rules.md | RN-0165 | pending |
+| transacoes-trazidas-do-banco | Edição | Valor, data e Conta não podem ser alterados | document | docs/requirements/rules.md | RN-0166 | pending |
+| transacoes-trazidas-do-banco | Exclusão | Exclusão da importada não é definitiva | document | docs/requirements/rules.md | RN-0101 | pending |
+| transacoes-trazidas-do-banco | Exclusão | Ignorada: fora do saldo e dos relatórios, não volta do banco | document | docs/requirements/rules.md | RN-0167 | pending |
+| transacoes-trazidas-do-banco | Conciliação: quando o app une lançamentos | Une com a existente de mesmo valor e tipo, data até 3 dias | document | docs/requirements/rules.md | RN-0168 | pending |
+| transacoes-trazidas-do-banco | Conciliação: quando o app une lançamentos | Prevista unida passa a Efetivada com a data do banco | document | docs/requirements/rules.md | RN-0169 | pending |
+| transacoes-trazidas-do-banco | Conciliação: quando o app une lançamentos | Unida segue edição e exclusão da importada | document | docs/requirements/rules.md | RN-0170 | pending |
+| transacoes-trazidas-do-banco | Conciliação: quando o app une lançamentos | Débito e crédito iguais na mesma data entre conectadas viram Transferência | document | docs/requirements/rules.md | RN-0171 | pending |
+| transacoes-trazidas-do-banco | Conciliação: quando o app une lançamentos | Débito na Padrão e crédito de pagamento no cartão viram pagamento da Fatura | document | docs/requirements/rules.md | RN-0172 | pending |
+| transacoes-trazidas-do-banco | Conciliação: quando o app une lançamentos | Débito igual ao saldo devedor de Fatura fechada não vencida vira pagamento | document | docs/requirements/rules.md | RN-0173 | pending |
+| transacoes-trazidas-do-banco | Conciliação: quando o app une lançamentos | Saldo devedor é o valor que falta pagar na Fatura | document | docs/glossary.md | Saldo devedor | 04b2b8d |
+| transacoes-trazidas-do-banco | Conciliação: quando o app une lançamentos | Crédito no cartão que não é pagamento vira estorno da despesa de mesma descrição | document | docs/requirements/rules.md | RN-0174 | pending |
+| transacoes-trazidas-do-banco | Conciliação: quando o app une lançamentos | Conciliação pode ser desfeita | document | docs/requirements/rules.md | RN-0175 | pending |

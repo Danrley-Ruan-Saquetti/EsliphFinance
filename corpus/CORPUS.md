@@ -92,6 +92,8 @@ Documentadas por inteiro, valor incluído, quando houver.
 | RN-0005, RN-0006 — prazos de expiração da sessão | 2026-12-03 |
 | Limite de tentativas de login | 2026-12-03 |
 | RN-0002 — recusa do cadastro por e-mail já em uso | 2026-12-03 |
+| RN-0149 — o assistente não recomenda comprar ou vender ativos específicos | 2026-12-03 |
+| RN-0152 — o assistente não executa ações de risco | 2026-12-03 |
 
 Os prazos de RN-0005 e RN-0006 não têm valor na regra; o valor vem da fonte que o fixar. O `server/` tem valores padrão configuráveis pelo operador, mas eles não fixam o prazo de produção: os documentos não trazem número até o valor de produção ser fixado (decidido em 2026-12-03). O limite de tentativas de login é público, mas nenhuma regra o define: continua lacuna e não é inventado.
 

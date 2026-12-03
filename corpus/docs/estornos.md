@@ -36,4 +36,4 @@ O estorno não é uma receita. Ele também não é o mesmo que reverter uma Tran
 
 ## Excluir a despesa estornada
 
-A exclusão de uma Transação é definitiva. Quando a despesa estornada é excluída, os estornos dela também são excluídos.
+A exclusão de uma Transação é definitiva. Quando a despesa estornada é excluída, os estornos dela também são excluídos. Uma despesa trazida do banco pelo Open Finance não é excluída de vez: excluída, ela fica ignorada.

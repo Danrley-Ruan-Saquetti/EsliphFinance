@@ -12,4 +12,4 @@ language: pt-BR
 
 No EsliphFinance, é possível anexar comprovantes a uma Transação. Uma Transação pode ter anexos.
 
-Quando a Transação é excluída, os anexos dela também são excluídos.
+Quando uma Transação é excluída de vez, os anexos dela também são excluídos. Uma Transação trazida do banco pelo Open Finance não é excluída de vez: excluída, ela fica ignorada.

@@ -3,8 +3,8 @@ id: o-que-e-o-esliphfinance
 title: O que é o EsliphFinance
 type: concept
 surface: app
-tags: [esliphfinance, app, finanças pessoais, celular, visão geral, o que o app faz]
-entities: [Usuário, Conta, Cartão de Débito, Categoria, Tag, Transação, Estorno, Ajuste de saldo, Fatura, Orçamento, Meta, Lançamento Favorito]
+tags: [esliphfinance, app, finanças pessoais, celular, visão geral, o que o app faz, assistente, open finance]
+entities: [Usuário, Conta, Cartão de Débito, Categoria, Tag, Transação, Estorno, Ajuste de saldo, Fatura, Orçamento, Meta, Lançamento Favorito, Assistente, Conexão]
 language: pt-BR
 ---
 
@@ -27,3 +27,5 @@ O EsliphFinance é um aplicativo de finanças pessoais para celular. Ele é feit
 - Anexar comprovantes às Transações.
 - Acompanhar um painel com indicadores e relatórios financeiros.
 - Receber notificações.
+- Conversar com o assistente para tirar dúvidas e pedir que ele faça operações no app.
+- Conectar Contas ao banco pelo Open Finance para trazer as Transações automaticamente.

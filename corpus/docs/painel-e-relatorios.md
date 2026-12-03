@@ -3,8 +3,8 @@ id: painel-e-relatorios
 title: Painel e relatórios - saldo consolidado, receitas, despesas e projeção
 type: concept
 surface: app
-tags: [painel, dashboard, relatório, relatórios, saldo consolidado, quanto eu tenho, total de receitas, total de despesas, gastos por categoria, evolução mensal, projeção, fluxo de caixa, mês selecionado, previsto, efetivado, estorno, ajuste de saldo]
-entities: [Saldo consolidado, Saldo, Conta, Grupo de Contas, Categoria, Transferência, Estorno, Ajuste de saldo, Projeção de fluxo de caixa]
+tags: [painel, dashboard, relatório, relatórios, saldo consolidado, quanto eu tenho, total de receitas, total de despesas, gastos por categoria, evolução mensal, projeção, fluxo de caixa, mês selecionado, previsto, efetivado, estorno, ajuste de saldo, a classificar, sem categoria, open finance]
+entities: [Saldo consolidado, Saldo, Conta, Grupo de Contas, Categoria, Transferência, Estorno, Ajuste de saldo, Projeção de fluxo de caixa, A classificar]
 language: pt-BR
 ---
 
@@ -31,6 +31,10 @@ As Transferências não entram nos totais de receita e de despesa.
 
 - Um estorno diminui o total de despesas da Categoria da despesa estornada, no período da data do estorno. Ele não entra no total de receitas.
 - Os ajustes de saldo não entram nos totais de receita e de despesa.
+
+## Transações "A classificar" nos relatórios
+
+As Transações trazidas do banco pelo Open Finance que chegaram sem Categoria ficam "A classificar" até a pessoa escolher a Categoria. Enquanto isso, elas aparecem à parte nos totais por Categoria.
 
 ## Projeção de fluxo de caixa
 
