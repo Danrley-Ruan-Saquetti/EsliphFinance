@@ -21,6 +21,6 @@ import { EnvService } from '@infra/env/env.service'
     { provide: AccessTokenSigner, useClass: JwtAccessTokenSigner },
     { provide: RefreshTokenGenerator, useClass: CryptoRefreshTokenGenerator },
   ],
-  exports: [Hasher, AccessTokenSigner, RefreshTokenGenerator],
+  exports: [JwtModule, Hasher, AccessTokenSigner, RefreshTokenGenerator],
 })
 export class CryptographyModule {}

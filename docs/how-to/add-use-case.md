@@ -372,7 +372,7 @@ export class HttpModule implements NestModule {
 
 A ordem de `inject` precisa ser a ordem dos parâmetros da fábrica.
 
-> **Nesta versão não existe guard de autenticação.** Ninguém preenche o usuário da requisição, então uma rota que usa `@CurrentUser()` responde 401 sempre. Uma rota como esta só funciona de ponta a ponta depois que a autenticação existir. Ver [Segurança](../explanation/security.md).
+O `JwtAuthGuard` global exige o token de acesso em toda rota sem `@Public()`. No e2e, cadastre um usuário, faça login em `POST /sessions` e envie `Authorization: Bearer <accessToken>`. Ver [Segurança](../explanation/security.md).
 
 ## 9. Confira
 

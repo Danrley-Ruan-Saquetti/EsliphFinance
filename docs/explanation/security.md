@@ -16,9 +16,11 @@ Os headers de segurança partem de uma política fechada (`default-src 'none'`, 
 
 A decisão (ADR-0006) é inverter o padrão do Nest: **toda rota nasce autenticada**, e abrir uma rota é um ato explícito com `@Public()`. O motivo é o custo do esquecimento. Se proteger fosse o ato explícito, esquecer um decorator expunha dados. Com a inversão, esquecer o `@Public()` só faz uma rota pública pedir credencial, e isso aparece no primeiro teste.
 
-**O que existe hoje:** os dois decorators. `@Public()` marca a rota, e o `HealthController` já usa. `@CurrentUser()` entrega `{ id }` ao controller. **O que não existe:** o guard que lê a marca e valida o token. Sem ele, nesta versão, toda rota é acessível sem credencial, e uma rota que use `@CurrentUser()` responde 401 sempre, porque ninguém preenche o usuário da requisição.
+O `JwtAuthGuard` é registrado como `APP_GUARD` e roda em toda rota. Ele lê a marca `@Public()` e, sem ela, exige o token de acesso JWT no header `Authorization: Bearer` (RNF-0005). Qualquer falha (header ausente, esquema errado, assinatura inválida, token vencido, `sub` que não é UUID) responde o mesmo 401, sem dizer qual foi (ADR-0007). Com o token válido, o guard grava `{ id: sub }` na requisição, e o `@CurrentUser()` entrega esse valor ao controller. Hoje são públicas `GET /status`, `POST /users` e `POST /sessions`.
 
-Quando o guard voltar, a forma decidida é: token de acesso JWT no header `Authorization: Bearer` (RNF-0005), e qualquer falha (header ausente, assinatura inválida, token vencido) responde o mesmo 401, sem dizer qual foi (ADR-0007). O token de renovação não é JWT: é um segredo opaco cujo hash fica no banco, rotacionado a cada uso (ADR-0008, RN-0006–RN-0009). Senha é guardada com hash irreversível (RNF-0006).
+O vencimento é conferido pelo relógio da porta `Clock`, o mesmo que assina o token no login. Assim os dois lados concordam sobre "agora", e o teste controla o tempo com o `FakeClock`.
+
+O guard não consulta o banco. Um token de acesso emitido antes da exclusão do usuário vale até vencer (RN-0179). O prazo curto do token (RN-0005) limita essa janela. O token de renovação não é JWT: é um segredo opaco cujo hash fica no banco, rotacionado a cada uso (ADR-0008, RN-0006–RN-0009). Senha é guardada com hash irreversível (RNF-0006).
 
 ## O que a pessoa pode alcançar: isolamento por usuário
 
@@ -49,7 +51,6 @@ if (!account || !account.isOwnedBy(ownerId)) {
 
 | Ausente | Consequência |
 | ------- | ------------ |
-| Guard de autenticação | Toda rota é acessível; `@Public()` não muda nada ainda |
 | Renovação de tokens | O login (`POST /sessions`) emite o par, mas não há renovação nem logout |
 | Limite de tentativas | Nada freia força bruta no login |
 | Papéis além de "dono" | `NotAllowedError` existe, mas nada o produz |

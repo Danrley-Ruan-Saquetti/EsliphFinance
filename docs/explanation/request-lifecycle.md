@@ -2,19 +2,20 @@
 
 > **Cobre** `server/src/infra/http` · **Requisitos** RNF-0007
 
-Uma requisição passa por quatro responsáveis. O transporte é dos middlewares, a forma da entrada é do pipe, a regra é do caso de uso e o erro é do filtro. Cada um faz uma coisa só, e por isso a ordem e as fronteiras entre eles importam. Os valores exatos (headers, códigos, status) estão em [Pipeline HTTP](../reference/http-pipeline.md) e [Erros da API](../reference/api-errors.md).
+Uma requisição passa por cinco responsáveis. O transporte é dos middlewares, a identidade é do guard, a forma da entrada é do pipe, a regra é do caso de uso e o erro é do filtro. Cada um faz uma coisa só, e por isso a ordem e as fronteiras entre eles importam. Os valores exatos (headers, códigos, status) estão em [Pipeline HTTP](../reference/http-pipeline.md) e [Erros da API](../reference/api-errors.md).
 
 ## O caminho de sucesso
 
 | Etapa | Quem | O que decide |
 | ----- | ---- | ------------ |
 | 1 | Middlewares | Transporte: origem, headers de segurança, identificador da requisição, HTTPS |
-| 2 | Pipe | Se a entrada tem a forma certa, e a converte para o tipo que o controller espera |
-| 3 | Controller | Nada de regra: traduz HTTP para o caso de uso e de volta |
-| 4 | Caso de uso | A regra de negócio; devolve `Either` |
-| 5 | Presenter | Entidade → JSON |
+| 2 | Guard | Quem está pedindo: libera a rota `@Public()` ou valida o token de acesso |
+| 3 | Pipe | Se a entrada tem a forma certa, e a converte para o tipo que o controller espera |
+| 4 | Controller | Nada de regra: traduz HTTP para o caso de uso e de volta |
+| 5 | Caso de uso | A regra de negócio; devolve `Either` |
+| 6 | Presenter | Entidade → JSON |
 
-Hoje só existe a rota `GET /status`, que para no controller. Esta é a forma que toda rota de domínio vai seguir.
+`POST /users` segue as seis etapas. O guard roda antes do pipe, então uma rota protegida recusa a requisição sem token antes de olhar o corpo.
 
 O controller é fino de propósito e tem uma forma fixa: executa o caso de uso e, se o resultado for `left`, **lança o erro** em vez de montar a resposta.
 

@@ -16,11 +16,12 @@ Não há prefixo de versão nem prefixo global nas rotas.
 
 | Registro | Onde | Efeito |
 | -------- | -------- | ------ |
+| `APP_GUARD` → `JwtAuthGuard` | `infra/http/http.module.ts` | Toda rota sem `@Public()` exige `Authorization: Bearer <JWT>` válido; qualquer falha responde `401 UNAUTHENTICATED` |
 | `APP_FILTER` → `AllExceptionsFilter` | `infra/http/http.module.ts` | Toda exceção vira o corpo descrito em [Erros da API](api-errors.md) |
 | Cadeia de middlewares em `forRoutes('*')` | `infra/http/http.module.ts` | Os quatro middlewares abaixo rodam em toda rota |
 | `EnvModule` com `@Global()` | `infra/env/env.module.ts` | `EnvService` é injetável em qualquer módulo |
 
-Não há `APP_GUARD`, `APP_PIPE` nem `APP_INTERCEPTOR`.
+Não há `APP_PIPE` nem `APP_INTERCEPTOR`.
 
 ## Middlewares, em ordem de execução
 
@@ -88,10 +89,11 @@ Aplicados pelo helmet em toda resposta. As linhas marcadas **configurado** vêm 
 
 | Peça | Arquivo | Comportamento |
 | ---- | ------- | ------------- |
-| `@Public()` | `infra/auth/public-decorator.ts` | Grava o metadado `public-route = true` na rota; nenhum código lê esse metadado nesta versão |
+| `@Public()` | `infra/auth/public-decorator.ts` | Grava o metadado `public-route = true` na rota ou no controller; o `JwtAuthGuard` libera a rota marcada sem credencial |
+| `JwtAuthGuard` | `infra/auth/jwt-auth-guard.ts` | Guard global; libera a rota `@Public()` e, nas outras, valida o token e preenche `request.user` |
 | `@CurrentUser()` | `infra/auth/current-user-decorator.ts` | Devolve `request.user` (`{ id: string }`); lança `UnauthenticatedError` se ele não existir |
 
-Nenhum código preenche `request.user` nesta versão, então uma rota que use `@CurrentUser()` responde sempre 401.
+O `JwtAuthGuard` preenche `request.user` com o `sub` do token. O token é aceito quando a assinatura HS256 confere com `JWT_SECRET`, o `exp` não passou pelo relógio da porta `Clock` e o `sub` é UUID.
 
 ## Presenters
 
