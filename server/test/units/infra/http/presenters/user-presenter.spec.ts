@@ -14,6 +14,13 @@ describe('UserPresenter', () => {
 
     const body = UserPresenter.toHTTP(user)
 
-    expect(body).toEqual({ id: 'user-1', name: 'Ana', email: 'ana@example.com', timeZone: 'UTC', createdAt: '2026-12-01T12:00:00.000Z' })
+    expect(body).toEqual({
+      id: 'user-1',
+      name: 'Ana',
+      email: 'ana@example.com',
+      timeZone: 'UTC',
+      createPastTransactionsAsPlanned: false,
+      createdAt: '2026-12-01T12:00:00.000Z',
+    })
   })
 })

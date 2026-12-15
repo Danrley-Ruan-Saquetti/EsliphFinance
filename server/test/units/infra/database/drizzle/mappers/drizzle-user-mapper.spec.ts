@@ -16,6 +16,7 @@ describe('DrizzleUserMapper', () => {
       email: 'ana@example.com',
       passwordHash: 'hash',
       timeZone: 'UTC',
+      createPastTransactionsAsPlanned: true,
       createdAt: CREATED_AT,
       deletedAt: null,
     }
@@ -24,13 +25,14 @@ describe('DrizzleUserMapper', () => {
 
     expect(user.id.toString()).toBe(USER_ID)
     expect(user.timeZone.id).toBe('UTC')
+    expect(user.createPastTransactionsAsPlanned).toBe(true)
     expect(user.createdAt).toEqual(CREATED_AT)
     expect(user.deletedAt).toBeUndefined()
   })
 
   it('deve converter a data de exclusão do registro', () => {
     const deletedAt = new Date('2026-12-02T12:00:00Z')
-    const record = { id: USER_ID, name: 'Ana', email: 'ana@example.com', passwordHash: 'hash', timeZone: 'UTC', createdAt: CREATED_AT, deletedAt }
+    const record = { id: USER_ID, name: 'Ana', email: 'ana@example.com', passwordHash: 'hash', timeZone: 'UTC', createPastTransactionsAsPlanned: false, createdAt: CREATED_AT, deletedAt }
 
     const user = DrizzleUserMapper.toDomain(record)
 
@@ -49,6 +51,7 @@ describe('DrizzleUserMapper', () => {
       email: user.email,
       passwordHash: user.passwordHash,
       timeZone: 'UTC',
+      createPastTransactionsAsPlanned: false,
       createdAt: CREATED_AT,
       deletedAt: null,
     })

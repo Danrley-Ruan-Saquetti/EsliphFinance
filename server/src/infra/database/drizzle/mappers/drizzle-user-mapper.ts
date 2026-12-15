@@ -11,6 +11,7 @@ export class DrizzleUserMapper {
         email: record.email,
         passwordHash: record.passwordHash,
         timeZone: TimeZone.create(record.timeZone),
+        createPastTransactionsAsPlanned: record.createPastTransactionsAsPlanned,
         createdAt: record.createdAt,
         deletedAt: record.deletedAt ?? undefined,
       },
@@ -25,6 +26,7 @@ export class DrizzleUserMapper {
       email: user.email,
       passwordHash: user.passwordHash,
       timeZone: user.timeZone.id,
+      createPastTransactionsAsPlanned: user.createPastTransactionsAsPlanned,
       createdAt: user.createdAt,
       deletedAt: user.deletedAt ?? null,
     }

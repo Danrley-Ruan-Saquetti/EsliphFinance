@@ -15,6 +15,13 @@
       "when": 1797344422157,
       "tag": "0001_create_refresh_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797344901146,
+      "tag": "0002_add_user_preference",
+      "breakpoints": true
     }
   ]
 }

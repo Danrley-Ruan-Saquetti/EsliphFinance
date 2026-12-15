@@ -27,6 +27,42 @@ describe('User', () => {
     expect(user.email).toBe('ana@example.com')
   })
 
+  it('deve nascer com a preferência de criar como Prevista desligada (RN-0049, RN-0130)', () => {
+    const user = User.create({ name: 'Ana', email: 'ana@example.com', passwordHash: 'hash' })
+
+    expect(user.createPastTransactionsAsPlanned).toBe(false)
+  })
+
+  it('deve trocar o nome', () => {
+    const user = User.create({ name: 'Ana', email: 'ana@example.com', passwordHash: 'hash' })
+
+    user.rename('Ana Souza')
+
+    expect(user.name).toBe('Ana Souza')
+  })
+
+  it('deve lançar InvariantError ao trocar o nome por um vazio (RN-0001)', () => {
+    const user = User.create({ name: 'Ana', email: 'ana@example.com', passwordHash: 'hash' })
+
+    expect(() => user.rename('  ')).toThrow(InvariantError)
+  })
+
+  it('deve trocar o fuso horário (RN-0001)', () => {
+    const user = User.create({ name: 'Ana', email: 'ana@example.com', passwordHash: 'hash' })
+
+    user.changeTimeZone(TimeZone.create('UTC'))
+
+    expect(user.timeZone.id).toBe('UTC')
+  })
+
+  it('deve ligar e desligar a preferência de criar como Prevista (RN-0130)', () => {
+    const user = User.create({ name: 'Ana', email: 'ana@example.com', passwordHash: 'hash' })
+
+    user.setCreatePastTransactionsAsPlanned(true)
+
+    expect(user.createPastTransactionsAsPlanned).toBe(true)
+  })
+
   it('deve nascer não excluído', () => {
     const user = User.create({ name: 'Ana', email: 'ana@example.com', passwordHash: 'hash' })
 

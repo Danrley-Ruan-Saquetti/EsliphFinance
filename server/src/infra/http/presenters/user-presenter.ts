@@ -7,6 +7,7 @@ export class UserPresenter {
       name: user.name,
       email: user.email,
       timeZone: user.timeZone.id,
+      createPastTransactionsAsPlanned: user.createPastTransactionsAsPlanned,
       createdAt: user.createdAt.toISOString(),
     }
   }

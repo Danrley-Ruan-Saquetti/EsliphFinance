@@ -10,8 +10,10 @@ import { RefreshTokenGenerator } from '@domain/user/application/services/refresh
 import { TokenPairIssuer } from '@domain/user/application/services/token-pair-issuer'
 import { AuthenticateUserUseCase } from '@domain/user/application/use-cases/authenticate-user'
 import { EndSessionUseCase } from '@domain/user/application/use-cases/end-session'
+import { GetProfileUseCase } from '@domain/user/application/use-cases/get-profile'
 import { RefreshSessionUseCase } from '@domain/user/application/use-cases/refresh-session'
 import { RegisterUserUseCase } from '@domain/user/application/use-cases/register-user'
+import { UpdateProfileUseCase } from '@domain/user/application/use-cases/update-profile'
 import { JwtAuthGuard } from '@infra/auth/jwt-auth-guard'
 import { ClockModule } from '@infra/clock/clock.module'
 import { CryptographyModule } from '@infra/cryptography/cryptography.module'
@@ -19,9 +21,11 @@ import { DatabaseModule } from '@infra/database/database.module'
 import { EnvService } from '@infra/env/env.service'
 import { AuthenticateUserController } from '@infra/http/controllers/authenticate-user.controller'
 import { EndSessionController } from '@infra/http/controllers/end-session.controller'
+import { GetProfileController } from '@infra/http/controllers/get-profile.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { RefreshSessionController } from '@infra/http/controllers/refresh-session.controller'
 import { RegisterUserController } from '@infra/http/controllers/register-user.controller'
+import { UpdateProfileController } from '@infra/http/controllers/update-profile.controller'
 import { AllExceptionsFilter } from '@infra/http/filters/all-exceptions-filter'
 import { CorsMiddleware } from '@infra/http/middlewares/cors-middleware'
 import { HttpsRedirectMiddleware } from '@infra/http/middlewares/https-redirect-middleware'
@@ -30,7 +34,15 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
 
 @Module({
   imports: [ClockModule, CryptographyModule, DatabaseModule],
-  controllers: [HealthController, RegisterUserController, AuthenticateUserController, RefreshSessionController, EndSessionController],
+  controllers: [
+    HealthController,
+    RegisterUserController,
+    AuthenticateUserController,
+    RefreshSessionController,
+    EndSessionController,
+    GetProfileController,
+    UpdateProfileController,
+  ],
   providers: [
     {
       provide: APP_FILTER,
@@ -82,6 +94,16 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       useFactory: (refreshTokensRepository: RefreshTokensRepository, refreshTokenGenerator: RefreshTokenGenerator) =>
         new EndSessionUseCase(refreshTokensRepository, refreshTokenGenerator),
       inject: [RefreshTokensRepository, RefreshTokenGenerator],
+    },
+    {
+      provide: GetProfileUseCase,
+      useFactory: (usersRepository: UsersRepository) => new GetProfileUseCase(usersRepository),
+      inject: [UsersRepository],
+    },
+    {
+      provide: UpdateProfileUseCase,
+      useFactory: (usersRepository: UsersRepository) => new UpdateProfileUseCase(usersRepository),
+      inject: [UsersRepository],
     },
   ],
 })
