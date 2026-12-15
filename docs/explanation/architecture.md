@@ -45,7 +45,6 @@ Os outros contextos (contas, transações, faturas…) vão ser construídos a p
 | Ainda não existe | Consequência |
 | ---------------- | ------------ |
 | Contextos de domínio além de usuários | Só a tabela `users` existe |
-| Autenticação de rota | `@Public()` e `@CurrentUser()` existem, mas nenhum guard valida token. Toda rota é acessível, e `@CurrentUser()` responde 401 sempre. Ver [Segurança](security.md) |
 | Renovação de token e logout | O login emite o par de tokens, mas o token de renovação ainda não é usado |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
 | Transação atravessando repositórios | Não há unidade de trabalho; RNF-0008 ainda não tem mecanismo |

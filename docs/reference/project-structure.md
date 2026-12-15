@@ -27,7 +27,7 @@ src/
     either.ts                    #   Either, left, right
     use-case.ts                  #   UseCase
   infra/
-    auth/                        # @Public(), @CurrentUser(), UnauthenticatedError
+    auth/                        # JwtAuthGuard, @Public(), @CurrentUser(), UnauthenticatedError
     clock/                       # SystemClock e ClockModule, que liga a porta Clock
     cryptography/                # BcryptHasher, JwtAccessTokenSigner, CryptoRefreshTokenGenerator e o CryptographyModule
     database/

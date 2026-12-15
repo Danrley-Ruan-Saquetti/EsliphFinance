@@ -1,5 +1,5 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common'
-import { APP_FILTER } from '@nestjs/core'
+import { APP_FILTER, APP_GUARD } from '@nestjs/core'
 
 import { Clock } from '@core/clock'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
@@ -9,6 +9,7 @@ import { Hasher } from '@domain/user/application/services/hasher'
 import { RefreshTokenGenerator } from '@domain/user/application/services/refresh-token-generator'
 import { AuthenticateUserUseCase } from '@domain/user/application/use-cases/authenticate-user'
 import { RegisterUserUseCase } from '@domain/user/application/use-cases/register-user'
+import { JwtAuthGuard } from '@infra/auth/jwt-auth-guard'
 import { ClockModule } from '@infra/clock/clock.module'
 import { CryptographyModule } from '@infra/cryptography/cryptography.module'
 import { DatabaseModule } from '@infra/database/database.module'
@@ -29,6 +30,10 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     {
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
     },
     {
       provide: RegisterUserUseCase,
