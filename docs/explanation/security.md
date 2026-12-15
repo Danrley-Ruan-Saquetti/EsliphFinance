@@ -51,7 +51,6 @@ if (!account || !account.isOwnedBy(ownerId)) {
 
 | Ausente | Consequência |
 | ------- | ------------ |
-| Renovação de tokens | O login (`POST /sessions`) emite o par, mas não há renovação nem logout |
 | Limite de tentativas | Nada freia força bruta no login |
 | Papéis além de "dono" | `NotAllowedError` existe, mas nada o produz |
 | Auditoria de acesso | Não há registro de quem leu ou alterou o quê |

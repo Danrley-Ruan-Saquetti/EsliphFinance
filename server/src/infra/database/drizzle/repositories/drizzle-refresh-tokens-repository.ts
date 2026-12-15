@@ -22,4 +22,14 @@ export class DrizzleRefreshTokensRepository extends RefreshTokensRepository {
 
     return record ? DrizzleRefreshTokenMapper.toDomain(record) : null
   }
+
+  async delete(refreshToken: RefreshToken): Promise<void> {
+    await this.drizzle.db.delete(refreshTokens).where(eq(refreshTokens.id, refreshToken.id.toString()))
+  }
+
+  async consume(tokenHash: string): Promise<RefreshToken | null> {
+    const [record] = await this.drizzle.db.delete(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash)).returning()
+
+    return record ? DrizzleRefreshTokenMapper.toDomain(record) : null
+  }
 }

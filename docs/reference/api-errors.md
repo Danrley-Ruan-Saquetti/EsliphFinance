@@ -54,7 +54,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `INVARIANT_VIOLATION` | 422 | `InvariantError`, em entidade ou Value Object |
 | `UNAUTHENTICATED` | 401 | `UnauthenticatedError`, no `@CurrentUser()` |
 | `INVALID_CREDENTIALS` | 401 | `InvalidCredentialsError`, no `AuthenticateUserUseCase` |
-| `INVALID_REFRESH_TOKEN` | 401 | Nenhum código nesta versão |
+| `INVALID_REFRESH_TOKEN` | 401 | `InvalidRefreshTokenError`, no `RefreshSessionUseCase` e no `EndSessionUseCase` |
 | `RESOURCE_NOT_FOUND` | 404 | `ResourceNotFoundError` |
 | `NOT_ALLOWED` | 403 | `NotAllowedError` |
 | `INSECURE_TRANSPORT` | 403 | `InsecureTransportError`, no `HttpsRedirectMiddleware` |
@@ -73,4 +73,5 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `ValidationError` | `src/infra/http/errors/validation-error.ts` | `VALIDATION_FAILED` | `Falha na validação` |
 | `EmailAlreadyInUseError` | `src/domain/user/application/use-cases/errors/email-already-in-use-error.ts` | `EMAIL_ALREADY_IN_USE` | `Este e-mail já está em uso` |
 | `InvalidCredentialsError` | `src/domain/user/application/use-cases/errors/invalid-credentials-error.ts` | `INVALID_CREDENTIALS` | `E-mail ou senha inválidos` |
+| `InvalidRefreshTokenError` | `src/domain/user/application/use-cases/errors/invalid-refresh-token-error.ts` | `INVALID_REFRESH_TOKEN` | `Sessão inválida ou expirada` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |
