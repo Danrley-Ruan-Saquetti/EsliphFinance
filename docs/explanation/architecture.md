@@ -21,12 +21,13 @@ Duas consequências práticas:
 
 ## `core/`: o que todo domínio herda
 
-`src/core` tem o vocabulário comum: identidade (`Entity`, `UniqueEntityID`), igualdade por valor (`ValueObject`), o retorno dos casos de uso (`Either`), o erro base (`BaseError`) e o dinheiro (`Money`). Nada ali tem regra de negócio de um contexto específico. Os contratos estão em [Blocos de `core/`](../reference/core.md).
+`src/core` tem o vocabulário comum: identidade (`Entity`, `UniqueEntityID`), igualdade por valor (`ValueObject`), o retorno dos casos de uso (`Either`), o erro base (`BaseError`), o dinheiro (`Money`) e o tempo (`LocalDate`, `TimeZone` e a porta `Clock`). Nada ali tem regra de negócio de um contexto específico. Os contratos estão em [Blocos de `core/`](../reference/core.md).
 
-Duas escolhas atravessam todos os contextos:
+Três escolhas atravessam todos os contextos:
 
 - **Erro de negócio é valor de retorno, não exceção** (ADR-0002). E-mail em uso ou registro inexistente voltam em `left(...)`, e o compilador obriga o chamador a tratar o caso antes de chegar ao sucesso. Exceção fica para invariante violada (`InvariantError`) e para falha inesperada.
 - **Dinheiro é inteiro em centavos** (ADR-0003, RNF-0004). Ver [Dinheiro em centavos](money.md).
+- **Instante em UTC, data de negócio sem fuso** (ADR-0012, RN-0128, RN-0129). Ver [Datas e fuso horário](dates-and-time-zones.md).
 
 ## O que está construído hoje
 
@@ -67,6 +68,7 @@ Esta pasta explica **como as partes se encaixam**. A decisão de cada escolha cu
 | ADR-0008 — token de renovação opaco | [Segurança](security.md) |
 | ADR-0009 — schema Drizzle como fonte das migrations | [Persistência](persistence.md) |
 | ADR-0010 — segunda implementação in-memory | [Persistência](persistence.md) |
+| ADR-0012 — instante em UTC, data de negócio sem fuso | [Datas e fuso horário](dates-and-time-zones.md) |
 | TDR-0001 — eventos de domínio sem despacho | esta página |
 | TDR-0002 — `HttpModule` registra todo caso de uso | [Módulos e DI](modules-and-di.md) |
 | TDR-0003 — API sem registro de acesso | [Ciclo de vida da requisição](request-lifecycle.md) |

@@ -1,6 +1,6 @@
 # Blocos de `core/`
 
-> **Cobre** `server/src/core` · **Requisitos** RNF-0004 · RN-0065
+> **Cobre** `server/src/core` · **Requisitos** RNF-0004 · RN-0065 · RN-0001 · RN-0128 · RN-0129
 
 Importados por `@core/<caminho>`. Nada em `core/` importa NestJS, Drizzle ou Zod.
 
@@ -89,6 +89,59 @@ Estende `ValueObject<{ amountInCents: number }>`. Imutável.
 | `moneySchema` | `src/infra/http/schemas/money-schema.ts` | Schema Zod: aceita inteiro e devolve `Money`; não inteiro falha com `O valor deve ser um número inteiro em centavos` |
 | `moneyAmount(name)` | `src/infra/database/drizzle/schemas/money-amount.ts` | Coluna `bigint` com `mode: 'number'` |
 | `MoneyPresenter.toHTTP(money)` | `src/infra/http/presenters/money-presenter.ts` | `{ amountInCents, formatted }`, com `formatted = money.toString()` |
+
+## Datas e fuso horário
+
+Dois tipos de tempo, que não se convertem um no outro (ADR-0012): o instante (`Date`, em UTC) e a data de calendário (`LocalDate`). A data atual só sai do `Clock`.
+
+### `LocalDate` — `value-objects/local-date.ts`
+
+Estende `ValueObject<{ year: number; month: number; day: number }>`. Imutável. Data de calendário, sem horário e sem fuso (RN-0128).
+
+| Membro | Comportamento |
+| ------ | ------------- |
+| `LocalDate.parse(text)` | Aceita só `AAAA-MM-DD`; lança `InvariantError` para entrada com horário, outro formato ou data inexistente (`2026-02-30`) |
+| `LocalDate.isValid(text)` | `true` se `parse(text)` aceitaria o texto |
+| `LocalDate.create({ year, month, day })` | Cria a partir dos números; lança `InvariantError` se a data não existir ou o ano estiver fora de 1–9999 |
+| `year`, `month`, `day` | Os componentes; `month` e `day` começam em 1 |
+| `addDays(n)` | Nova data `n` dias depois (antes, se negativo); lança `InvariantError` se `n` não for inteiro |
+| `addMonths(n)` | Nova data `n` meses depois (antes, se negativo), com o dia ajustado para o último dia do mês de destino quando ele não existir (`2026-01-31 + 1 → 2026-02-28`); lança `InvariantError` se `n` não for inteiro |
+| `isBefore(other)`, `isAfter(other)` | Ordem do calendário; a mesma data não é antes nem depois |
+| `toString()` | `AAAA-MM-DD`, com zeros à esquerda |
+
+`addMonths` parte sempre da data original: somar 1, 2 e 3 meses a `2026-01-31` dá `02-28`, `03-31` e `04-30`. Somar um mês de cada vez a partir do resultado anterior acumula o ajuste (`02-28 → 03-28`).
+
+### `TimeZone` — `value-objects/time-zone.ts`
+
+Estende `ValueObject<{ id: string }>`. Fuso IANA do _Usuário_ (RN-0001).
+
+| Membro | Comportamento |
+| ------ | ------------- |
+| `TimeZone.create(id)` | Lança `InvariantError` se `id` não for identificador IANA conhecido pelo runtime (`Mars/Olympus`) ou for deslocamento fixo (`+03:00`) |
+| `TimeZone.isValid(id)` | `true` se `create(id)` aceitaria o identificador |
+| `id`, `toString()` | O identificador na forma canônica do runtime: a caixa é normalizada (`america/sao_paulo → America/Sao_Paulo`) |
+| `localDateAt(instant)` | A `LocalDate` do instante neste fuso (RN-0129): `2026-12-04T01:30Z` é `2026-12-03` em `America/Sao_Paulo` e `2026-12-04` em `UTC` |
+
+### `Clock` — `clock.ts`
+
+Classe abstrata, porta do relógio. Nenhuma regra lê `new Date()` direto.
+
+| Membro | Comportamento |
+| ------ | ------------- |
+| `now()` | Abstrato: o instante atual |
+| `today(timeZone)` | `timeZone.localDateAt(this.now())`, a data atual no fuso do _Usuário_ (RN-0129). Concreto, para que nenhuma implementação derive a data de outro jeito |
+
+| Implementação | Arquivo | Uso |
+| ------------- | ------- | --- |
+| `SystemClock` | `src/infra/clock/system-clock.ts` | Produção: `now()` é `new Date()`. Ligado à porta `Clock` no `ClockModule`, importado pelo `HttpModule` |
+| `FakeClock` | `test/fakes/fake-clock.ts` | Testes: recebe o instante no construtor e o troca com `setNow(instant)`; não é registrado em módulo |
+
+### Bordas de `LocalDate` e `TimeZone`
+
+| Peça | Arquivo | Comportamento |
+| ---- | ------- | ------------- |
+| `localDateSchema` | `src/infra/http/schemas/local-date-schema.ts` | Schema Zod: aceita texto `AAAA-MM-DD` e devolve `LocalDate`; o resto falha com `A data deve existir no calendário e estar no formato AAAA-MM-DD, sem horário` |
+| `timeZoneSchema` | `src/infra/http/schemas/time-zone-schema.ts` | Schema Zod: aceita identificador IANA e devolve `TimeZone`; o resto falha com `O fuso horário deve ser um identificador IANA válido` |
 
 ## Utilitários
 

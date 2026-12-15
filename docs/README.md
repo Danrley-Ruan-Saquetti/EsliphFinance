@@ -33,7 +33,7 @@ Para uma visão geral do projeto, comece pelo [README do repositório](../README
 - [Variáveis de ambiente](reference/environment-variables.md)
 - [Erros da API](reference/api-errors.md)
 - [Pipeline HTTP](reference/http-pipeline.md): rotas, middlewares, headers, validação
-- [Blocos de `core/`](reference/core.md): `Entity`, `ValueObject`, `Either`, `Money`
+- [Blocos de `core/`](reference/core.md): `Entity`, `ValueObject`, `Either`, `Money`, `LocalDate`, `TimeZone`, `Clock`
 - [Convenções de código](reference/conventions.md)
 - [Estrutura do projeto](reference/project-structure.md)
 - Comandos: `make -C server help`
@@ -47,6 +47,7 @@ Para uma visão geral do projeto, comece pelo [README do repositório](../README
 - [Segurança](explanation/security.md)
 - [Configuração](explanation/configuration.md)
 - [Dinheiro em centavos](explanation/money.md)
+- [Datas e fuso horário](explanation/dates-and-time-zones.md)
 
 ## A fonte de verdade
 
