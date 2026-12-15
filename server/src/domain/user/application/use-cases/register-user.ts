@@ -24,7 +24,7 @@ export class RegisterUserUseCase implements UseCase<RegisterUserRequest, Registe
 
   async execute({ name, email, password, timeZone }: RegisterUserRequest): Promise<RegisterUserResponse> {
     const validPassword = Password.create(password)
-    const userWithSameEmail = await this.usersRepository.findByEmail(email)
+    const userWithSameEmail = await this.usersRepository.findByEmail(User.normalizeEmail(email))
 
     if (userWithSameEmail) {
       return left(new EmailAlreadyInUseError())

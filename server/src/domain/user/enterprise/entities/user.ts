@@ -24,11 +24,16 @@ export class User extends Entity<UserProps> {
     return new User(
       {
         ...props,
+        email: User.normalizeEmail(props.email),
         timeZone: props.timeZone ?? TimeZone.create(User.DEFAULT_TIME_ZONE_ID),
         createdAt: props.createdAt ?? new Date(),
       },
       id,
     )
+  }
+
+  static normalizeEmail(email: string): string {
+    return email.trim().toLowerCase()
   }
 
   get name(): string {

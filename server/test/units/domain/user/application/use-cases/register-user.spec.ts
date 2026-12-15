@@ -54,6 +54,17 @@ describe('Cadastrar usuário', () => {
     expect(usersRepository.items).toHaveLength(1)
   })
 
+  it('deve recusar com EmailAlreadyInUseError quando o e-mail difere só nas maiúsculas (RN-0002, RN-0177)', async () => {
+    await usersRepository.create(makeUser({ email: 'ana@example.com' }))
+
+    const result = await sut.execute({ name: 'Ana', email: 'Ana@Example.com', password: '12345678' })
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(EmailAlreadyInUseError)
+    }
+  })
+
   it('deve recusar com EmailAlreadyInUseError quando o e-mail é de um usuário excluído (RN-0014)', async () => {
     await usersRepository.create(makeUser({ email: 'ana@example.com', deletedAt: new Date('2026-12-01T12:00:00Z') }))
 

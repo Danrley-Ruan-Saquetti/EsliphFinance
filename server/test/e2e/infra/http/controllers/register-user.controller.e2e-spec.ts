@@ -38,7 +38,7 @@ describe('Register user (e2e)', () => {
   })
 
   it('POST /users responde 409 quando o e-mail já está em uso', async () => {
-    const response = await request(app.getHttpServer()).post('/users').send({ name: 'Ana', email: 'ana@example.com', password: '12345678' })
+    const response = await request(app.getHttpServer()).post('/users').send({ name: 'Ana', email: 'ANA@example.com', password: '12345678' })
 
     expect(response.statusCode).toBe(409)
     expect(response.body.code).toBe('EMAIL_ALREADY_IN_USE')

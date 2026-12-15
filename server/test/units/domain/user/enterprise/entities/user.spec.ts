@@ -21,6 +21,12 @@ describe('User', () => {
     expect(() => User.create({ name: '   ', email: 'ana@example.com', passwordHash: 'hash' })).toThrow(InvariantError)
   })
 
+  it('deve guardar o e-mail em minúsculas e sem espaços nas pontas (RN-0177)', () => {
+    const user = User.create({ name: 'Ana', email: ' Ana@Example.COM ', passwordHash: 'hash' })
+
+    expect(user.email).toBe('ana@example.com')
+  })
+
   it('deve nascer não excluído', () => {
     const user = User.create({ name: 'Ana', email: 'ana@example.com', passwordHash: 'hash' })
 
