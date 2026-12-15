@@ -8,6 +8,7 @@
 | ---------------- | ---------- | -------- | ------------------- |
 | `GET /status` | `HealthController` | `200 {"status":true}` | sim |
 | `POST /users` | `RegisterUserController` | `201 { user }`; `409 EMAIL_ALREADY_IN_USE`; `422` para corpo inválido ou senha curta | sim |
+| `POST /sessions` | `AuthenticateUserController` | `200 { accessToken, refreshToken }`; `401 INVALID_CREDENTIALS` | sim |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 

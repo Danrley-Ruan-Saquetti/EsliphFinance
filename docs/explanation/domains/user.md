@@ -1,6 +1,6 @@
 # Usuários
 
-> **Cobre** `server/src/domain/user`, `server/src/infra/cryptography` · **Requisitos** RF-0001 · RNF-0006 · RN-0001–RN-0003 · RN-0012 · RN-0014 · RN-0177 · RN-0178
+> **Cobre** `server/src/domain/user`, `server/src/infra/cryptography` · **Requisitos** RF-0001 · RF-0002 · RNF-0005–RNF-0007 · RN-0001–RN-0006 · RN-0012–RN-0014 · RN-0177 · RN-0178
 
 O _Usuário_ é o dono de todo registro do sistema (RN-0010). Este contexto guarda quem ele é e como ele prova isso: nome, e-mail, hash da senha e fuso horário.
 
@@ -17,6 +17,23 @@ O e-mail repetido responde `409 EMAIL_ALREADY_IN_USE`. O cadastro revela, então
 ## Senha
 
 A senha nunca é guardada nem devolvida (RNF-0006). O caso de uso recebe a senha em claro, valida, e entrega à porta `Hasher` o que vai para o banco. A implementação é o `BcryptHasher`, com 10 rodadas. O `UserPresenter` não expõe nem a senha nem o hash.
+
+## Login
+
+`POST /sessions` é público e recebe e-mail e senha (RN-0004). O `AuthenticateUserUseCase` responde o mesmo `401 INVALID_CREDENTIALS` para e-mail inexistente, senha errada e usuário excluído (RN-0013, ADR-0007).
+
+Com as credenciais certas, ele emite o par de tokens:
+
+| Token | Forma | Prazo | O que o banco guarda |
+| ----- | ----- | ----- | -------------------- |
+| Acesso | JWT HS256 assinado com `JWT_SECRET`, `sub` = id do usuário (RNF-0005) | `ACCESS_TOKEN_EXPIRES_IN_SECONDS` (RN-0005) | Nada |
+| Renovação | 32 bytes aleatórios em `base64url` (ADR-0008) | `REFRESH_TOKEN_EXPIRES_IN_SECONDS`, sempre maior (RN-0006) | Uma linha em `refresh_tokens` com o SHA-256 do token |
+
+Os dois prazos partem do mesmo instante, lido da porta `Clock`. Por isso o `iat` e o `exp` do JWT saem do relógio do domínio, e não do relógio da biblioteca: um teste com `FakeClock` confere os dois vencimentos.
+
+Cada login cria uma linha em `refresh_tokens`. Cada linha é uma sessão, e o logout de uma sessão não mexe nas outras (RN-0008).
+
+Com `ENFORCE_HTTPS` ligado, o login chamado em HTTP é redirecionado pelo `HttpsRedirectMiddleware` antes de chegar ao controller, e nenhum token sai (RNF-0007).
 
 ## Exclusão
 

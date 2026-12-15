@@ -38,7 +38,7 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - configuração validada no bootstrap;
 - conexão com o PostgreSQL;
 - `GET /status`;
-- o contexto de usuários, com o cadastro (`POST /users`). Ver [Usuários](domains/user.md).
+- o contexto de usuários, com o cadastro (`POST /users`) e o login (`POST /sessions`). Ver [Usuários](domains/user.md).
 
 Os outros contextos (contas, transações, faturas…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
 
@@ -46,7 +46,7 @@ Os outros contextos (contas, transações, faturas…) vão ser construídos a p
 | ---------------- | ------------ |
 | Contextos de domínio além de usuários | Só a tabela `users` existe |
 | Autenticação de rota | `@Public()` e `@CurrentUser()` existem, mas nenhum guard valida token. Toda rota é acessível, e `@CurrentUser()` responde 401 sempre. Ver [Segurança](security.md) |
-| Geração de token | Há hash de senha (`BcryptHasher`), mas não há login nem token |
+| Renovação de token e logout | O login emite o par de tokens, mas o token de renovação ainda não é usado |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
 | Transação atravessando repositórios | Não há unidade de trabalho; RNF-0008 ainda não tem mecanismo |
 | Log de acesso | Só o erro 5xx é logado (TDR-0003) |
