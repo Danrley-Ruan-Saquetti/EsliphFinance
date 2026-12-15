@@ -70,6 +70,12 @@ Decidida em 2026-12-15 na pergunta Q01 (LIPH-18). O **e-mail** é guardado em mi
 
 Decidida em 2026-12-15 na pergunta Q01 (LIPH-18).
 
+### RN-0179 — O **token de acesso** emitido antes da exclusão do _Usuário_ permanece válido até o seu vencimento.
+
+- **status:** draft
+
+Decidida em 2026-12-15 na pergunta Q02 (LIPH-19). A RN-0013 recusa o _Usuário_ excluído no login e na renovação; o **token de acesso** já emitido não é revogado, e o prazo curto (RN-0005) limita a janela.
+
 ## Datas e fuso horário
 
 ### RN-0128 — A **data** da _Transação_ e a do _Estorno_ são datas de calendário, sem horário.

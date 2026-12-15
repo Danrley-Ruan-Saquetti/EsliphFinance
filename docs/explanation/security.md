@@ -20,7 +20,7 @@ O `JwtAuthGuard` é registrado como `APP_GUARD` e roda em toda rota. Ele lê a m
 
 O vencimento é conferido pelo relógio da porta `Clock`, o mesmo que assina o token no login. Assim os dois lados concordam sobre "agora", e o teste controla o tempo com o `FakeClock`.
 
-O guard não consulta o banco. Um token de acesso emitido antes da exclusão do usuário vale até vencer (Q02, LIPH-19, em aberto). O token de renovação não é JWT: é um segredo opaco cujo hash fica no banco, rotacionado a cada uso (ADR-0008, RN-0006–RN-0009). Senha é guardada com hash irreversível (RNF-0006).
+O guard não consulta o banco. Um token de acesso emitido antes da exclusão do usuário vale até vencer (RN-0179). O prazo curto do token (RN-0005) limita essa janela. O token de renovação não é JWT: é um segredo opaco cujo hash fica no banco, rotacionado a cada uso (ADR-0008, RN-0006–RN-0009). Senha é guardada com hash irreversível (RNF-0006).
 
 ## O que a pessoa pode alcançar: isolamento por usuário
 
