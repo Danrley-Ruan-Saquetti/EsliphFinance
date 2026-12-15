@@ -29,7 +29,7 @@ src/
   infra/
     auth/                        # @Public(), @CurrentUser(), UnauthenticatedError
     clock/                       # SystemClock e ClockModule, que liga a porta Clock
-    cryptography/                # BcryptHasher e CryptographyModule, que liga a porta Hasher
+    cryptography/                # BcryptHasher, JwtAccessTokenSigner, CryptoRefreshTokenGenerator e o CryptographyModule
     database/
       database.module.ts         # provê e exporta o DrizzleService
       drizzle/
@@ -52,7 +52,7 @@ Contextos de domínio em `src/domain/`:
 
 | Contexto | O que tem | Página |
 | -------- | --------- | ------ |
-| `user` | `User`, `Password`, `UsersRepository`, `Hasher`, `RegisterUserUseCase` | [Usuários](../explanation/domains/user.md) |
+| `user` | `User`, `RefreshToken`, `Password`, `UsersRepository`, `RefreshTokensRepository`, `Hasher`, `AccessTokenSigner`, `RefreshTokenGenerator`, `RegisterUserUseCase`, `AuthenticateUserUseCase` | [Usuários](../explanation/domains/user.md) |
 
 ## `server/test`
 
@@ -60,7 +60,7 @@ Contextos de domínio em `src/domain/`:
 test/
   database/clean-database.ts     # trunca as tabelas do barril de schemas
   factories/                     # make-<coisa>.ts
-  fakes/                         # implementações fake de portas que não são repositório (FakeClock, FakeHasher)
+  fakes/                         # implementações fake de portas que não são repositório (FakeClock, FakeHasher, FakeAccessTokenSigner, FakeRefreshTokenGenerator)
   units/                         # espelha src/; coletado por vitest.config.js
   e2e/                           # espelha src/; coletado por vitest.config.e2e.js
 ```

@@ -50,7 +50,7 @@ if (!account || !account.isOwnedBy(ownerId)) {
 | Ausente | Consequência |
 | ------- | ------------ |
 | Guard de autenticação | Toda rota é acessível; `@Public()` não muda nada ainda |
-| Emissão e renovação de tokens | Não há login, sessão nem logout |
-| Limite de tentativas | Nada freia força bruta quando o login existir |
+| Renovação de tokens | O login (`POST /sessions`) emite o par, mas não há renovação nem logout |
+| Limite de tentativas | Nada freia força bruta no login |
 | Papéis além de "dono" | `NotAllowedError` existe, mas nada o produz |
 | Auditoria de acesso | Não há registro de quem leu ou alterou o quê |
