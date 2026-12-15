@@ -79,6 +79,8 @@ Aplicados pelo helmet em toda resposta. As linhas marcadas **configurado** vêm 
 | Schema compartilhado | Arquivo | Aceita | Devolve |
 | -------------------- | ------- | ------ | ------- |
 | `moneySchema` | `infra/http/schemas/money-schema.ts` | inteiro (centavos) | `Money` |
+| `localDateSchema` | `infra/http/schemas/local-date-schema.ts` | texto `AAAA-MM-DD` | `LocalDate` |
+| `timeZoneSchema` | `infra/http/schemas/time-zone-schema.ts` | identificador IANA | `TimeZone` |
 
 ## Autenticação
 

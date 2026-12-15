@@ -20,7 +20,7 @@ A documentação segue o Diátaxis; o mapa completo está em [`../docs/README.md
 | Nomes, aliases, idioma das mensagens, layout dos testes, cobertura | [`reference/conventions.md`](../docs/reference/conventions.md) |
 | Rotas, middlewares, headers, pipe de validação, decorators de auth | [`reference/http-pipeline.md`](../docs/reference/http-pipeline.md) |
 | Corpo de erro, mapa `code` → status, classes de erro | [`reference/api-errors.md`](../docs/reference/api-errors.md) |
-| Contratos de `Entity`, `ValueObject`, `Either`, `Money` | [`reference/core.md`](../docs/reference/core.md) |
+| Contratos de `Entity`, `ValueObject`, `Either`, `Money`, `LocalDate`, `TimeZone`, `Clock` | [`reference/core.md`](../docs/reference/core.md) |
 | Variáveis de ambiente | [`reference/environment-variables.md`](../docs/reference/environment-variables.md) |
 | Passo a passo: caso de uso, schema, variável, testes, worktree | [`how-to/`](../docs/how-to/) |
 | Por que é assim: camadas, DI, persistência, segurança, dinheiro | [`explanation/`](../docs/explanation/) |

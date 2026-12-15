@@ -27,6 +27,7 @@ Erros com mensagem recebem a frase inteira no ponto em que são lançados (`new 
 | Teste unitário | `<arquivo>.spec.ts` |
 | Teste e2e | `<arquivo>.e2e-spec.ts` |
 | Factory de teste | `test/factories/make-<entidade>.ts`, assinatura `(override = {}, id?)` |
+| Fake de porta que não é repositório | `test/fakes/fake-<porta>.ts`, classe `Fake<Porta>` (`FakeClock`) |
 
 ## Imports
 

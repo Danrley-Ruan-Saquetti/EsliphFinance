@@ -22,11 +22,13 @@ src/
     errors/                      #   BaseError, InvariantError, ResourceNotFoundError, NotAllowedError
     events/                      #   DomainEvent
     types/                       #   Optional
-    value-objects/               #   ValueObject, Money
+    value-objects/               #   ValueObject, Money, LocalDate, TimeZone
+    clock.ts                     #   Clock, porta do relógio
     either.ts                    #   Either, left, right
     use-case.ts                  #   UseCase
   infra/
     auth/                        # @Public(), @CurrentUser(), UnauthenticatedError
+    clock/                       # SystemClock e ClockModule, que liga a porta Clock
     database/
       database.module.ts         # provê e exporta o DrizzleService
       drizzle/
@@ -41,8 +43,8 @@ src/
       middlewares/               # CORS, headers de segurança, x-request-id, redirecionamento HTTPS
       pipes/                     # ZodValidationPipe
       presenters/                # MoneyPresenter
-      schemas/                   # moneySchema
-      http.module.ts             # controllers, APP_FILTER e cadeia de middlewares
+      schemas/                   # moneySchema, localDateSchema, timeZoneSchema
+      http.module.ts             # controllers, APP_FILTER, cadeia de middlewares; importa o ClockModule
 ```
 
 `src/domain/` não existe nesta versão.
@@ -53,6 +55,7 @@ src/
 test/
   database/clean-database.ts     # trunca as tabelas do barril de schemas
   factories/                     # make-<coisa>.ts
+  fakes/                         # implementações fake de portas que não são repositório (FakeClock)
   units/                         # espelha src/; coletado por vitest.config.js
   e2e/                           # espelha src/; coletado por vitest.config.e2e.js
 ```
