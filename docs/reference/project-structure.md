@@ -52,7 +52,7 @@ Contextos de domínio em `src/domain/`:
 
 | Contexto | O que tem | Página |
 | -------- | --------- | ------ |
-| `user` | `User`, `RefreshToken`, `Password`, `UsersRepository`, `RefreshTokensRepository`, `Hasher`, `AccessTokenSigner`, `RefreshTokenGenerator`, `TokenPairIssuer`, `RegisterUserUseCase`, `AuthenticateUserUseCase`, `RefreshSessionUseCase`, `EndSessionUseCase` | [Usuários](../explanation/domains/user.md) |
+| `user` | `User`, `RefreshToken`, `Password`, `UsersRepository`, `RefreshTokensRepository`, `Hasher`, `AccessTokenSigner`, `RefreshTokenGenerator`, `TokenPairIssuer`, `RegisterUserUseCase`, `AuthenticateUserUseCase`, `RefreshSessionUseCase`, `EndSessionUseCase`, `GetProfileUseCase`, `UpdateProfileUseCase` | [Usuários](../explanation/domains/user.md) |
 
 ## `server/test`
 

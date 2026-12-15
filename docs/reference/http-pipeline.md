@@ -11,6 +11,8 @@
 | `POST /sessions` | `AuthenticateUserController` | `200 { accessToken, refreshToken }`; `401 INVALID_CREDENTIALS` | sim |
 | `POST /sessions/refresh` | `RefreshSessionController` | `200 { accessToken, refreshToken }`; `401 INVALID_REFRESH_TOKEN` | sim |
 | `POST /sessions/logout` | `EndSessionController` | `204`; `401 INVALID_REFRESH_TOKEN` para token desconhecido ou de outro usuário | não |
+| `GET /me` | `GetProfileController` | `200 { user }` | não |
+| `PATCH /me` | `UpdateProfileController` | `200 { user }`; `422` para nome vazio ou fuso inválido | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 

@@ -10,6 +10,14 @@ export class InMemoryUsersRepository extends UsersRepository {
     return Promise.resolve()
   }
 
+  save(user: User): Promise<void> {
+    const index = this.items.findIndex(item => item.equals(user))
+
+    this.items[index] = user
+
+    return Promise.resolve()
+  }
+
   findById(id: string): Promise<User | null> {
     return Promise.resolve(this.items.find(user => user.id.toString() === id) ?? null)
   }

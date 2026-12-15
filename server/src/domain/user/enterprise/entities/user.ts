@@ -9,6 +9,7 @@ export interface UserProps {
   email: string
   passwordHash: string
   timeZone: TimeZone
+  createPastTransactionsAsPlanned: boolean
   createdAt: Date
   deletedAt?: Date
 }
@@ -16,16 +17,15 @@ export interface UserProps {
 export class User extends Entity<UserProps> {
   static readonly DEFAULT_TIME_ZONE_ID = 'America/Sao_Paulo'
 
-  static create(props: Optional<UserProps, 'timeZone' | 'createdAt'>, id?: UniqueEntityID): User {
-    if (!props.name.trim()) {
-      throw new InvariantError('O nome do usuário não pode ser vazio')
-    }
+  static create(props: Optional<UserProps, 'timeZone' | 'createPastTransactionsAsPlanned' | 'createdAt'>, id?: UniqueEntityID): User {
+    User.assertValidName(props.name)
 
     return new User(
       {
         ...props,
         email: User.normalizeEmail(props.email),
         timeZone: props.timeZone ?? TimeZone.create(User.DEFAULT_TIME_ZONE_ID),
+        createPastTransactionsAsPlanned: props.createPastTransactionsAsPlanned ?? false,
         createdAt: props.createdAt ?? new Date(),
       },
       id,
@@ -34,6 +34,12 @@ export class User extends Entity<UserProps> {
 
   static normalizeEmail(email: string): string {
     return email.trim().toLowerCase()
+  }
+
+  private static assertValidName(name: string): void {
+    if (!name.trim()) {
+      throw new InvariantError('O nome do usuário não pode ser vazio')
+    }
   }
 
   get name(): string {
@@ -52,6 +58,10 @@ export class User extends Entity<UserProps> {
     return this.props.timeZone
   }
 
+  get createPastTransactionsAsPlanned(): boolean {
+    return this.props.createPastTransactionsAsPlanned
+  }
+
   get createdAt(): Date {
     return this.props.createdAt
   }
@@ -62,5 +72,19 @@ export class User extends Entity<UserProps> {
 
   isDeleted(): boolean {
     return this.props.deletedAt !== undefined
+  }
+
+  rename(name: string): void {
+    User.assertValidName(name)
+
+    this.props.name = name
+  }
+
+  changeTimeZone(timeZone: TimeZone): void {
+    this.props.timeZone = timeZone
+  }
+
+  setCreatePastTransactionsAsPlanned(enabled: boolean): void {
+    this.props.createPastTransactionsAsPlanned = enabled
   }
 }

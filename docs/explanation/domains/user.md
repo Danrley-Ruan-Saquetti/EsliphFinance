@@ -1,8 +1,8 @@
 # Usuários
 
-> **Cobre** `server/src/domain/user`, `server/src/infra/cryptography` · **Requisitos** RF-0001 · RF-0002 · RNF-0005–RNF-0007 · RN-0001–RN-0008 · RN-0012–RN-0014 · RN-0177 · RN-0178
+> **Cobre** `server/src/domain/user`, `server/src/infra/cryptography` · **Requisitos** RF-0001 · RF-0002 · RNF-0005–RNF-0007 · RN-0001–RN-0008 · RN-0012–RN-0014 · RN-0129 · RN-0130 · RN-0177 · RN-0178
 
-O _Usuário_ é o dono de todo registro do sistema (RN-0010). Este contexto guarda quem ele é e como ele prova isso: nome, e-mail, hash da senha e fuso horário.
+O _Usuário_ é o dono de todo registro do sistema (RN-0010). Este contexto guarda quem ele é e como ele prova isso: nome, e-mail, hash da senha, fuso horário e a preferência de criação de _Transações_.
 
 ## Cadastro
 
@@ -46,6 +46,16 @@ Token desconhecido, já usado, vencido ou de usuário excluído responde o mesmo
 `POST /sessions/logout` exige o token de acesso e recebe o token de renovação da sessão. O `EndSessionUseCase` apaga só essa linha, e as outras sessões do usuário continuam (RN-0008). Token de outro usuário responde o mesmo 401 e não é tocado (RN-0011).
 
 O token vencido não é apagado do banco quando ninguém o usa. A limpeza das linhas vencidas ainda não existe.
+
+## Perfil
+
+`GET /me` devolve o perfil do usuário do token: nome, e-mail, fuso horário e preferência, sem a senha nem o hash. `PATCH /me` altera o nome, o fuso horário e a preferência. Campo ausente no corpo fica como está. O identificador vem sempre do token, então não existe rota para ler ou alterar o perfil de outro usuário (RN-0011). Usuário excluído responde `404`.
+
+O fuso horário decide o "hoje" das regras (RN-0129): `Clock.today(user.timeZone)`. Trocar o fuso muda a data atual a partir da requisição seguinte.
+
+A preferência `createPastTransactionsAsPlanned` nasce desligada. Ligada, as _Transações_ com data igual ou anterior à atual nascem "Prevista" (RN-0130). Desligada, vale a RN-0049. O contexto de _Transações_ ainda não existe, então hoje a preferência só é guardada.
+
+O e-mail não é alterável (RN-0178): o `PATCH /me` não aceita o campo `email`, e o schema descarta o que chegar.
 
 ## Exclusão
 

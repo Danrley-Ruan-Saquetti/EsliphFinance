@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "create_past_transactions_as_planned" boolean DEFAULT false NOT NULL;
