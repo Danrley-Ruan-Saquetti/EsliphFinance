@@ -2,7 +2,7 @@
 
 > **Cobre** `server/src/infra/database`, `server/drizzle.config.ts` · **Requisitos** RNF-0003 · RNF-0004
 
-Como o banco é acessado e como uma entidade atravessa a fronteira do armazenamento. Hoje só a parte de conexão está construída: não há tabela, migration, mapper nem repositório, porque ainda não existe contexto de domínio. O resto desta página explica a forma decidida para eles, que é a que o primeiro contexto vai seguir.
+Como o banco é acessado e como uma entidade atravessa a fronteira do armazenamento. O primeiro contexto a seguir esta forma é o de usuários: tabela `users`, `DrizzleUserMapper`, `DrizzleUsersRepository` e `InMemoryUsersRepository`.
 
 ## Um dono só para a conexão
 
@@ -42,7 +42,6 @@ As duas estendem a classe abstrata (`extends`, não `implements`), e assim o com
 
 | Ausente | Consequência |
 | ------- | ------------ |
-| Tabelas, migrations, mappers, repositórios | O barril `schemas/index.ts` só exporta `moneyAmount` |
 | Transação atravessando repositórios | Operação que escreve em duas tabelas não é atômica; RNF-0008 ainda não tem mecanismo |
 | Paginação nas portas de listagem | — |
 | Exclusão lógica padronizada | Cada contexto vai seguir a RN de exclusão que o rege |

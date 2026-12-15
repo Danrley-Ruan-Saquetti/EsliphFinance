@@ -10,8 +10,10 @@ A aplicação usa o container de injeção do NestJS, mas o domínio e os casos 
 | ------ | ------- | --------------- |
 | `AppModule` | `EnvModule`, `DatabaseModule`, `HttpModule` | — |
 | `EnvModule` (`@Global()`) | `ConfigModule.forRoot({ validate: validateEnv })` | `EnvService` |
-| `DatabaseModule` | `EnvModule` | `DrizzleService` |
-| `HttpModule` | — | `HealthController`, `AllExceptionsFilter` como `APP_FILTER`, a cadeia de middlewares |
+| `DatabaseModule` | `EnvModule` | `DrizzleService`, `UsersRepository` → `DrizzleUsersRepository` |
+| `ClockModule` | — | `Clock` → `SystemClock` |
+| `CryptographyModule` | — | `Hasher` → `BcryptHasher` |
+| `HttpModule` | `ClockModule`, `CryptographyModule`, `DatabaseModule` | Os controllers, os casos de uso por `useFactory`, `AllExceptionsFilter` como `APP_FILTER`, a cadeia de middlewares |
 
 `EnvModule` é global porque configuração é a dependência que todo mundo tem. Marcá-lo `@Global()` evita que cada módulo o importe só para ler uma variável.
 

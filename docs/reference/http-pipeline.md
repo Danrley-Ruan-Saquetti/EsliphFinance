@@ -7,6 +7,7 @@
 | Método e caminho | Controller | Resposta | Marcada `@Public()` |
 | ---------------- | ---------- | -------- | ------------------- |
 | `GET /status` | `HealthController` | `200 {"status":true}` | sim |
+| `POST /users` | `RegisterUserController` | `201 { user }`; `409 EMAIL_ALREADY_IN_USE`; `422` para corpo inválido ou senha curta | sim |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 
