@@ -58,6 +58,18 @@
 
 - **status:** active
 
+### RN-0177 — A unicidade do **e-mail** do _Usuário_ desconsidera a diferença entre letras maiúsculas e minúsculas.
+
+- **status:** draft
+
+Decidida em 2026-12-15 na pergunta Q01 (LIPH-18). O **e-mail** é guardado em minúsculas, sem espaços nas pontas.
+
+### RN-0178 — O **e-mail** do _Usuário_ não pode ser alterado após o cadastro.
+
+- **status:** draft
+
+Decidida em 2026-12-15 na pergunta Q01 (LIPH-18).
+
 ## Datas e fuso horário
 
 ### RN-0128 — A **data** da _Transação_ e a do _Estorno_ são datas de calendário, sem horário.

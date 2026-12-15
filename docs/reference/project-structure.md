@@ -29,6 +29,7 @@ src/
   infra/
     auth/                        # @Public(), @CurrentUser(), UnauthenticatedError
     clock/                       # SystemClock e ClockModule, que liga a porta Clock
+    cryptography/                # BcryptHasher e CryptographyModule, que liga a porta Hasher
     database/
       database.module.ts         # provê e exporta o DrizzleService
       drizzle/
@@ -44,10 +45,14 @@ src/
       pipes/                     # ZodValidationPipe
       presenters/                # MoneyPresenter
       schemas/                   # moneySchema, localDateSchema, timeZoneSchema
-      http.module.ts             # controllers, APP_FILTER, cadeia de middlewares; importa o ClockModule
+      http.module.ts             # controllers, casos de uso, APP_FILTER, cadeia de middlewares
 ```
 
-`src/domain/` não existe nesta versão.
+Contextos de domínio em `src/domain/`:
+
+| Contexto | O que tem | Página |
+| -------- | --------- | ------ |
+| `user` | `User`, `Password`, `UsersRepository`, `Hasher`, `RegisterUserUseCase` | [Usuários](../explanation/domains/user.md) |
 
 ## `server/test`
 
@@ -55,7 +60,7 @@ src/
 test/
   database/clean-database.ts     # trunca as tabelas do barril de schemas
   factories/                     # make-<coisa>.ts
-  fakes/                         # implementações fake de portas que não são repositório (FakeClock)
+  fakes/                         # implementações fake de portas que não são repositório (FakeClock, FakeHasher)
   units/                         # espelha src/; coletado por vitest.config.js
   e2e/                           # espelha src/; coletado por vitest.config.e2e.js
 ```

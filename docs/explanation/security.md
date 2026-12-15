@@ -51,7 +51,6 @@ if (!account || !account.isOwnedBy(ownerId)) {
 | ------- | ------------ |
 | Guard de autenticação | Toda rota é acessível; `@Public()` não muda nada ainda |
 | Emissão e renovação de tokens | Não há login, sessão nem logout |
-| Hash de senha | Não há cadastro de usuário |
 | Limite de tentativas | Nada freia força bruta quando o login existir |
 | Papéis além de "dono" | `NotAllowedError` existe, mas nada o produz |
 | Auditoria de acesso | Não há registro de quem leu ou alterou o quê |

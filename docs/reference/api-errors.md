@@ -58,7 +58,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `RESOURCE_NOT_FOUND` | 404 | `ResourceNotFoundError` |
 | `NOT_ALLOWED` | 403 | `NotAllowedError` |
 | `INSECURE_TRANSPORT` | 403 | `InsecureTransportError`, no `HttpsRedirectMiddleware` |
-| `EMAIL_ALREADY_IN_USE` | 409 | Nenhum código nesta versão |
+| `EMAIL_ALREADY_IN_USE` | 409 | `EmailAlreadyInUseError`, no `RegisterUserUseCase` |
 | `TRANSACTION_STATUS_CONFLICT` | 409 | Nenhum código nesta versão |
 
 ## Classes de erro
@@ -71,4 +71,5 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `NotAllowedError` | `src/core/errors/not-allowed-error.ts` | `NOT_ALLOWED` | `Operação não permitida` |
 | `UnauthenticatedError` | `src/infra/auth/errors/unauthenticated-error.ts` | `UNAUTHENTICATED` | `Autenticação necessária` |
 | `ValidationError` | `src/infra/http/errors/validation-error.ts` | `VALIDATION_FAILED` | `Falha na validação` |
+| `EmailAlreadyInUseError` | `src/domain/user/application/use-cases/errors/email-already-in-use-error.ts` | `EMAIL_ALREADY_IN_USE` | `Este e-mail já está em uso` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |
