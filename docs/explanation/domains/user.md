@@ -1,6 +1,6 @@
 # Usuários
 
-> **Cobre** `server/src/domain/user`, `server/src/infra/cryptography` · **Requisitos** RF-0001 · RF-0002 · RNF-0005–RNF-0007 · RN-0001–RN-0006 · RN-0012–RN-0014 · RN-0177 · RN-0178
+> **Cobre** `server/src/domain/user`, `server/src/infra/cryptography` · **Requisitos** RF-0001 · RF-0002 · RNF-0005–RNF-0007 · RN-0001–RN-0008 · RN-0012–RN-0014 · RN-0177 · RN-0178
 
 O _Usuário_ é o dono de todo registro do sistema (RN-0010). Este contexto guarda quem ele é e como ele prova isso: nome, e-mail, hash da senha e fuso horário.
 
@@ -29,11 +29,23 @@ Com as credenciais certas, ele emite o par de tokens:
 | Acesso | JWT HS256 assinado com `JWT_SECRET`, `sub` = id do usuário (RNF-0005) | `ACCESS_TOKEN_EXPIRES_IN_SECONDS` (RN-0005) | Nada |
 | Renovação | 32 bytes aleatórios em `base64url` (ADR-0008) | `REFRESH_TOKEN_EXPIRES_IN_SECONDS`, sempre maior (RN-0006) | Uma linha em `refresh_tokens` com o SHA-256 do token |
 
-Os dois prazos partem do mesmo instante, lido da porta `Clock`. Por isso o `iat` e o `exp` do JWT saem do relógio do domínio, e não do relógio da biblioteca: um teste com `FakeClock` confere os dois vencimentos.
+O `TokenPairIssuer` emite o par no login e na renovação. Os dois prazos partem do mesmo instante, lido da porta `Clock`. Por isso o `iat` e o `exp` do JWT saem do relógio do domínio, e não do relógio da biblioteca: um teste com `FakeClock` confere os dois vencimentos.
 
 Cada login cria uma linha em `refresh_tokens`. Cada linha é uma sessão, e o logout de uma sessão não mexe nas outras (RN-0008).
 
 Com `ENFORCE_HTTPS` ligado, o login chamado em HTTP é redirecionado pelo `HttpsRedirectMiddleware` antes de chegar ao controller, e nenhum token sai (RNF-0007).
+
+## Renovação e logout
+
+`POST /sessions/refresh` é público e recebe o token de renovação. O `RefreshSessionUseCase` apaga a linha do token e devolve um par novo, sem pedir credencial (RN-0006). O token usado não renova de novo (RN-0007).
+
+A porta `RefreshTokensRepository.consume` apaga e devolve a linha numa operação só (`DELETE ... RETURNING`). Duas renovações simultâneas com o mesmo token não recebem as duas um par novo: só a primeira encontra a linha.
+
+Token desconhecido, já usado, vencido ou de usuário excluído responde o mesmo `401 INVALID_REFRESH_TOKEN` (ADR-0007, RN-0013).
+
+`POST /sessions/logout` exige o token de acesso e recebe o token de renovação da sessão. O `EndSessionUseCase` apaga só essa linha, e as outras sessões do usuário continuam (RN-0008). Token de outro usuário responde o mesmo 401 e não é tocado (RN-0011).
+
+O token vencido não é apagado do banco quando ninguém o usa. A limpeza das linhas vencidas ainda não existe.
 
 ## Exclusão
 

@@ -52,7 +52,7 @@ Contextos de domínio em `src/domain/`:
 
 | Contexto | O que tem | Página |
 | -------- | --------- | ------ |
-| `user` | `User`, `RefreshToken`, `Password`, `UsersRepository`, `RefreshTokensRepository`, `Hasher`, `AccessTokenSigner`, `RefreshTokenGenerator`, `RegisterUserUseCase`, `AuthenticateUserUseCase` | [Usuários](../explanation/domains/user.md) |
+| `user` | `User`, `RefreshToken`, `Password`, `UsersRepository`, `RefreshTokensRepository`, `Hasher`, `AccessTokenSigner`, `RefreshTokenGenerator`, `TokenPairIssuer`, `RegisterUserUseCase`, `AuthenticateUserUseCase`, `RefreshSessionUseCase`, `EndSessionUseCase` | [Usuários](../explanation/domains/user.md) |
 
 ## `server/test`
 
@@ -76,7 +76,7 @@ src/domain/<contexto>/
   application/
     use-cases/                   # um caso de uso por arquivo
     repositories/                # portas de repositório (classes abstratas)
-    services/                    # portas de serviços externos
+    services/                    # portas de serviços externos e serviços da aplicação compartilhados entre casos de uso
 
 src/infra/database/
   drizzle/schemas/               # tabela do contexto, exportada no index.ts
