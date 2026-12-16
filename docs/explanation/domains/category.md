@@ -1,0 +1,47 @@
+# Categorias
+
+> **Cobre** `server/src/domain/category` · **Requisitos** RF-0006 · RN-0010 · RN-0011 · RN-0029–RN-0033 · RN-0141 · RN-0184
+
+A _Categoria_ classifica os lançamentos de Receita e Despesa e é a espinha dos relatórios. Ela tem nome, natureza, ícone e cor (RN-0029), e pode estar vinculada a outra _Categoria_, como subcategoria (RN-0031). Toda _Categoria_ pertence a um _Usuário_ (RN-0010).
+
+Este contexto cobre o cadastro, a consulta, a listagem e a edição. A exclusão e o arquivamento ainda não existem.
+
+## Natureza
+
+A natureza é `income` ("Receita"), `expense` ("Despesa") ou `both` ("Ambas") (RN-0030). Na API ela trafega com esses valores em inglês, e o enum do domínio é `CategoryNature`. No banco, a coluna `nature` é o enum `category_nature`. Uma natureza fora das três responde `422 VALIDATION_FAILED`.
+
+## Hierarquia
+
+A hierarquia tem um único nível (RN-0032). Uma _Categoria_ sem pai é raiz, e uma com pai é subcategoria. O `CreateCategoryUseCase` e o `UpdateCategoryUseCase` recusam com `422 CATEGORY_DEPTH_EXCEEDED`:
+
+- cadastrar ou mover uma _Categoria_ para baixo de uma subcategoria;
+- mover para baixo de outra uma _Categoria_ que já tem subcategorias, porque as filhas virariam subcategorias de subcategoria;
+- tornar uma _Categoria_ subcategoria de si mesma.
+
+No `PATCH /categories/:categoryId`, `parentId` ausente mantém a posição, `parentId: null` torna a subcategoria raiz e um identificador move a _Categoria_ para baixo dele.
+
+A categoria pai inexistente ou de outro _Usuário_ responde `404 RESOURCE_NOT_FOUND`, como a própria _Categoria_ de outro _Usuário_ (RN-0011, ADR-0007).
+
+## Compatibilidade de natureza
+
+A natureza da subcategoria é igual à da categoria pai. Se a pai é "Ambas", a subcategoria aceita qualquer natureza (RN-0033). Por isso uma subcategoria "Ambas" sob uma pai "Despesa" é recusada. `Category.isSubcategoryNatureCompatible` decide a regra, e a violação responde `422 INCOMPATIBLE_CATEGORY_NATURE`.
+
+A regra é checada nos três momentos em que a combinação pode mudar:
+
+| Momento | Regra |
+| ------- | ----- |
+| Cadastrar subcategoria | A natureza dela é compatível com a da pai (RN-0033) |
+| Trocar a natureza ou a pai de uma subcategoria | A natureza final é compatível com a da pai final (RN-0033) |
+| Trocar a natureza de uma _Categoria_ com subcategorias | Toda subcategoria é compatível com a nova natureza (RN-0184) |
+
+A RN-0184 também bloqueia a troca quando há _Transações_ incompatíveis (RN-0042). O contexto de _Transações_ ainda não existe, então hoje só as subcategorias são conferidas.
+
+## Nome
+
+O nome é único entre as irmãs: entre as subcategorias da mesma pai, ou entre as raízes do _Usuário_, sem distinguir maiúsculas e minúsculas (RN-0141). O mesmo nome sob pais diferentes, ou como raiz e como subcategoria, é aceito. O repetido responde `409 CATEGORY_NAME_ALREADY_IN_USE`.
+
+No banco, dois índices únicos parciais sobre `lower(name)` guardam a regra: um por (`owner_id`) entre as raízes e um por (`parent_id`) entre as subcategorias. Eles impedem o duplicado quando dois cadastros chegam juntos, mas nesse caso o segundo responde 500, e não 409.
+
+## Consulta e listagem
+
+`GET /categories/:categoryId` devolve uma _Categoria_. `GET /categories` devolve todas as do _Usuário_ numa lista plana, raízes e subcategorias juntas, em ordem de criação, com o identificador como desempate. Cada item traz `parentId`, nulo na raiz, e o cliente monta a árvore a partir dele.

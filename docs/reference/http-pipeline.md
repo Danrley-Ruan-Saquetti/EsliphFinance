@@ -13,6 +13,10 @@
 | `POST /sessions/logout` | `EndSessionController` | `204`; `401 INVALID_REFRESH_TOKEN` para token desconhecido ou de outro usuário | não |
 | `GET /me` | `GetProfileController` | `200 { user }` | não |
 | `PATCH /me` | `UpdateProfileController` | `200 { user }`; `422` para nome vazio ou fuso inválido | não |
+| `POST /categories` | `CreateCategoryController` | `201 { category }`; `404 RESOURCE_NOT_FOUND` para categoria pai inexistente ou de outro usuário; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
+| `GET /categories` | `ListCategoriesController` | `200 { categories }`, em ordem de criação | não |
+| `GET /categories/:categoryId` | `GetCategoryController` | `200 { category }`; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |
+| `PATCH /categories/:categoryId` | `UpdateCategoryController` | `200 { category }`; `404 RESOURCE_NOT_FOUND` para a categoria ou a categoria pai; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 

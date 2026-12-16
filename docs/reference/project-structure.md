@@ -53,6 +53,7 @@ Contextos de domínio em `src/domain/`:
 | Contexto | O que tem | Página |
 | -------- | --------- | ------ |
 | `user` | `User`, `RefreshToken`, `Password`, `UsersRepository`, `RefreshTokensRepository`, `Hasher`, `AccessTokenSigner`, `RefreshTokenGenerator`, `TokenPairIssuer`, `RegisterUserUseCase`, `AuthenticateUserUseCase`, `RefreshSessionUseCase`, `EndSessionUseCase`, `GetProfileUseCase`, `UpdateProfileUseCase` | [Usuários](../explanation/domains/user.md) |
+| `category` | `Category`, `CategoryNature`, `CategoriesRepository`, `CreateCategoryUseCase`, `GetCategoryUseCase`, `ListCategoriesUseCase`, `UpdateCategoryUseCase` | [Categorias](../explanation/domains/category.md) |
 
 ## `server/test`
 

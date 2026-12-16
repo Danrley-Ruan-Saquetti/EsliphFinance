@@ -39,6 +39,7 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - conexão com o PostgreSQL;
 - `GET /status`;
 - o contexto de usuários, com o cadastro (`POST /users`), o login (`POST /sessions`), a renovação (`POST /sessions/refresh`) o logout (`POST /sessions/logout`) e o perfil (`GET /me`, `PATCH /me`). Ver [Usuários](domains/user.md).
+- o contexto de categorias, com o cadastro, a consulta, a listagem e a edição de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
 
 Os outros contextos (contas, transações, faturas…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
 
