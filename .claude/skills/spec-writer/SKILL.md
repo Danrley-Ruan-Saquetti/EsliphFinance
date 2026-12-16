@@ -36,8 +36,8 @@ Os dois tipos de teste espelham o caminho do arquivo que provam, cada um sob a s
 src/domain/example/application/use-cases/create-note.ts
   → test/units/domain/example/application/use-cases/create-note.spec.ts
 
-src/infra/http/controllers/get-note.controller.ts
-  → test/e2e/infra/http/controllers/get-note.controller.e2e-spec.ts
+src/infra/http/controllers/note.controller.ts
+  → test/e2e/infra/http/controllers/note.controller.e2e-spec.ts
 ```
 
 - **Unitário**: `test/units/` + **o mesmo caminho do arquivo em `src/`**, com sufixo `.spec.ts`. O espelhamento não é burocracia — é o que torna possível olhar um arquivo de `src` e saber, sem procurar, se ele tem teste.
@@ -213,9 +213,9 @@ Por rota, o conjunto suficiente:
 
 O que **não** entra no e2e: variação de regra de negócio, cálculo, edge case de data, permutação de campos. Se você está prestes a escrever o quarto e quinto cenário de negócio em um e2e, o teste que falta é unitário.
 
-**Um arquivo de e2e por arquivo de `src/` espelhado**, e não um por recurso: `create-note.controller.e2e-spec.ts` e `get-note.controller.e2e-spec.ts` são arquivos separados, ainda que ambos batam em `/notes`. Um spec que cobre dois controllers deixa de ter caminho espelhado e volta a esconder o que tem teste e o que não tem.
+**Um arquivo de e2e por arquivo de `src/` espelhado.** O controller é um por entidade, então `note.controller.e2e-spec.ts` cobre todas as rotas de `/notes`, com um `describe` por rota dentro do `describe` do controller. A aplicação sobe uma vez por arquivo, e cada `describe` de rota limpa o banco no seu `beforeAll`, para uma rota não depender do que a outra gravou. Um spec que cobre dois controllers deixa de ter caminho espelhado e volta a esconder o que tem teste e o que não tem. O unitário do controller segue a mesma forma, com um `describe` por método.
 
-A forma é a dos specs existentes: `Test.createTestingModule({ imports: [AppModule] })`, `app.init()`, `await cleanDatabase(app)` (`@tests/database/clean-database`) no `beforeAll`, `app.close()` no `afterAll`, e `request(app.getHttpServer())` do supertest. Quando o cenário exigir um registro preexistente, criá-lo pela própria API é aceitável — é setup, não asserção.
+A forma é a dos specs existentes: `Test.createTestingModule({ imports: [AppModule] })`, `app.init()` no `beforeAll`, `await cleanDatabase(app)` (`@tests/database/clean-database`) no `beforeAll` de cada rota, `app.close()` no `afterAll`, e `request(app.getHttpServer())` do supertest. Quando o cenário exigir um registro preexistente, criá-lo pela própria API é aceitável — é setup, não asserção.
 
 O `cleanDatabase` trunca **todas** as tabelas declaradas em `@infra/database/drizzle/schemas`, na ordem que o `CASCADE` resolver. Nenhum spec lista as tabelas que usa: tabela nova entra no `schemas/index.ts` e passa a ser limpa em todo lugar, sem tocar em spec nenhum. Só importe uma tabela no spec quando for consultá-la em uma asserção.
 
