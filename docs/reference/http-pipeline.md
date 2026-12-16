@@ -4,29 +4,29 @@
 
 ## Rotas
 
-| Método e caminho | Controller | Resposta | Marcada `@Public()` |
+| Método e caminho | Handler | Resposta | Marcada `@Public()` |
 | ---------------- | ---------- | -------- | ------------------- |
-| `GET /status` | `HealthController` | `200 {"status":true}` | sim |
-| `POST /users` | `RegisterUserController` | `201 { user }`; `409 EMAIL_ALREADY_IN_USE`; `422` para corpo inválido ou senha curta | sim |
-| `POST /sessions` | `AuthenticateUserController` | `200 { accessToken, refreshToken }`; `401 INVALID_CREDENTIALS` | sim |
-| `POST /sessions/refresh` | `RefreshSessionController` | `200 { accessToken, refreshToken }`; `401 INVALID_REFRESH_TOKEN` | sim |
-| `POST /sessions/logout` | `EndSessionController` | `204`; `401 INVALID_REFRESH_TOKEN` para token desconhecido ou de outro usuário | não |
-| `GET /me` | `GetProfileController` | `200 { user }` | não |
-| `PATCH /me` | `UpdateProfileController` | `200 { user }`; `422` para nome vazio ou fuso inválido | não |
-| `POST /account-groups` | `CreateAccountGroupController` | `201 { accountGroup }`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio ou tipo fora de `default`/`credit_card` | não |
-| `GET /account-groups` | `ListAccountGroupsController` | `200 { accountGroups }`, só os do usuário do token, por ordem de criação | não |
-| `GET /account-groups/:accountGroupId` | `GetAccountGroupController` | `200 { accountGroup }`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
-| `PATCH /account-groups/:accountGroupId` | `UpdateAccountGroupController` | `200 { accountGroup }`; `404`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio, tipo inválido ou id que não é UUID | não |
-| `DELETE /account-groups/:accountGroupId` | `DeleteAccountGroupController` | `204`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
-| `POST /categories` | `CreateCategoryController` | `201 { category }`; `404 RESOURCE_NOT_FOUND` para categoria pai inexistente ou de outro usuário; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
-| `GET /categories` | `ListCategoriesController` | `200 { categories }`, em ordem de criação | não |
-| `GET /categories/:categoryId` | `GetCategoryController` | `200 { category }`; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |
-| `PATCH /categories/:categoryId` | `UpdateCategoryController` | `200 { category }`; `404 RESOURCE_NOT_FOUND` para a categoria ou a categoria pai; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
-| `POST /tags` | `CreateTagController` | `201 { tag }`; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio | não |
-| `GET /tags` | `ListTagsController` | `200 { tags }`, só as do usuário do token, da mais antiga para a mais nova | não |
-| `GET /tags/:tagId` | `GetTagController` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
-| `PATCH /tags/:tagId` | `EditTagController` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio ou `tagId` que não é UUID | não |
-| `DELETE /tags/:tagId` | `DeleteTagController` | `204`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
+| `GET /status` | `HealthController.status` | `200 {"status":true}` | sim |
+| `POST /users` | `UserController.register` | `201 { user }`; `409 EMAIL_ALREADY_IN_USE`; `422` para corpo inválido ou senha curta | sim |
+| `POST /sessions` | `SessionController.authenticate` | `200 { accessToken, refreshToken }`; `401 INVALID_CREDENTIALS` | sim |
+| `POST /sessions/refresh` | `SessionController.refresh` | `200 { accessToken, refreshToken }`; `401 INVALID_REFRESH_TOKEN` | sim |
+| `POST /sessions/logout` | `SessionController.end` | `204`; `401 INVALID_REFRESH_TOKEN` para token desconhecido ou de outro usuário | não |
+| `GET /me` | `UserController.getMe` | `200 { user }` | não |
+| `PATCH /me` | `UserController.updateMe` | `200 { user }`; `422` para nome vazio ou fuso inválido | não |
+| `POST /account-groups` | `AccountGroupController.create` | `201 { accountGroup }`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio ou tipo fora de `default`/`credit_card` | não |
+| `GET /account-groups` | `AccountGroupController.list` | `200 { accountGroups }`, só os do usuário do token, por ordem de criação | não |
+| `GET /account-groups/:accountGroupId` | `AccountGroupController.get` | `200 { accountGroup }`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `PATCH /account-groups/:accountGroupId` | `AccountGroupController.update` | `200 { accountGroup }`; `404`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio, tipo inválido ou id que não é UUID | não |
+| `DELETE /account-groups/:accountGroupId` | `AccountGroupController.delete` | `204`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `POST /categories` | `CategoryController.create` | `201 { category }`; `404 RESOURCE_NOT_FOUND` para categoria pai inexistente ou de outro usuário; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
+| `GET /categories` | `CategoryController.list` | `200 { categories }`, em ordem de criação | não |
+| `GET /categories/:categoryId` | `CategoryController.get` | `200 { category }`; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |
+| `PATCH /categories/:categoryId` | `CategoryController.update` | `200 { category }`; `404 RESOURCE_NOT_FOUND` para a categoria ou a categoria pai; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
+| `POST /tags` | `TagController.create` | `201 { tag }`; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio | não |
+| `GET /tags` | `TagController.list` | `200 { tags }`, só as do usuário do token, da mais antiga para a mais nova | não |
+| `GET /tags/:tagId` | `TagController.get` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
+| `PATCH /tags/:tagId` | `TagController.edit` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio ou `tagId` que não é UUID | não |
+| `DELETE /tags/:tagId` | `TagController.delete` | `204`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 

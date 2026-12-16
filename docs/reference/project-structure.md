@@ -38,7 +38,7 @@ src/
         migrations/              #   SQL gerado pelo Drizzle Kit e meta/_journal.json
     env/                         # envSchema, validateEnv, EnvService, EnvModule
     http/
-      controllers/               # HealthController
+      controllers/               # HealthController, UserController, SessionController, AccountGroupController, CategoryController, TagController
       errors/                    # corpo de erro, mapa code → status, ValidationError, InsecureTransportError
       filters/                   # AllExceptionsFilter
       middlewares/               # CORS, headers de segurança, x-request-id, redirecionamento HTTPS
@@ -87,7 +87,7 @@ src/infra/database/
   drizzle/repositories/          # Drizzle<Agregado>Repository
   in-memory/                     # InMemory<Agregado>Repository, só para testes
 src/infra/http/
-  controllers/                   # um controller por rota
+  controllers/                   # um controller por entidade, com um método por rota
   presenters/                    # entidade → JSON
 ```
 

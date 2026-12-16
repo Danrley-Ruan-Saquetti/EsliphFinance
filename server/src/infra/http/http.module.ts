@@ -36,27 +36,12 @@ import { ClockModule } from '@infra/clock/clock.module'
 import { CryptographyModule } from '@infra/cryptography/cryptography.module'
 import { DatabaseModule } from '@infra/database/database.module'
 import { EnvService } from '@infra/env/env.service'
-import { AuthenticateUserController } from '@infra/http/controllers/authenticate-user.controller'
-import { CreateAccountGroupController } from '@infra/http/controllers/create-account-group.controller'
-import { CreateCategoryController } from '@infra/http/controllers/create-category.controller'
-import { CreateTagController } from '@infra/http/controllers/create-tag.controller'
-import { DeleteAccountGroupController } from '@infra/http/controllers/delete-account-group.controller'
-import { DeleteTagController } from '@infra/http/controllers/delete-tag.controller'
-import { EditTagController } from '@infra/http/controllers/edit-tag.controller'
-import { EndSessionController } from '@infra/http/controllers/end-session.controller'
-import { GetAccountGroupController } from '@infra/http/controllers/get-account-group.controller'
-import { GetCategoryController } from '@infra/http/controllers/get-category.controller'
-import { GetProfileController } from '@infra/http/controllers/get-profile.controller'
-import { GetTagController } from '@infra/http/controllers/get-tag.controller'
+import { AccountGroupController } from '@infra/http/controllers/account-group.controller'
+import { CategoryController } from '@infra/http/controllers/category.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
-import { ListAccountGroupsController } from '@infra/http/controllers/list-account-groups.controller'
-import { ListCategoriesController } from '@infra/http/controllers/list-categories.controller'
-import { ListTagsController } from '@infra/http/controllers/list-tags.controller'
-import { RefreshSessionController } from '@infra/http/controllers/refresh-session.controller'
-import { RegisterUserController } from '@infra/http/controllers/register-user.controller'
-import { UpdateAccountGroupController } from '@infra/http/controllers/update-account-group.controller'
-import { UpdateCategoryController } from '@infra/http/controllers/update-category.controller'
-import { UpdateProfileController } from '@infra/http/controllers/update-profile.controller'
+import { SessionController } from '@infra/http/controllers/session.controller'
+import { TagController } from '@infra/http/controllers/tag.controller'
+import { UserController } from '@infra/http/controllers/user.controller'
 import { AllExceptionsFilter } from '@infra/http/filters/all-exceptions-filter'
 import { CorsMiddleware } from '@infra/http/middlewares/cors-middleware'
 import { HttpsRedirectMiddleware } from '@infra/http/middlewares/https-redirect-middleware'
@@ -65,29 +50,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
 
 @Module({
   imports: [ClockModule, CryptographyModule, DatabaseModule],
-  controllers: [
-    HealthController,
-    RegisterUserController,
-    AuthenticateUserController,
-    RefreshSessionController,
-    EndSessionController,
-    GetProfileController,
-    UpdateProfileController,
-    CreateAccountGroupController,
-    ListAccountGroupsController,
-    GetAccountGroupController,
-    UpdateAccountGroupController,
-    DeleteAccountGroupController,
-    CreateCategoryController,
-    ListCategoriesController,
-    GetCategoryController,
-    UpdateCategoryController,
-    CreateTagController,
-    ListTagsController,
-    GetTagController,
-    EditTagController,
-    DeleteTagController,
-  ],
+  controllers: [HealthController, UserController, SessionController, AccountGroupController, CategoryController, TagController],
   providers: [
     {
       provide: APP_FILTER,

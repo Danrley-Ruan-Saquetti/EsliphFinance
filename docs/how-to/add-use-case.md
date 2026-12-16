@@ -294,7 +294,7 @@ export class AccountPresenter {
 }
 ```
 
-O controller, em `server/src/infra/http/controllers/get-account.controller.ts`:
+O controller, em `server/src/infra/http/controllers/account.controller.ts`. Há um por entidade: se o da sua já existe, acrescente o caso de uso ao construtor e um método para a rota, em vez de criar outro arquivo.
 
 ```ts
 import { Controller, Get, Param } from '@nestjs/common'
@@ -308,12 +308,12 @@ import { AccountPresenter } from '@infra/http/presenters/account-presenter'
 
 const accountIdParamSchema = z.uuid()
 
-@Controller('/accounts/:accountId')
-export class GetAccountController {
+@Controller('/accounts')
+export class AccountController {
   constructor(private readonly getAccount: GetAccountUseCase) {}
 
-  @Get()
-  async handle(@Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+  @Get('/:accountId')
+  async get(@Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string, @CurrentUser() currentUser: AuthenticatedUser) {
     const result = await this.getAccount.execute({ accountId, ownerId: currentUser.id })
 
     if (result.isLeft()) {
@@ -329,9 +329,9 @@ export class GetAccountController {
 - Num corpo, monte a entrada como `{ ...body, ownerId: currentUser.id }`, com o spread antes.
 - O controller não monta status: lança o erro do `left`, e o filtro global responde.
 - Uma interface usada como tipo de parâmetro de um handler entra com `import type`. Sem isso, a compilação falha com `TS1272`.
-- Uma rota acessível sem credencial (cadastro, login) leva `@Public()` no controller ou no handler.
+- Uma rota acessível sem credencial (cadastro, login) leva `@Public()` no método, não na classe: na classe, a marca abriria também as outras rotas da entidade.
 
-Registre o controller e o caso de uso no `server/src/infra/http/http.module.ts`. O caso de uso entra por `useFactory`, porque não tem `@Injectable()`:
+Registre o controller, se ele for novo, e o caso de uso no `server/src/infra/http/http.module.ts`. O caso de uso entra por `useFactory`, porque não tem `@Injectable()`:
 
 ```ts
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common'
@@ -340,7 +340,7 @@ import { APP_FILTER } from '@nestjs/core'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { DatabaseModule } from '@infra/database/database.module'
-import { GetAccountController } from '@infra/http/controllers/get-account.controller'
+import { AccountController } from '@infra/http/controllers/account.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { AllExceptionsFilter } from '@infra/http/filters/all-exceptions-filter'
 import { CorsMiddleware } from '@infra/http/middlewares/cors-middleware'
@@ -350,7 +350,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [HealthController, GetAccountController],
+  controllers: [HealthController, AccountController],
   providers: [
     {
       provide: APP_FILTER,
@@ -380,6 +380,6 @@ O `JwtAuthGuard` global exige o token de acesso em toda rota sem `@Public()`. No
 make -C server check
 ```
 
-O e2e da rota fica em `server/test/e2e/infra/http/controllers/get-account.controller.e2e-spec.ts`, no mesmo caminho do controller, e chama `cleanDatabase(app)` no `beforeAll`. O teste de acesso cruzado entra também no e2e.
+O e2e da rota fica em `server/test/e2e/infra/http/controllers/account.controller.e2e-spec.ts`, no mesmo caminho do controller, num `describe` por rota que chama `cleanDatabase(app)` no seu `beforeAll`. O teste de acesso cruzado entra também no e2e.
 
 Por último, atualize a documentação no mesmo PR: a rota nova em [Pipeline HTTP](../reference/http-pipeline.md#rotas) e, se o caso de uso trouxer um `code` de erro novo, o mapa em [Erros da API](../reference/api-errors.md#mapa-code--status).

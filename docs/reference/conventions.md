@@ -18,10 +18,11 @@ Erros com mensagem recebem a frase inteira no ponto em que são lançados (`new 
 
 | Regra | Exemplo |
 | ----- | ------- |
-| Arquivos em kebab-case, com o papel no sufixo quando há um | `create-account.ts`, `accounts-repository.ts`, `create-account.controller.ts`, `account-presenter.ts`, `zod-validation-pipe.ts`, `http.module.ts` |
+| Arquivos em kebab-case, com o papel no sufixo quando há um | `create-account.ts`, `accounts-repository.ts`, `account.controller.ts`, `account-presenter.ts`, `zod-validation-pipe.ts`, `http.module.ts` |
 | Um artefato por arquivo; o nome do arquivo é o nome do artefato | `CreateAccountUseCase` em `create-account.ts` |
 | Caso de uso: ação no infinitivo, classe com sufixo `UseCase` | `create-account.ts` → `CreateAccountUseCase` |
 | Porta de repositório: plural do agregado | `AccountsRepository` |
+| Controller: um por entidade, no singular, com um método por rota nomeado pela ação | `account.controller.ts` → `AccountController`, com `create`, `list`, `get`, `update` e `delete` |
 | Implementação de porta: prefixo da tecnologia | `DrizzleAccountsRepository`, `InMemoryAccountsRepository`, `BcryptHasher` |
 | Contexto de domínio: singular | `src/domain/account` |
 | Teste unitário | `<arquivo>.spec.ts` |
