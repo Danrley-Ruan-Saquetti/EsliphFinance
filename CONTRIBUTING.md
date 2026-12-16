@@ -97,7 +97,8 @@ tempo.
 - **Orquestrador.** É a sessão do Claude Code aberta na raiz do repositório, em
   `develop` atualizado. Ele escolhe as issues, cria as worktrees, entrega uma
   tarefa a cada agente e junta os resultados. Ele não escreve código de tarefa
-  e não faz merge.
+  e não faz merge. A skill `task-orchestrator` executa este papel: peça
+  "orquestra as issues da sprint" ou cite as chaves.
 - **Agente de tarefa.** Trabalha numa worktree só, numa issue só, e entrega um
   PR para `develop`.
 - **Pessoa.** Escolhe o que entra na rodada, revisa e faz o merge de cada PR, e
