@@ -39,12 +39,13 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - conexão com o PostgreSQL;
 - `GET /status`;
 - o contexto de usuários, com o cadastro (`POST /users`), o login (`POST /sessions`), a renovação (`POST /sessions/refresh`) o logout (`POST /sessions/logout`) e o perfil (`GET /me`, `PATCH /me`). Ver [Usuários](domains/user.md).
+- o contexto de contas, por enquanto só com o _Grupo de Contas_: cadastro, listagem, consulta, edição e exclusão em `/account-groups`. Ver [Grupos de Contas](domains/account.md).
 
-Os outros contextos (contas, transações, faturas…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
+Os outros contextos (transações, faturas…) e as _Contas_ vão ser construídos a partir dos requisitos em `docs/requirements/`.
 
 | Ainda não existe | Consequência |
 | ---------------- | ------------ |
-| Contextos de domínio além de usuários | Só a tabela `users` existe |
+| Contextos de domínio além de usuários e grupos de contas | Só existem as tabelas `users`, `refresh_tokens` e `account_groups` |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
 | Transação atravessando repositórios | Não há unidade de trabalho; RNF-0008 ainda não tem mecanismo |
 | Log de acesso | Só o erro 5xx é logado (TDR-0003) |

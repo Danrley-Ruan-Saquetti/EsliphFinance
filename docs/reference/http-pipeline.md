@@ -13,6 +13,11 @@
 | `POST /sessions/logout` | `EndSessionController` | `204`; `401 INVALID_REFRESH_TOKEN` para token desconhecido ou de outro usuário | não |
 | `GET /me` | `GetProfileController` | `200 { user }` | não |
 | `PATCH /me` | `UpdateProfileController` | `200 { user }`; `422` para nome vazio ou fuso inválido | não |
+| `POST /account-groups` | `CreateAccountGroupController` | `201 { accountGroup }`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio ou tipo fora de `default`/`credit_card` | não |
+| `GET /account-groups` | `ListAccountGroupsController` | `200 { accountGroups }`, só os do usuário do token, por ordem de criação | não |
+| `GET /account-groups/:accountGroupId` | `GetAccountGroupController` | `200 { accountGroup }`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `PATCH /account-groups/:accountGroupId` | `UpdateAccountGroupController` | `200 { accountGroup }`; `404`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio, tipo inválido ou id que não é UUID | não |
+| `DELETE /account-groups/:accountGroupId` | `DeleteAccountGroupController` | `204`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 
@@ -88,6 +93,7 @@ Aplicados pelo helmet em toda resposta. As linhas marcadas **configurado** vêm 
 | `moneySchema` | `infra/http/schemas/money-schema.ts` | inteiro (centavos) | `Money` |
 | `localDateSchema` | `infra/http/schemas/local-date-schema.ts` | texto `AAAA-MM-DD` | `LocalDate` |
 | `timeZoneSchema` | `infra/http/schemas/time-zone-schema.ts` | identificador IANA | `TimeZone` |
+| `accountGroupTypeSchema` | `infra/http/schemas/account-group-type-schema.ts` | `default` ou `credit_card` | `AccountGroupType` |
 
 ## Autenticação
 
@@ -104,3 +110,4 @@ O `JwtAuthGuard` preenche `request.user` com o `sub` do token. O token é aceito
 | Presenter | Entrada | Saída |
 | --------- | ------- | ----- |
 | `MoneyPresenter.toHTTP` | `Money` | `{ "amountInCents": 123456, "formatted": "1234.56" }` |
+| `AccountGroupPresenter.toHTTP` | `AccountGroup` | `{ "id", "name", "type", "createdAt" }`, sem o dono |
