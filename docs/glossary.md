@@ -19,7 +19,7 @@ A coluna **Nome no código** é o identificador que o código **deve** usar, nã
 | Conta | Onde o dinheiro está: tem saldo quando o grupo é "Padrão", e limite e Faturas quando é "Cartão de Crédito" | `Account` | Cartão de Débito, que é meio de pagamento e não Conta | RN-0018, RN-0022 | active |
 | Cartão de Débito | Meio de pagamento vinculado a uma Conta de grupo "Padrão", cujo uso afeta o saldo dela diretamente | `DebitCard` | Conta; Cartão de crédito, que é Conta de grupo "Cartão de Crédito" | RN-0026, RN-0028 | active |
 | Saldo | Saldo inicial da Conta acrescido das Transações efetivadas, dos Estornos e dos Ajustes de saldo, e subtraído dos Pagamentos de Fatura debitados nela; pode ser negativo | `balance` | Saldo projetado; Saldo consolidado; Limite disponível | RN-0021 | active |
-| Saldo inicial | Valor declarado no cadastro da Conta, do qual o saldo parte | `initialBalance` | Saldo | RN-0018 | active |
+| Saldo inicial | Valor declarado no cadastro da Conta "Padrão", do qual o saldo parte; a Conta de cartão não o possui | `initialBalance` | Saldo | RN-0180 | active |
 | Ajuste de saldo | Diferença registrada quando o Usuário informa o saldo real de uma Conta "Padrão", que compõe o saldo sem compor receita, despesa nem Orçamento | `BalanceAdjustment` | Transação, que tem categoria e compõe os totais; Saldo inicial, que o ajuste não reescreve | RN-0132, RN-0134, RN-0135 | active |
 | Saldo projetado | Saldo acrescido das Transações "Previstas" | `projectedBalance` | Saldo, que só conta o efetivado | RN-0050 | active |
 | Saldo consolidado | Soma dos saldos das Contas não arquivadas de grupos "Padrão" | `consolidatedBalance` | Saldo, que é de uma Conta só | RN-0077 | active |

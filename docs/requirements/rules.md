@@ -110,9 +110,17 @@ Decidida em 2026-12-15 na pergunta Q02 (LIPH-19). A RN-0013 recusa o _Usuário_ 
 
 ## Contas
 
-### RN-0018 — O cadastro da _Conta_ deve conter o **nome**, o **grupo** (referente à _Grupo de Contas_), o **saldo inicial** (Default: 0), o **ícone** e a **cor**.
+### RN-0018 — O cadastro da _Conta_ deve conter o **nome**, o **grupo** (referente à _Grupo de Contas_), o **ícone** e a **cor**.
 
 - **status:** active
+
+Alterada em 2026-12-16 na pergunta Q05 (LIPH-22): o **saldo inicial** saiu do cadastro comum e passou para a RN-0180.
+
+### RN-0180 — O **saldo inicial** (Default: 0) só pode ser informado na _Conta_ de um **grupo** do **tipo** "Padrão".
+
+- **status:** active
+
+Decidida em 2026-12-16 na pergunta Q05 (LIPH-22). A _Conta_ de cartão não possui **saldo** (RN-0022), e o valor informado nela é recusado em vez de ignorado.
 
 ### RN-0019 — Quando a _Conta_ for de um **grupo** do **tipo** "Cartão de Crédito", deve-se informar o **limite**, o **dia de fechamento** e o **dia de vencimento**.
 
@@ -121,6 +129,12 @@ Decidida em 2026-12-15 na pergunta Q02 (LIPH-19). A RN-0013 recusa o _Usuário_ 
 ### RN-0020 — O **dia de fechamento** e o **dia de vencimento** devem estar entre 1 e 31, sendo ajustados para o último dia do mês quando o mês não possuir o dia informado.
 
 - **status:** active
+
+### RN-0183 — O **limite** da _Conta_ de um **grupo** do **tipo** "Cartão de Crédito" deve ser maior que zero.
+
+- **status:** active
+
+Decidida em 2026-12-16 na pergunta Q07 (LIPH-24). A alteração do **limite** não exige regra própria: o **limite disponível** é sempre recalculado (RN-0023).
 
 ### RN-0021 — O **saldo** de uma _Conta_ é o **saldo inicial** acrescido das _Transações_ efetivadas vinculadas a ela, dos _Estornos_ e dos **ajustes de saldo**, e subtraído dos **pagamentos** de _Fatura_ debitados nela.
 
@@ -246,9 +260,17 @@ Decidida em 2026-12-15 na pergunta Q02 (LIPH-19). A RN-0013 recusa o _Usuário_ 
 
 - **status:** active
 
-### RN-0033 — A subcategoria deve possuir **natureza** compatível com a **categoria** à qual está vinculada.
+### RN-0033 — A **natureza** da subcategoria deve ser igual à da **categoria** à qual está vinculada, exceto quando a **natureza** da **categoria** for "Ambas", caso em que a subcategoria admite qualquer **natureza**.
 
 - **status:** active
+
+Alterada em 2026-12-16 na pergunta Q04 (LIPH-21), que definiu o que é **natureza** "compatível". Uma subcategoria "Ambas" sob uma **categoria** "Despesa" é recusada, porque deixaria entrar receita numa **categoria** de despesa e quebraria o consumo do _Orçamento_ (RN-0070).
+
+### RN-0184 — A **natureza** da _Categoria_ não pode ser alterada quando possuir _Transações_ ou subcategorias incompatíveis com a nova **natureza**.
+
+- **status:** active
+
+Decidida em 2026-12-16, fechando a DA-0002 (LIPH-49). A compatibilidade segue a RN-0042 para as _Transações_ e a RN-0033 para as subcategorias.
 
 ### RN-0034 — A _Categoria_ não pode ser excluída quando possuir _Transações_, subcategorias ou _Orçamentos_ vinculados, podendo ser arquivada.
 
@@ -425,6 +447,18 @@ Decidida em 2026-12-15 na pergunta Q02 (LIPH-19). A RN-0013 recusa o _Usuário_ 
 ### RN-0054 — A _Fatura_ deve conter o **período**, o **valor total** e a **data de vencimento**.
 
 - **status:** active
+
+### RN-0181 — A **data de vencimento** da _Fatura_ é a primeira ocorrência do **dia de vencimento** posterior à data de fechamento do seu **período**.
+
+- **status:** active
+
+Decidida em 2026-12-16 na pergunta Q07 (LIPH-24). Quando o **dia de vencimento** é menor ou igual ao **dia de fechamento**, o vencimento cai no mês seguinte ao fechamento.
+
+### RN-0182 — A alteração do **dia de fechamento** ou do **dia de vencimento** vale a partir da _Fatura_ seguinte à "Aberta", preservando o **período** e a **data de vencimento** da _Fatura_ "Aberta" e das _Faturas_ fechadas.
+
+- **status:** active
+
+Decidida em 2026-12-16 na pergunta Q07 (LIPH-24).
 
 ### RN-0055 — A **situação** da _Fatura_ pode ser "Aberta", "Fechada", "Parcialmente Paga" ou "Paga".
 
