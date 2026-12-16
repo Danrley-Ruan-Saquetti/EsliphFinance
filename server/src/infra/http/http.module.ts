@@ -2,6 +2,12 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD } from '@nestjs/core'
 
 import { Clock } from '@core/clock'
+import { AccountGroupsRepository } from '@domain/account/application/repositories/account-groups-repository'
+import { CreateAccountGroupUseCase } from '@domain/account/application/use-cases/create-account-group'
+import { DeleteAccountGroupUseCase } from '@domain/account/application/use-cases/delete-account-group'
+import { GetAccountGroupUseCase } from '@domain/account/application/use-cases/get-account-group'
+import { ListAccountGroupsUseCase } from '@domain/account/application/use-cases/list-account-groups'
+import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { CreateTagUseCase } from '@domain/tag/application/use-cases/create-tag'
 import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
@@ -26,16 +32,21 @@ import { CryptographyModule } from '@infra/cryptography/cryptography.module'
 import { DatabaseModule } from '@infra/database/database.module'
 import { EnvService } from '@infra/env/env.service'
 import { AuthenticateUserController } from '@infra/http/controllers/authenticate-user.controller'
+import { CreateAccountGroupController } from '@infra/http/controllers/create-account-group.controller'
 import { CreateTagController } from '@infra/http/controllers/create-tag.controller'
+import { DeleteAccountGroupController } from '@infra/http/controllers/delete-account-group.controller'
 import { DeleteTagController } from '@infra/http/controllers/delete-tag.controller'
 import { EditTagController } from '@infra/http/controllers/edit-tag.controller'
 import { EndSessionController } from '@infra/http/controllers/end-session.controller'
+import { GetAccountGroupController } from '@infra/http/controllers/get-account-group.controller'
 import { GetProfileController } from '@infra/http/controllers/get-profile.controller'
 import { GetTagController } from '@infra/http/controllers/get-tag.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
+import { ListAccountGroupsController } from '@infra/http/controllers/list-account-groups.controller'
 import { ListTagsController } from '@infra/http/controllers/list-tags.controller'
 import { RefreshSessionController } from '@infra/http/controllers/refresh-session.controller'
 import { RegisterUserController } from '@infra/http/controllers/register-user.controller'
+import { UpdateAccountGroupController } from '@infra/http/controllers/update-account-group.controller'
 import { UpdateProfileController } from '@infra/http/controllers/update-profile.controller'
 import { AllExceptionsFilter } from '@infra/http/filters/all-exceptions-filter'
 import { CorsMiddleware } from '@infra/http/middlewares/cors-middleware'
@@ -53,6 +64,11 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     EndSessionController,
     GetProfileController,
     UpdateProfileController,
+    CreateAccountGroupController,
+    ListAccountGroupsController,
+    GetAccountGroupController,
+    UpdateAccountGroupController,
+    DeleteAccountGroupController,
     CreateTagController,
     ListTagsController,
     GetTagController,
@@ -120,6 +136,31 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: UpdateProfileUseCase,
       useFactory: (usersRepository: UsersRepository) => new UpdateProfileUseCase(usersRepository),
       inject: [UsersRepository],
+    },
+    {
+      provide: CreateAccountGroupUseCase,
+      useFactory: (accountGroupsRepository: AccountGroupsRepository) => new CreateAccountGroupUseCase(accountGroupsRepository),
+      inject: [AccountGroupsRepository],
+    },
+    {
+      provide: ListAccountGroupsUseCase,
+      useFactory: (accountGroupsRepository: AccountGroupsRepository) => new ListAccountGroupsUseCase(accountGroupsRepository),
+      inject: [AccountGroupsRepository],
+    },
+    {
+      provide: GetAccountGroupUseCase,
+      useFactory: (accountGroupsRepository: AccountGroupsRepository) => new GetAccountGroupUseCase(accountGroupsRepository),
+      inject: [AccountGroupsRepository],
+    },
+    {
+      provide: UpdateAccountGroupUseCase,
+      useFactory: (accountGroupsRepository: AccountGroupsRepository) => new UpdateAccountGroupUseCase(accountGroupsRepository),
+      inject: [AccountGroupsRepository],
+    },
+    {
+      provide: DeleteAccountGroupUseCase,
+      useFactory: (accountGroupsRepository: AccountGroupsRepository) => new DeleteAccountGroupUseCase(accountGroupsRepository),
+      inject: [AccountGroupsRepository],
     },
     {
       provide: CreateTagUseCase,

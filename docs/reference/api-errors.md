@@ -59,6 +59,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `NOT_ALLOWED` | 403 | `NotAllowedError` |
 | `INSECURE_TRANSPORT` | 403 | `InsecureTransportError`, no `HttpsRedirectMiddleware` |
 | `EMAIL_ALREADY_IN_USE` | 409 | `EmailAlreadyInUseError`, no `RegisterUserUseCase` |
+| `ACCOUNT_GROUP_NAME_ALREADY_IN_USE` | 409 | `AccountGroupNameAlreadyInUseError`, no `CreateAccountGroupUseCase` e no `UpdateAccountGroupUseCase` |
 | `TAG_NAME_ALREADY_IN_USE` | 409 | `TagNameAlreadyInUseError`, no `CreateTagUseCase` e no `EditTagUseCase` |
 | `TRANSACTION_STATUS_CONFLICT` | 409 | Nenhum código nesta versão |
 
@@ -75,5 +76,6 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `EmailAlreadyInUseError` | `src/domain/user/application/use-cases/errors/email-already-in-use-error.ts` | `EMAIL_ALREADY_IN_USE` | `Este e-mail já está em uso` |
 | `InvalidCredentialsError` | `src/domain/user/application/use-cases/errors/invalid-credentials-error.ts` | `INVALID_CREDENTIALS` | `E-mail ou senha inválidos` |
 | `InvalidRefreshTokenError` | `src/domain/user/application/use-cases/errors/invalid-refresh-token-error.ts` | `INVALID_REFRESH_TOKEN` | `Sessão inválida ou expirada` |
+| `AccountGroupNameAlreadyInUseError` | `src/domain/account/application/use-cases/errors/account-group-name-already-in-use-error.ts` | `ACCOUNT_GROUP_NAME_ALREADY_IN_USE` | `Já existe um grupo de contas com este nome` |
 | `TagNameAlreadyInUseError` | `src/domain/tag/application/use-cases/errors/tag-name-already-in-use-error.ts` | `TAG_NAME_ALREADY_IN_USE` | `Já existe uma tag com este nome` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |
