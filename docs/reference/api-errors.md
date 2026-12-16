@@ -59,6 +59,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `NOT_ALLOWED` | 403 | `NotAllowedError` |
 | `INSECURE_TRANSPORT` | 403 | `InsecureTransportError`, no `HttpsRedirectMiddleware` |
 | `EMAIL_ALREADY_IN_USE` | 409 | `EmailAlreadyInUseError`, no `RegisterUserUseCase` |
+| `ACCOUNT_GROUP_NAME_ALREADY_IN_USE` | 409 | `AccountGroupNameAlreadyInUseError`, no `CreateAccountGroupUseCase` e no `UpdateAccountGroupUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
@@ -77,6 +78,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `EmailAlreadyInUseError` | `src/domain/user/application/use-cases/errors/email-already-in-use-error.ts` | `EMAIL_ALREADY_IN_USE` | `Este e-mail já está em uso` |
 | `InvalidCredentialsError` | `src/domain/user/application/use-cases/errors/invalid-credentials-error.ts` | `INVALID_CREDENTIALS` | `E-mail ou senha inválidos` |
 | `InvalidRefreshTokenError` | `src/domain/user/application/use-cases/errors/invalid-refresh-token-error.ts` | `INVALID_REFRESH_TOKEN` | `Sessão inválida ou expirada` |
+| `AccountGroupNameAlreadyInUseError` | `src/domain/account/application/use-cases/errors/account-group-name-already-in-use-error.ts` | `ACCOUNT_GROUP_NAME_ALREADY_IN_USE` | `Já existe um grupo de contas com este nome` |
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |
 | `IncompatibleCategoryNatureError` | `src/domain/category/application/use-cases/errors/incompatible-category-nature-error.ts` | `INCOMPATIBLE_CATEGORY_NATURE` | `A natureza da subcategoria deve ser igual à da categoria à qual está vinculada` |
