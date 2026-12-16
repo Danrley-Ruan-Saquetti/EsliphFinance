@@ -2,6 +2,12 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD } from '@nestjs/core'
 
 import { Clock } from '@core/clock'
+import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
+import { CreateTagUseCase } from '@domain/tag/application/use-cases/create-tag'
+import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
+import { EditTagUseCase } from '@domain/tag/application/use-cases/edit-tag'
+import { GetTagUseCase } from '@domain/tag/application/use-cases/get-tag'
+import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 import { AccessTokenSigner } from '@domain/user/application/services/access-token-signer'
@@ -20,9 +26,14 @@ import { CryptographyModule } from '@infra/cryptography/cryptography.module'
 import { DatabaseModule } from '@infra/database/database.module'
 import { EnvService } from '@infra/env/env.service'
 import { AuthenticateUserController } from '@infra/http/controllers/authenticate-user.controller'
+import { CreateTagController } from '@infra/http/controllers/create-tag.controller'
+import { DeleteTagController } from '@infra/http/controllers/delete-tag.controller'
+import { EditTagController } from '@infra/http/controllers/edit-tag.controller'
 import { EndSessionController } from '@infra/http/controllers/end-session.controller'
 import { GetProfileController } from '@infra/http/controllers/get-profile.controller'
+import { GetTagController } from '@infra/http/controllers/get-tag.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
+import { ListTagsController } from '@infra/http/controllers/list-tags.controller'
 import { RefreshSessionController } from '@infra/http/controllers/refresh-session.controller'
 import { RegisterUserController } from '@infra/http/controllers/register-user.controller'
 import { UpdateProfileController } from '@infra/http/controllers/update-profile.controller'
@@ -42,6 +53,11 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     EndSessionController,
     GetProfileController,
     UpdateProfileController,
+    CreateTagController,
+    ListTagsController,
+    GetTagController,
+    EditTagController,
+    DeleteTagController,
   ],
   providers: [
     {
@@ -104,6 +120,31 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: UpdateProfileUseCase,
       useFactory: (usersRepository: UsersRepository) => new UpdateProfileUseCase(usersRepository),
       inject: [UsersRepository],
+    },
+    {
+      provide: CreateTagUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new CreateTagUseCase(tagsRepository),
+      inject: [TagsRepository],
+    },
+    {
+      provide: ListTagsUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new ListTagsUseCase(tagsRepository),
+      inject: [TagsRepository],
+    },
+    {
+      provide: GetTagUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new GetTagUseCase(tagsRepository),
+      inject: [TagsRepository],
+    },
+    {
+      provide: EditTagUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new EditTagUseCase(tagsRepository),
+      inject: [TagsRepository],
+    },
+    {
+      provide: DeleteTagUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new DeleteTagUseCase(tagsRepository),
+      inject: [TagsRepository],
     },
   ],
 })

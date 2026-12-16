@@ -13,6 +13,11 @@
 | `POST /sessions/logout` | `EndSessionController` | `204`; `401 INVALID_REFRESH_TOKEN` para token desconhecido ou de outro usuário | não |
 | `GET /me` | `GetProfileController` | `200 { user }` | não |
 | `PATCH /me` | `UpdateProfileController` | `200 { user }`; `422` para nome vazio ou fuso inválido | não |
+| `POST /tags` | `CreateTagController` | `201 { tag }`; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio | não |
+| `GET /tags` | `ListTagsController` | `200 { tags }`, só as do usuário do token, da mais antiga para a mais nova | não |
+| `GET /tags/:tagId` | `GetTagController` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
+| `PATCH /tags/:tagId` | `EditTagController` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio ou `tagId` que não é UUID | não |
+| `DELETE /tags/:tagId` | `DeleteTagController` | `204`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 
@@ -104,3 +109,4 @@ O `JwtAuthGuard` preenche `request.user` com o `sub` do token. O token é aceito
 | Presenter | Entrada | Saída |
 | --------- | ------- | ----- |
 | `MoneyPresenter.toHTTP` | `Money` | `{ "amountInCents": 123456, "formatted": "1234.56" }` |
+| `TagPresenter.toHTTP` | `Tag` | `{ "id", "name", "createdAt" }`, sem o dono |

@@ -48,7 +48,7 @@ Para uma visão geral do projeto, comece pelo [README do repositório](../README
 - [Configuração](explanation/configuration.md)
 - [Dinheiro em centavos](explanation/money.md)
 - [Datas e fuso horário](explanation/dates-and-time-zones.md)
-- Domínios: [Usuários](explanation/domains/user.md)
+- Domínios: [Usuários](explanation/domains/user.md), [Tags](explanation/domains/tag.md)
 
 ## A fonte de verdade
 

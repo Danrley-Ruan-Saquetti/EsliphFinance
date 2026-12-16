@@ -2,7 +2,7 @@
 
 API do EsliphFinance (NestJS + PostgreSQL). Este arquivo cobre só o backend; o contexto geral do repositório (domínio, requisitos, convenções de idioma e commits) está no `CLAUDE.md` da raiz.
 
-> Estado atual: a fundação está implementada (`core/`, pipeline HTTP, configuração, conexão com o banco). O único contexto de domínio é o de usuários (cadastro e login), e toda rota sem `@Public()` passa pelo `JwtAuthGuard`. O resumo do que existe e do que falta está em [`../docs/explanation/architecture.md`](../docs/explanation/architecture.md#o-que-está-construído-hoje).
+> Estado atual: a fundação está implementada (`core/`, pipeline HTTP, configuração, conexão com o banco). Os contextos de domínio são o de usuários (cadastro e login) e o de tags, e toda rota sem `@Public()` passa pelo `JwtAuthGuard`. O resumo do que existe e do que falta está em [`../docs/explanation/architecture.md`](../docs/explanation/architecture.md#o-que-está-construído-hoje).
 
 ## Execução
 

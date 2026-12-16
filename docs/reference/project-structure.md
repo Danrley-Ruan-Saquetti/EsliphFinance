@@ -43,7 +43,7 @@ src/
       filters/                   # AllExceptionsFilter
       middlewares/               # CORS, headers de segurança, x-request-id, redirecionamento HTTPS
       pipes/                     # ZodValidationPipe
-      presenters/                # MoneyPresenter
+      presenters/                # MoneyPresenter, UserPresenter, TagPresenter
       schemas/                   # moneySchema, localDateSchema, timeZoneSchema
       http.module.ts             # controllers, casos de uso, APP_FILTER, cadeia de middlewares
 ```
@@ -53,6 +53,7 @@ Contextos de domínio em `src/domain/`:
 | Contexto | O que tem | Página |
 | -------- | --------- | ------ |
 | `user` | `User`, `RefreshToken`, `Password`, `UsersRepository`, `RefreshTokensRepository`, `Hasher`, `AccessTokenSigner`, `RefreshTokenGenerator`, `TokenPairIssuer`, `RegisterUserUseCase`, `AuthenticateUserUseCase`, `RefreshSessionUseCase`, `EndSessionUseCase`, `GetProfileUseCase`, `UpdateProfileUseCase` | [Usuários](../explanation/domains/user.md) |
+| `tag` | `Tag`, `TagsRepository`, `TagNameAlreadyInUseError`, `CreateTagUseCase`, `GetTagUseCase`, `ListTagsUseCase`, `EditTagUseCase`, `DeleteTagUseCase` | [Tags](../explanation/domains/tag.md) |
 
 ## `server/test`
 
