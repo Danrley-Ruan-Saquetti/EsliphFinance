@@ -2,6 +2,11 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD } from '@nestjs/core'
 
 import { Clock } from '@core/clock'
+import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
+import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
+import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
+import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
+import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 import { AccessTokenSigner } from '@domain/user/application/services/access-token-signer'
@@ -20,11 +25,15 @@ import { CryptographyModule } from '@infra/cryptography/cryptography.module'
 import { DatabaseModule } from '@infra/database/database.module'
 import { EnvService } from '@infra/env/env.service'
 import { AuthenticateUserController } from '@infra/http/controllers/authenticate-user.controller'
+import { CreateCategoryController } from '@infra/http/controllers/create-category.controller'
 import { EndSessionController } from '@infra/http/controllers/end-session.controller'
+import { GetCategoryController } from '@infra/http/controllers/get-category.controller'
 import { GetProfileController } from '@infra/http/controllers/get-profile.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
+import { ListCategoriesController } from '@infra/http/controllers/list-categories.controller'
 import { RefreshSessionController } from '@infra/http/controllers/refresh-session.controller'
 import { RegisterUserController } from '@infra/http/controllers/register-user.controller'
+import { UpdateCategoryController } from '@infra/http/controllers/update-category.controller'
 import { UpdateProfileController } from '@infra/http/controllers/update-profile.controller'
 import { AllExceptionsFilter } from '@infra/http/filters/all-exceptions-filter'
 import { CorsMiddleware } from '@infra/http/middlewares/cors-middleware'
@@ -42,6 +51,10 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     EndSessionController,
     GetProfileController,
     UpdateProfileController,
+    CreateCategoryController,
+    ListCategoriesController,
+    GetCategoryController,
+    UpdateCategoryController,
   ],
   providers: [
     {
@@ -104,6 +117,26 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: UpdateProfileUseCase,
       useFactory: (usersRepository: UsersRepository) => new UpdateProfileUseCase(usersRepository),
       inject: [UsersRepository],
+    },
+    {
+      provide: CreateCategoryUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository) => new CreateCategoryUseCase(categoriesRepository),
+      inject: [CategoriesRepository],
+    },
+    {
+      provide: GetCategoryUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository) => new GetCategoryUseCase(categoriesRepository),
+      inject: [CategoriesRepository],
+    },
+    {
+      provide: ListCategoriesUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository) => new ListCategoriesUseCase(categoriesRepository),
+      inject: [CategoriesRepository],
+    },
+    {
+      provide: UpdateCategoryUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository) => new UpdateCategoryUseCase(categoriesRepository),
+      inject: [CategoriesRepository],
     },
   ],
 })
