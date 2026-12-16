@@ -1,12 +1,12 @@
 ---
 name: jira-ticket-context
-description: Ponte entre o branch atual e o ticket Jira que o originou — extrai o número LIPH do nome do branch (`feat/liph-NN-slug`), busca a issue via Atlassian MCP e cruza "Regras de negócio" e "Critérios de aceite" da descrição com `docs/requirements/`. Use ANTES de localizar a RN em `docs/requirements/`, sempre que o branch atual seguir o padrão `liph-NN` ou o pedido citar um número de ticket — para trazer o critério de aceite original à mesa em vez de reconstruir a regra a partir do nome da branch ou do pedido do usuário. Não decide nada sozinha: critério de aceite sem RN correspondente é regra ainda não escrita, e isso é decisão de domínio a ser levantada, nunca implementada em silêncio.
+description: Ponte entre o branch atual e o ticket Jira que o originou — extrai o número LIPH do nome do branch (`feature/LIPH-NN-slug`), busca a issue via Atlassian MCP e cruza "Regras de negócio" e "Critérios de aceite" da descrição com `docs/requirements/`. Use ANTES de localizar a RN em `docs/requirements/`, sempre que o branch atual seguir o padrão `liph-NN` ou o pedido citar um número de ticket — para trazer o critério de aceite original à mesa em vez de reconstruir a regra a partir do nome da branch ou do pedido do usuário. Não decide nada sozinha: critério de aceite sem RN correspondente é regra ainda não escrita, e isso é decisão de domínio a ser levantada, nunca implementada em silêncio.
 user-invocable: false
 ---
 
 # Jira Ticket Context — EsliphFinance
 
-Os branches deste repositório nascem de uma issue Jira: `feat/liph-52-transaction-model`, `feat/liph-54-transaction-status`. O número depois de `liph-` é a chave da issue no projeto **LIPH** ("Esliph") do site **esliph.atlassian.net**. Essa issue costuma ter mais contexto do que o nome do branch ou o pedido do usuário — em especial uma lista explícita de RNs e um bloco de critérios de aceite — e hoje nada traz isso para a conversa antes de implementar. É essa lacuna que você fecha.
+Os branches deste repositório nascem de uma issue Jira: `feature/LIPH-52-transaction-model`, `bugfix/LIPH-54-transaction-status` (o gitflow está em `CONTRIBUTING.md`; branches antigos usam `feat/liph-NN-slug`). O número depois de `liph-` é a chave da issue no projeto **LIPH** ("Esliph") do site **esliph.atlassian.net**. Essa issue costuma ter mais contexto do que o nome do branch ou o pedido do usuário — em especial uma lista explícita de RNs e um bloco de critérios de aceite — e hoje nada traz isso para a conversa antes de implementar. É essa lacuna que você fecha.
 
 ## Fronteira
 

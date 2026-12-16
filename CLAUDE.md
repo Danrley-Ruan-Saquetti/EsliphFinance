@@ -62,5 +62,6 @@ Combinados que valem para pessoa e agente — nenhum é bloqueio automático; a 
 - **Idioma**: código, nomes de arquivos e identificadores em inglês; documentação, requisitos, comentários e mensagens de commit em português.
 - **Idioma das mensagens**: todo texto que chega ao usuário é em **português** — o `message` e o `details[].message` das respostas da API, os erros de validação de entrada e de invariante de domínio. Continuam em inglês apenas o que não é exibido: identificadores, códigos de erro (`RESOURCE_NOT_FOUND`), logs e as mensagens de falha na validação das variáveis de ambiente, que são diagnóstico de quem opera a aplicação.
 - **Commits**: prefixo de tipo em minúsculo seguido de descrição capitalizada — `config: Configurando Vitest com coverage para testes`, `refactor: Alterando para usar o nome do banco definido na variável de ambiente`.
-- **Branches**: `master` é a branch principal; o backend está sendo desenvolvido na branch `server`.
+- **Branches e fluxo**: gitflow com issues do Jira (projeto LIPH). Tarefa em `feature/LIPH-NN-slug` a partir de `develop`, squash merge no PR; `release/` e `hotfix/` entram em `master` e `develop` por merge commit. Com agentes, um orquestrador cria uma worktree por tarefa. As regras estão em `CONTRIBUTING.md`.
+- **MCP do Jira**: o servidor `atlassian` está em `.mcp.json`; cada pessoa autentica com `/mcp`.
 - **Variáveis de ambiente**: cada projeto tem o seu `.env` (ignorado pelo git) e um `.env.example` versionado. Ao introduzir uma variável nova, atualize o `.env.example` correspondente.
