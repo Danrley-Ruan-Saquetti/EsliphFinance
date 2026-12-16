@@ -23,7 +23,8 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 ## DA-0002 — Alteração da natureza de Categoria com lançamentos existentes
 
-- **status:** open
+- **status:** resolved
+- **Fechada por:** RN-0184 (2026-12-16)
 
 **Contexto**: A RN-0042 exige que a **natureza** da _Categoria_ seja compatível com o **tipo** da _Transação_ no momento do lançamento, mas nenhuma regra diz o que ocorre quando a **natureza** é alterada depois, deixando de suportar _Transações_ já existentes.
 
