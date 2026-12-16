@@ -18,6 +18,10 @@
 | `GET /account-groups/:accountGroupId` | `GetAccountGroupController` | `200 { accountGroup }`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
 | `PATCH /account-groups/:accountGroupId` | `UpdateAccountGroupController` | `200 { accountGroup }`; `404`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio, tipo inválido ou id que não é UUID | não |
 | `DELETE /account-groups/:accountGroupId` | `DeleteAccountGroupController` | `204`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `POST /categories` | `CreateCategoryController` | `201 { category }`; `404 RESOURCE_NOT_FOUND` para categoria pai inexistente ou de outro usuário; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
+| `GET /categories` | `ListCategoriesController` | `200 { categories }`, em ordem de criação | não |
+| `GET /categories/:categoryId` | `GetCategoryController` | `200 { category }`; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |
+| `PATCH /categories/:categoryId` | `UpdateCategoryController` | `200 { category }`; `404 RESOURCE_NOT_FOUND` para a categoria ou a categoria pai; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
 | `POST /tags` | `CreateTagController` | `201 { tag }`; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio | não |
 | `GET /tags` | `ListTagsController` | `200 { tags }`, só as do usuário do token, da mais antiga para a mais nova | não |
 | `GET /tags/:tagId` | `GetTagController` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |

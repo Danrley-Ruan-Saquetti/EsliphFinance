@@ -40,13 +40,14 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - `GET /status`;
 - o contexto de usuários, com o cadastro (`POST /users`), o login (`POST /sessions`), a renovação (`POST /sessions/refresh`) o logout (`POST /sessions/logout`) e o perfil (`GET /me`, `PATCH /me`). Ver [Usuários](domains/user.md).
 - o contexto de contas, por enquanto só com o _Grupo de Contas_: cadastro, listagem, consulta, edição e exclusão em `/account-groups`. Ver [Grupos de Contas](domains/account.md).
+- o contexto de categorias, com o cadastro, a consulta, a listagem e a edição de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
 - o contexto de tags, com o cadastro, a consulta, a listagem, a edição e a exclusão em `/tags`. Ver [Tags](domains/tag.md).
 
 Os outros contextos (transações, faturas…) e as _Contas_ vão ser construídos a partir dos requisitos em `docs/requirements/`.
 
 | Ainda não existe | Consequência |
 | ---------------- | ------------ |
-| Contextos de domínio além de usuários, grupos de contas e tags | Só existem as tabelas `users`, `refresh_tokens`, `account_groups` e `tags` |
+| Contextos de domínio além de usuários, grupos de contas, categorias e tags | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `categories` e `tags` |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
 | Transação atravessando repositórios | Não há unidade de trabalho; RNF-0008 ainda não tem mecanismo |
 | Log de acesso | Só o erro 5xx é logado (TDR-0003) |
