@@ -13,6 +13,12 @@ import { CreateCategoryUseCase } from '@domain/category/application/use-cases/cr
 import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
+import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
+import { CreateTagUseCase } from '@domain/tag/application/use-cases/create-tag'
+import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
+import { EditTagUseCase } from '@domain/tag/application/use-cases/edit-tag'
+import { GetTagUseCase } from '@domain/tag/application/use-cases/get-tag'
+import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 import { AccessTokenSigner } from '@domain/user/application/services/access-token-signer'
@@ -33,14 +39,19 @@ import { EnvService } from '@infra/env/env.service'
 import { AuthenticateUserController } from '@infra/http/controllers/authenticate-user.controller'
 import { CreateAccountGroupController } from '@infra/http/controllers/create-account-group.controller'
 import { CreateCategoryController } from '@infra/http/controllers/create-category.controller'
+import { CreateTagController } from '@infra/http/controllers/create-tag.controller'
 import { DeleteAccountGroupController } from '@infra/http/controllers/delete-account-group.controller'
+import { DeleteTagController } from '@infra/http/controllers/delete-tag.controller'
+import { EditTagController } from '@infra/http/controllers/edit-tag.controller'
 import { EndSessionController } from '@infra/http/controllers/end-session.controller'
 import { GetAccountGroupController } from '@infra/http/controllers/get-account-group.controller'
 import { GetCategoryController } from '@infra/http/controllers/get-category.controller'
 import { GetProfileController } from '@infra/http/controllers/get-profile.controller'
+import { GetTagController } from '@infra/http/controllers/get-tag.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { ListAccountGroupsController } from '@infra/http/controllers/list-account-groups.controller'
 import { ListCategoriesController } from '@infra/http/controllers/list-categories.controller'
+import { ListTagsController } from '@infra/http/controllers/list-tags.controller'
 import { RefreshSessionController } from '@infra/http/controllers/refresh-session.controller'
 import { RegisterUserController } from '@infra/http/controllers/register-user.controller'
 import { UpdateAccountGroupController } from '@infra/http/controllers/update-account-group.controller'
@@ -71,6 +82,11 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     ListCategoriesController,
     GetCategoryController,
     UpdateCategoryController,
+    CreateTagController,
+    ListTagsController,
+    GetTagController,
+    EditTagController,
+    DeleteTagController,
   ],
   providers: [
     {
@@ -178,6 +194,31 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: UpdateCategoryUseCase,
       useFactory: (categoriesRepository: CategoriesRepository) => new UpdateCategoryUseCase(categoriesRepository),
       inject: [CategoriesRepository],
+    },
+    {
+      provide: CreateTagUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new CreateTagUseCase(tagsRepository),
+      inject: [TagsRepository],
+    },
+    {
+      provide: ListTagsUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new ListTagsUseCase(tagsRepository),
+      inject: [TagsRepository],
+    },
+    {
+      provide: GetTagUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new GetTagUseCase(tagsRepository),
+      inject: [TagsRepository],
+    },
+    {
+      provide: EditTagUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new EditTagUseCase(tagsRepository),
+      inject: [TagsRepository],
+    },
+    {
+      provide: DeleteTagUseCase,
+      useFactory: (tagsRepository: TagsRepository) => new DeleteTagUseCase(tagsRepository),
+      inject: [TagsRepository],
     },
   ],
 })

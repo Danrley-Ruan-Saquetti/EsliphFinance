@@ -22,6 +22,11 @@
 | `GET /categories` | `ListCategoriesController` | `200 { categories }`, em ordem de criação | não |
 | `GET /categories/:categoryId` | `GetCategoryController` | `200 { category }`; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |
 | `PATCH /categories/:categoryId` | `UpdateCategoryController` | `200 { category }`; `404 RESOURCE_NOT_FOUND` para a categoria ou a categoria pai; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
+| `POST /tags` | `CreateTagController` | `201 { tag }`; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio | não |
+| `GET /tags` | `ListTagsController` | `200 { tags }`, só as do usuário do token, da mais antiga para a mais nova | não |
+| `GET /tags/:tagId` | `GetTagController` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
+| `PATCH /tags/:tagId` | `EditTagController` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio ou `tagId` que não é UUID | não |
+| `DELETE /tags/:tagId` | `DeleteTagController` | `204`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 
@@ -115,3 +120,4 @@ O `JwtAuthGuard` preenche `request.user` com o `sub` do token. O token é aceito
 | --------- | ------- | ----- |
 | `MoneyPresenter.toHTTP` | `Money` | `{ "amountInCents": 123456, "formatted": "1234.56" }` |
 | `AccountGroupPresenter.toHTTP` | `AccountGroup` | `{ "id", "name", "type", "createdAt" }`, sem o dono |
+| `TagPresenter.toHTTP` | `Tag` | `{ "id", "name", "createdAt" }`, sem o dono |
