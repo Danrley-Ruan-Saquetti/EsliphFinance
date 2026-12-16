@@ -8,6 +8,11 @@ import { DeleteAccountGroupUseCase } from '@domain/account/application/use-cases
 import { GetAccountGroupUseCase } from '@domain/account/application/use-cases/get-account-group'
 import { ListAccountGroupsUseCase } from '@domain/account/application/use-cases/list-account-groups'
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
+import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
+import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
+import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
+import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
+import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 import { AccessTokenSigner } from '@domain/user/application/services/access-token-signer'
@@ -27,15 +32,19 @@ import { DatabaseModule } from '@infra/database/database.module'
 import { EnvService } from '@infra/env/env.service'
 import { AuthenticateUserController } from '@infra/http/controllers/authenticate-user.controller'
 import { CreateAccountGroupController } from '@infra/http/controllers/create-account-group.controller'
+import { CreateCategoryController } from '@infra/http/controllers/create-category.controller'
 import { DeleteAccountGroupController } from '@infra/http/controllers/delete-account-group.controller'
 import { EndSessionController } from '@infra/http/controllers/end-session.controller'
 import { GetAccountGroupController } from '@infra/http/controllers/get-account-group.controller'
+import { GetCategoryController } from '@infra/http/controllers/get-category.controller'
 import { GetProfileController } from '@infra/http/controllers/get-profile.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { ListAccountGroupsController } from '@infra/http/controllers/list-account-groups.controller'
+import { ListCategoriesController } from '@infra/http/controllers/list-categories.controller'
 import { RefreshSessionController } from '@infra/http/controllers/refresh-session.controller'
 import { RegisterUserController } from '@infra/http/controllers/register-user.controller'
 import { UpdateAccountGroupController } from '@infra/http/controllers/update-account-group.controller'
+import { UpdateCategoryController } from '@infra/http/controllers/update-category.controller'
 import { UpdateProfileController } from '@infra/http/controllers/update-profile.controller'
 import { AllExceptionsFilter } from '@infra/http/filters/all-exceptions-filter'
 import { CorsMiddleware } from '@infra/http/middlewares/cors-middleware'
@@ -58,6 +67,10 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     GetAccountGroupController,
     UpdateAccountGroupController,
     DeleteAccountGroupController,
+    CreateCategoryController,
+    ListCategoriesController,
+    GetCategoryController,
+    UpdateCategoryController,
   ],
   providers: [
     {
@@ -145,6 +158,26 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: DeleteAccountGroupUseCase,
       useFactory: (accountGroupsRepository: AccountGroupsRepository) => new DeleteAccountGroupUseCase(accountGroupsRepository),
       inject: [AccountGroupsRepository],
+    },
+    {
+      provide: CreateCategoryUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository) => new CreateCategoryUseCase(categoriesRepository),
+      inject: [CategoriesRepository],
+    },
+    {
+      provide: GetCategoryUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository) => new GetCategoryUseCase(categoriesRepository),
+      inject: [CategoriesRepository],
+    },
+    {
+      provide: ListCategoriesUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository) => new ListCategoriesUseCase(categoriesRepository),
+      inject: [CategoriesRepository],
+    },
+    {
+      provide: UpdateCategoryUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository) => new UpdateCategoryUseCase(categoriesRepository),
+      inject: [CategoriesRepository],
     },
   ],
 })
