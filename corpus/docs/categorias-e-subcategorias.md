@@ -3,7 +3,7 @@ id: categorias-e-subcategorias
 title: Categorias, subcategorias e natureza (Receita, Despesa ou Ambas)
 type: concept
 surface: app
-tags: [categoria, categorias, subcategoria, natureza, receita, despesa, ambas, arquivar categoria, desarquivar categoria, excluir categoria, nome repetido]
+tags: [categoria, categorias, subcategoria, natureza, mudar natureza, receita, despesa, ambas, arquivar categoria, desarquivar categoria, excluir categoria, nome repetido]
 entities: [Categoria, Subcategoria, Natureza, Arquivamento, Transação]
 language: pt-BR
 ---
@@ -29,11 +29,13 @@ A natureza diz em que tipo de Transação a Categoria pode ser usada:
 - "Despesa": em Transações do tipo "Despesa".
 - "Ambas": nos dois tipos.
 
+A natureza de uma Categoria não pode ser alterada quando ela tem Transações ou subcategorias incompatíveis com a nova natureza.
+
 ## Subcategorias
 
 - Uma Categoria pode ser subcategoria de outra Categoria.
 - Há um só nível: uma subcategoria não pode ter subcategorias, e uma Categoria não pode ser movida para ficar dentro de uma subcategoria.
-- A natureza da subcategoria precisa ser compatível com a natureza da Categoria a que ela pertence.
+- A natureza da subcategoria precisa ser igual à natureza da Categoria a que ela pertence. Quando a natureza da Categoria é "Ambas", a subcategoria pode ter qualquer natureza.
 
 ## Excluir, arquivar e desarquivar
 

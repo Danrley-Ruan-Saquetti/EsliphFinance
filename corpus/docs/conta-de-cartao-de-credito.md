@@ -3,7 +3,7 @@ id: conta-de-cartao-de-credito
 title: Cartão de crédito no EsliphFinance - limite, dia de fechamento e dia de vencimento
 type: concept
 surface: app
-tags: [cartão de crédito, cadastrar cartão de crédito, limite, limite disponível, dia de fechamento, dia de vencimento, fatura]
+tags: [cartão de crédito, cadastrar cartão de crédito, limite, limite disponível, dia de fechamento, dia de vencimento, mudar dia de fechamento, mudar dia de vencimento, fatura]
 entities: [Conta, Grupo de Contas, Limite, Limite disponível, Dia de fechamento, Dia de vencimento, Fatura]
 language: pt-BR
 ---
@@ -18,11 +18,15 @@ Além do nome, do grupo, do ícone e da cor de qualquer Conta, a Conta de cartã
 
 | Campo | Regra |
 | --- | --- |
-| Limite | Obrigatório. |
+| Limite | Obrigatório e maior que zero. |
 | Dia de fechamento | Obrigatório, de 1 a 31. É o dia em que a Fatura para de receber lançamentos. |
 | Dia de vencimento | Obrigatório, de 1 a 31. É o dia em que a Fatura precisa ser paga. |
 
 Quando o mês não tem o dia informado, por exemplo o dia 31 em um mês de 30 dias, vale o último dia daquele mês.
+
+## Mudar o dia de fechamento ou o dia de vencimento
+
+A mudança do dia de fechamento ou do dia de vencimento vale a partir da Fatura seguinte à "Aberta". A Fatura "Aberta" e as Faturas fechadas mantêm o período e a data de vencimento que já tinham.
 
 ## Saldo e limite disponível
 

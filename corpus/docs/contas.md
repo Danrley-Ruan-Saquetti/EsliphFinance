@@ -3,7 +3,7 @@ id: contas
 title: Contas, saldo, saldo inicial e arquivamento
 type: concept
 surface: app
-tags: [conta, contas, criar conta bancária, saldo, saldo inicial, saldo projetado, saldo negativo, saldo real, ajuste de saldo, arquivar conta, desarquivar conta, excluir conta, nome repetido, ícone, cor]
+tags: [conta, contas, criar conta bancária, saldo, saldo inicial, saldo projetado, saldo negativo, saldo real, ajuste de saldo, arquivar conta, desarquivar conta, excluir conta, nome repetido, mudar conta de grupo, ícone, cor]
 entities: [Conta, Grupo de Contas, Saldo, Saldo inicial, Saldo projetado, Ajuste de saldo, Arquivamento, Encerramento das repetições, Transação]
 language: pt-BR
 ---
@@ -18,15 +18,19 @@ No EsliphFinance, uma Conta é onde o dinheiro está. Toda Conta pertence a um G
 | --- | --- |
 | Nome | Obrigatório. Não pode repetir o nome de outra Conta sua, mesmo com maiúsculas e minúsculas diferentes. |
 | Grupo | O Grupo de Contas da Conta. Obrigatório. |
-| Saldo inicial | Quando não é informado, é 0. |
+| Saldo inicial | Só na Conta de grupo "Padrão". Quando não é informado, é 0. Uma Conta de grupo "Cartão de Crédito" não aceita saldo inicial. |
 | Ícone | Obrigatório. |
 | Cor | Obrigatória. |
 
-Uma Conta de grupo "Cartão de Crédito" pede também o limite, o dia de fechamento e o dia de vencimento da Fatura.
+Uma Conta de grupo "Cartão de Crédito" pede também o limite, o dia de fechamento e o dia de vencimento da Fatura. Uma Conta de grupo "Padrão" não aceita esses três dados.
+
+## Mudar o grupo de uma Conta
+
+O grupo de uma Conta só pode ser trocado por outro do mesmo tipo. Uma Conta de grupo "Padrão" não pode passar para um grupo "Cartão de Crédito", nem o contrário.
 
 ## Como o saldo é calculado
 
-O saldo de uma Conta de grupo "Padrão" é o saldo inicial somado às Transações efetivadas da Conta, aos estornos e aos ajustes de saldo, e subtraído dos pagamentos de Fatura debitados nela. Transações "Previstas" não entram no saldo: elas entram no saldo projetado.
+O saldo de uma Conta de grupo "Padrão" é o saldo inicial somado às Transações efetivadas da Conta, aos estornos e aos ajustes de saldo, e subtraído dos pagamentos de Fatura debitados nela. Transações "Previstas" não entram no saldo: as que têm data até o fim do mês corrente entram no saldo projetado.
 
 O saldo de uma Conta de grupo "Padrão" pode ficar negativo.
 

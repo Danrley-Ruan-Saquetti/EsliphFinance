@@ -16,8 +16,8 @@ O EsliphFinance tem um painel com indicadores e relatórios financeiros.
 
 - O saldo consolidado.
 - O total de receitas e o total de despesas do mês selecionado, separando o efetivado do previsto.
-- Os gastos por Categoria do mês selecionado, separando o efetivado do previsto.
-- A evolução mensal das receitas e das despesas.
+- Os gastos por Categoria do mês selecionado, separando o efetivado do previsto. Os gastos das subcategorias são somados aos da Categoria a que elas pertencem, e podem ser detalhados por subcategoria.
+- A evolução mensal das receitas e das despesas, no mês corrente e nos 5 meses anteriores.
 
 ## Saldo consolidado
 
@@ -38,4 +38,6 @@ As Transações trazidas do banco pelo Open Finance que chegaram sem Categoria f
 
 ## Projeção de fluxo de caixa
 
-A projeção de fluxo de caixa considera as Transações "Previstas" e as próximas ocorrências das Transações que se repetem.
+A projeção de fluxo de caixa cobre o mês corrente e os 5 meses seguintes. Ela parte do saldo consolidado e considera as Transações "Previstas" e as próximas ocorrências das Transações que se repetem.
+
+O cartão de crédito entra pela Fatura: o saldo devedor de cada Fatura, o valor que falta pagar nela, aparece como saída na data de vencimento. Os lançamentos das Contas de cartão de crédito não entram um a um na projeção.
