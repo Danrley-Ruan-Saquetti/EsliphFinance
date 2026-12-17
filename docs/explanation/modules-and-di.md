@@ -8,9 +8,9 @@ A aplicação usa o container de injeção do NestJS, mas o domínio e os casos 
 
 | Módulo | Importa | Provê e exporta |
 | ------ | ------- | --------------- |
-| `AppModule` | `EnvModule`, `DatabaseModule`, `HttpModule` | — |
+| `AppModule` | `ClsModule.forRoot` (global, com o `ClsPluginTransactional` sobre o `DatabaseModule`), `EnvModule`, `DatabaseModule`, `HttpModule` | — |
 | `EnvModule` (`@Global()`) | `ConfigModule.forRoot({ validate: validateEnv })` | `EnvService` |
-| `DatabaseModule` | `EnvModule` | `DrizzleService`, `UsersRepository` → `DrizzleUsersRepository`, `RefreshTokensRepository` → `DrizzleRefreshTokensRepository` |
+| `DatabaseModule` | `EnvModule` | `DrizzleService`, `DRIZZLE_CLIENT` (o `db` do serviço, que o adaptador de transação pede), `UnitOfWork` → `DrizzleUnitOfWork` e cada porta de repositório → `Drizzle<Agregado>Repository` |
 | `ClockModule` | — | `Clock` → `SystemClock` |
 | `CryptographyModule` | `JwtModule` (segredo `JWT_SECRET`, HS256) | `Hasher` → `BcryptHasher`, `AccessTokenSigner` → `JwtAccessTokenSigner`, `RefreshTokenGenerator` → `CryptoRefreshTokenGenerator` |
 | `HttpModule` | `ClockModule`, `CryptographyModule`, `DatabaseModule` | Os controllers, os casos de uso por `useFactory`, `JwtAuthGuard` como `APP_GUARD`, `AllExceptionsFilter` como `APP_FILTER`, a cadeia de middlewares |

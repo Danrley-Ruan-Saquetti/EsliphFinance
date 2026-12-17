@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common'
 
+import { UnitOfWork } from '@core/unit-of-work'
 import { AccountGroupsRepository } from '@domain/account/application/repositories/account-groups-repository'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
+import { DRIZZLE_CLIENT } from '@infra/database/drizzle/drizzle-transactional-adapter'
+import { DrizzleUnitOfWork } from '@infra/database/drizzle/drizzle-unit-of-work'
 import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
 import { DrizzleAccountGroupsRepository } from '@infra/database/drizzle/repositories/drizzle-account-groups-repository'
 import { DrizzleAccountsRepository } from '@infra/database/drizzle/repositories/drizzle-accounts-repository'
@@ -19,6 +22,8 @@ import { EnvModule } from '@infra/env/env.module'
   imports: [EnvModule],
   providers: [
     DrizzleService,
+    { provide: DRIZZLE_CLIENT, useFactory: (drizzle: DrizzleService) => drizzle.db, inject: [DrizzleService] },
+    { provide: UnitOfWork, useClass: DrizzleUnitOfWork },
     { provide: UsersRepository, useClass: DrizzleUsersRepository },
     { provide: RefreshTokensRepository, useClass: DrizzleRefreshTokensRepository },
     { provide: AccountGroupsRepository, useClass: DrizzleAccountGroupsRepository },
@@ -26,6 +31,16 @@ import { EnvModule } from '@infra/env/env.module'
     { provide: CategoriesRepository, useClass: DrizzleCategoriesRepository },
     { provide: TagsRepository, useClass: DrizzleTagsRepository },
   ],
-  exports: [DrizzleService, UsersRepository, RefreshTokensRepository, AccountGroupsRepository, AccountsRepository, CategoriesRepository, TagsRepository],
+  exports: [
+    DrizzleService,
+    DRIZZLE_CLIENT,
+    UnitOfWork,
+    UsersRepository,
+    RefreshTokensRepository,
+    AccountGroupsRepository,
+    AccountsRepository,
+    CategoriesRepository,
+    TagsRepository,
+  ],
 })
 export class DatabaseModule {}
