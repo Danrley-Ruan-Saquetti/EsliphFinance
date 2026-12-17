@@ -94,7 +94,7 @@ describe('Cadastrar conta', () => {
     ['o limite', { limit }],
     ['o dia de fechamento', { closingDay: 3 }],
     ['o dia de vencimento', { dueDay: 10 }],
-  ])('deve recusar %s na conta "Padrão" (DA-0006)', async (_, terms) => {
+  ])('deve recusar %s na conta "Padrão" (RN-0185)', async (_, terms) => {
     const result = await sut.execute({ ...baseRequest(defaultGroup.id.toString()), ...terms })
 
     expect(result.isLeft()).toBe(true)

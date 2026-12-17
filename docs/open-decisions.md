@@ -60,7 +60,8 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 ## DA-0004 — Efetivação automática de Transações Previstas cuja data chegou
 
-- **status:** open
+- **status:** resolved
+- **Fechada por:** RN-0187 (2026-12-17)
 
 **Contexto**: A situação da _Transação_ é definida na criação (RN-0049, RN-0130), e uma _Transação_ com **data** futura não pode estar "Efetivada" (RN-0131). As parcelas futuras (RN-0064) e as ocorrências de repetição nascem "Previstas", e nenhuma regra diz o que ocorre quando a **data** delas chega: continuam "Previstas" até a efetivação manual (RN-0086). Como o consumo do _Orçamento_ (RN-0070) e o painel (RN-0142, RN-0143) passaram a separar ou somar o previsto, a parcela de março do cartão continuaria aparecendo como "prevista" em abril, e o **saldo** de uma conta "Padrão" não refletiria o débito automático que de fato ocorreu. Nas _Contas_ conectadas pelo Open Finance, a conciliação já efetiva a _Transação_ "Prevista" correspondente (RN-0169); esta decisão vale para as _Contas_ não conectadas.
 
@@ -95,7 +96,8 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 ## DA-0006 — Limite e dias de fechamento e vencimento informados numa Conta "Padrão"
 
-- **status:** open
+- **status:** resolved
+- **Fechada por:** RN-0185 (2026-12-17)
 
 **Contexto**: A RN-0019 exige o **limite**, o **dia de fechamento** e o **dia de vencimento** na _Conta_ de cartão, e o glossário define o **limite** como o teto de crédito dessa _Conta_. Nenhuma regra diz o que ocorre quando esses dados chegam no cadastro ou na edição de uma _Conta_ de **grupo** "Padrão". A RN-0180 decidiu o caso inverso (o **saldo inicial** informado na _Conta_ de cartão é recusado, e não ignorado), mas não este.
 
@@ -112,7 +114,8 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 ## DA-0007 — Troca do Grupo de Contas de uma Conta para um grupo de outro tipo
 
-- **status:** open
+- **status:** resolved
+- **Fechada por:** RN-0186 (2026-12-17)
 
 **Contexto**: O **grupo** faz parte do cadastro da _Conta_ (RN-0018) e define se ela tem **saldo** ou **limite** e _Faturas_ (RN-0015, RN-0022). A RN-0085 impede que o próprio _Grupo de Contas_ troque de **tipo** quando possui _Contas_, mas nenhuma regra diz se a _Conta_ pode passar para um **grupo** de outro **tipo** na edição. A troca faria a _Conta_ perder o **saldo inicial** (RN-0180) ou ganhar **limite** e dias que não foram informados (RN-0019), e mais adiante afetaria as _Transações_, as _Faturas_ e os _Cartões de Débito_ já vinculados.
 
@@ -126,3 +129,56 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. Ela segue a intenção da RN-0085, que preserva a natureza operacional das _Contas_ já cadastradas; quem precisa de uma _Conta_ do outro **tipo** cadastra uma nova.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. A T12 (LIPH-64) permite a troca só entre **grupos** do mesmo **tipo**, de forma provisória, e recusa a outra com `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`.
+
+## DA-0008 — Efetivação de ocorrência de repetição com item arquivado
+
+- **status:** open
+
+**Contexto**: A RN-0188 recusa a criação de _Transação_ com _Categoria_ ou _Cartão de Débito_ arquivado. A ocorrência da repetição do **tipo** "Padrão" só é persistida quando editada ou efetivada (RN-0063), e nenhuma regra diz se essa persistência conta como criação. A _Conta_ não tem esse problema, porque não pode ser arquivada com repetição em andamento (RN-0109); a _Categoria_ e o _Cartão de Débito_ não têm essa restrição.
+
+**Impacto**: RN-0035, RN-0063, RN-0084, RN-0104, RN-0188, RN-0189, RN-0204.
+
+**Alternativas**:
+
+1. Permitir: a ocorrência de uma repetição que já usava o item antes do arquivamento pode ser editada e efetivada com ele.
+2. Recusar a efetivação até que o _Usuário_ troque o item arquivado na repetição.
+3. Impedir o arquivamento da _Categoria_ e do _Cartão de Débito_ usados por repetição em andamento, como a RN-0109 faz com a _Conta_.
+
+**Recomendação do analista**: Alternativa 1. A repetição já usava o item quando ele foi arquivado, e a RN-0188 preserva o uso existente. A alternativa 2 impede o _Usuário_ de registrar uma conta que ele de fato pagou, e a 3 acrescenta uma etapa ao arquivamento.
+
+**Situação**: Aguardando a decisão do responsável pelo produto.
+
+## DA-0009 — Divisão do desconto da antecipação entre as parcelas
+
+- **status:** open
+
+**Contexto**: A RN-0203 admite desconto na antecipação, abatido do **valor** das parcelas antecipadas, mas não diz como ele se divide entre elas nem qual é o seu máximo. O **valor** da _Transação_ deve ser maior que zero (RN-0041), de modo que o desconto não pode zerar uma parcela.
+
+**Impacto**: RN-0041, RN-0065, RN-0068, RN-0202, RN-0203.
+
+**Alternativas**:
+
+1. Dividir o desconto igualmente entre as parcelas antecipadas, com a diferença de arredondamento na primeira delas.
+2. Dividir o desconto na proporção do **valor** de cada parcela, com a diferença de arredondamento na primeira delas.
+3. Abater o desconto inteiro da última parcela antecipada.
+
+**Recomendação do analista**: Alternativa 2, recusando o desconto que deixe alguma parcela com **valor** igual ou inferior a zero. Com parcelas iguais ela dá o mesmo resultado da alternativa 1, e continua correta quando uma parcela foi editada (RN-0067). A alternativa 3 falha quando o desconto passa do **valor** da última parcela.
+
+**Situação**: Aguardando a decisão do responsável pelo produto.
+
+## DA-0010 — Transação "Prevista" de cartão com data que já passou
+
+- **status:** open
+
+**Contexto**: A RN-0187 efetiva a _Transação_ "Prevista" do cartão automaticamente na sua **data**. Duas situações produzem uma _Transação_ "Prevista" cuja **data** já chegou ou passou: a criação com a configuração da RN-0130 e a reversão (RN-0087). Nenhuma regra diz se elas são efetivadas automaticamente ou se esperam o _Usuário_.
+
+**Impacto**: RN-0086, RN-0087, RN-0130, RN-0187.
+
+**Alternativas**:
+
+1. Manter "Prevista" até a efetivação manual: a efetivação automática só alcança a _Transação_ cuja **data** era futura.
+2. Efetivar automaticamente toda _Transação_ "Prevista" do cartão com **data** igual ou anterior à atual.
+
+**Recomendação do analista**: Alternativa 1. Nos dois casos o _Usuário_ escolheu deixar a _Transação_ "Prevista", e a alternativa 2 desfaria essa escolha logo em seguida, o que anularia a reversão e a configuração da RN-0130 no cartão.
+
+**Situação**: Aguardando a decisão do responsável pelo produto.
