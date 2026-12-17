@@ -52,8 +52,8 @@ Leia por `EnvService.get('NOTIFICATIONS_BATCH_SIZE')`, nunca por `process.env`. 
 ## 6. Confira
 
 ```sh
-make -C server typecheck
-make -C server test
+./spur -C server typecheck
+./spur -C server test
 ```
 
 Se a variável for obrigatória e o CI precisar subir a aplicação (hoje ele só roda os testes unitários), acrescente-a também ao `.github/workflows/server-tests.yml`.

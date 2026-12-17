@@ -260,7 +260,7 @@ Nenhuma mudança em `src/` fecha sem teste. Na prática:
 
 ## O que você precisa conseguir rodar
 
-Peça pela intenção; a forma do comando nesta máquina não é decisão desta skill, e a linha transcrita aqui envelhece sem ninguém perceber. O índice do que existe está no `server/CLAUDE.md` e no `help` do `Makefile`.
+Peça pela intenção; a forma do comando nesta máquina não é decisão desta skill, e a linha transcrita aqui envelhece sem ninguém perceber. O índice do que existe está no `server/CLAUDE.md` e na lista de alvos do `Spurfile`.
 
 - **Enquanto escreve** — a suíte unitária inteira, um spec isolado, um caso isolado pelo nome, ou o modo watch.
 - **Ao fechar** — o relatório de cobertura (leia a linha do arquivo alterado, nunca a média) e o gate completo do `server/`.

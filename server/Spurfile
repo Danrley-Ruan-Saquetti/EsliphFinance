@@ -1,0 +1,134 @@
+##@ Dependências
+
+deps: ## instala as dependências (npm install)
+  docker compose run --rm workspace npm install
+
+deps-ci: ## instala a partir do lockfile (npm ci)
+  docker compose run --rm workspace npm ci
+
+add: ## adiciona dependências: add <pacote>...
+  docker compose run --rm workspace npm install "$@"
+
+add-dev: ## adiciona dependências de desenvolvimento: add-dev <pacote>...
+  docker compose run --rm workspace npm install -D "$@"
+
+##@ Aplicação
+
+dev: ## sobe a API em modo watch
+  docker compose run --rm workspace npm run start:dev
+
+start: ## sobe a API sem watch
+  docker compose run --rm workspace npm run start
+
+debug: ## sobe a API em modo debug + watch
+  docker compose run --rm workspace npm run start:debug
+
+build: ## compila para dist/
+  docker compose run --rm workspace npm run build
+
+prod: ## executa o build compilado
+  docker compose run --rm workspace npm run start:prod
+
+nest: ## executa o Nest CLI: nest g module user
+  docker compose run --rm workspace npx nest "$@"
+
+##@ Qualidade
+
+test: ## testes unitários
+  docker compose run --rm workspace npm test
+
+test-watch: ## testes unitários em modo watch
+  docker compose run --rm workspace npm run test:watch
+
+test-e2e: ## testes end-to-end
+  docker compose run --rm workspace npm run test:e2e
+
+test-cov: ## testes com relatório de cobertura
+  docker compose run --rm workspace npm run test:cov
+
+test-file: ## testa arquivos ou padrões: test-file <caminho>...
+  docker compose run --rm workspace npx vitest run "$@"
+
+test-name: ## testa um caso isolado: test-name "<nome>"
+  docker compose run --rm workspace npx vitest run -t "$1"
+
+lint: ## ESLint com --fix
+  docker compose run --rm workspace npm run lint
+
+format: ## Prettier --write
+  docker compose run --rm workspace npm run format
+
+typecheck: ## tsc --noEmit
+  docker compose run --rm workspace npx tsc --noEmit
+
+check: ## typecheck + lint + testes unitários + e2e
+  spur typecheck
+  spur lint
+  spur test
+  spur test-e2e
+
+##@ Ambiente
+
+up: ## sobe todos os serviços em background
+  docker compose up -d
+
+down: ## derruba os containers (dados preservados)
+  docker compose down
+
+restart: ## reinicia os serviços
+  spur down
+  spur up
+
+ps: ## status dos serviços
+  docker compose ps
+
+logs: ## logs de todos os serviços
+  docker compose logs -f
+
+cli: ## shell bash dentro do workspace
+  docker compose run --rm workspace bash
+
+clean: ## derruba os containers E APAGA os volumes
+  docker compose down -v --remove-orphans
+
+##@ Banco de dados
+
+db: ## sobe apenas o Postgres
+  docker compose up -d database
+
+db-cli: ## psql conectado ao banco
+  docker compose exec database psql -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-esliph_finance}"
+
+db-logs: ## logs do Postgres
+  docker compose logs -f database
+
+db-reset: ## recria o banco do zero e migra (APAGA os dados)
+  docker compose down -v --remove-orphans
+  docker compose up -d database
+  spur db-migrate
+
+db-dump: ## exporta o banco: db-dump [caminho] (padrão: .tmp/backup.sql)
+  dump="${1:-.tmp/backup.sql}"
+
+  mkdir -p "$(dirname "$dump")"
+  docker compose exec -T database pg_dump -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-esliph_finance}" > "$dump"
+
+db-restore: ## importa um dump para o banco: db-restore [caminho] (padrão: .tmp/backup.sql)
+  docker compose exec -T database psql -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-esliph_finance}" < "${1:-.tmp/backup.sql}"
+
+##@ Migrations (Drizzle Kit)
+
+db-generate: ## gera uma migration a partir do schema: db-generate <nome>
+  docker compose run --rm workspace npm run db:generate -- ${1:+"--name=$1"}
+
+db-migrate: ## aplica as migrations pendentes
+  docker compose run --rm migrate
+
+db-check: ## verifica conflitos entre as migrations
+  docker compose run --rm workspace npm run db:check
+
+## A porta é a publicada no host. Worktrees que abrem o Studio ao mesmo tempo
+## precisam de portas diferentes:
+##   ./spur -C server db-studio 4984
+db-studio: ## abre o Drizzle Studio: db-studio [porta] (padrão: 4983)
+  docker compose run --rm --publish "${1:-4983}:4983" workspace npm run db:studio

@@ -38,7 +38,7 @@ Sem essa linha, a tabela não gera migration e não é limpa entre os testes e2e
 ## 3. Gere a migration
 
 ```sh
-make -C server db-generate NAME=create_accounts_table
+./spur -C server db-generate create_accounts_table
 ```
 
 Passe sempre `NAME`: sem ele, o Drizzle Kit dá um nome aleatório ao arquivo. O SQL e os metadados vão para `server/src/infra/database/drizzle/migrations/`.
@@ -50,8 +50,8 @@ Abra o `.sql` novo e confira se ele faz só o que você pretendia. Se estiver er
 ## 5. Aplique
 
 ```sh
-make -C server db-migrate
-make -C server db-check
+./spur -C server db-migrate
+./spur -C server db-check
 ```
 
 `db-migrate` aplica só o que está pendente e pode ser repetido sem efeito. `db-check` acusa conflito entre migrations.
@@ -60,7 +60,7 @@ make -C server db-check
 
 Uma migration aplicada nunca é editada, nem no seu banco local. Para corrigir, altere o schema e gere uma migration nova.
 
-Para recomeçar o banco local do zero, `make -C server db-reset` apaga **todos os dados** de desenvolvimento e aplica as migrations de novo.
+Para recomeçar o banco local do zero, `./spur -C server db-reset` apaga **todos os dados** de desenvolvimento e aplica as migrations de novo.
 
 ## Em seguida
 

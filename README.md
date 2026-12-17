@@ -40,7 +40,7 @@ Os contextos de domínio (contas, transações, faturas…) ainda não foram con
 | Banco | PostgreSQL 17, Drizzle ORM e Drizzle Kit |
 | Validação | Zod |
 | Testes | Vitest e Supertest |
-| Ambiente | Docker Compose e Makefile; nada roda direto na máquina |
+| Ambiente | Docker Compose e Spurfile; nada roda direto na máquina |
 | CI | GitHub Actions |
 
 ## Como o projeto é feito

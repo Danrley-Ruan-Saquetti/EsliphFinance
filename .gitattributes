@@ -5,7 +5,8 @@
 
 # Arquivos que precisam de LF mesmo em ferramentas que fariam CRLF.
 *.sh text eol=lf
-Makefile text eol=lf
+Spurfile text eol=lf
+spur text eol=lf
 
 # Binários: sem conversão e sem diff textual.
 *.png binary

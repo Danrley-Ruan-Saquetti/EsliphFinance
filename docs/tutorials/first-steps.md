@@ -9,7 +9,7 @@ Não é preciso ter Node instalado: tudo roda dentro de containers Docker.
 Você precisa de:
 
 - Docker com Docker Compose (Docker Desktop no Windows e no macOS), aberto e rodando;
-- `make`;
+- um terminal POSIX (no Windows, o Git Bash: o `spur`, o executor de comandos do projeto, não roda no PowerShell);
 - `git`;
 - uma cópia do repositório.
 
@@ -24,7 +24,7 @@ Todos os comandos deste tutorial rodam a partir daqui.
 ## 2. Instale as dependências
 
 ```sh
-make deps
+../spur deps
 ```
 
 Na primeira vez, o Docker baixa as imagens do Node e do PostgreSQL, e isso leva alguns minutos. O comando termina com o resumo do npm (`added … packages`), e agora existe uma pasta `node_modules/` dentro de `server/`.
@@ -32,7 +32,7 @@ Na primeira vez, o Docker baixa as imagens do Node e do PostgreSQL, e isso leva 
 ## 3. Rode os testes
 
 ```sh
-make test
+../spur test
 ```
 
 O PostgreSQL sobe sozinho antes dos testes. A saída termina com o resumo e uma tabela de cobertura:
@@ -47,7 +47,7 @@ Os números crescem conforme o projeto ganha código. O que importa é que nenhu
 ## 4. Abra um terminal dentro do container
 
 ```sh
-make cli
+../spur cli
 ```
 
 O prompt muda para algo como `root@3f2a9c1b7e04:/workspace#`. Você está dentro do container `workspace`, onde o Node está instalado. Nos próximos passos, os comandos `npm` e `curl` rodam aqui dentro, e não na sua máquina.
@@ -116,7 +116,7 @@ exit
 A API para junto com o container. De volta à sua máquina, derrube o banco:
 
 ```sh
-make down
+../spur down
 ```
 
 Os dados do banco são preservados para a próxima vez.
@@ -129,5 +129,5 @@ Você instalou as dependências e rodou os testes sem instalar nada além do Doc
 
 - Por que a API é organizada assim: [Como a API é organizada](../explanation/architecture.md).
 - O formato completo dos erros: [Erros da API](../reference/api-errors.md).
-- Todos os comandos disponíveis: `make help`.
+- Todos os comandos disponíveis: `../spur`, dentro de `server/`.
 - Escrever o primeiro caso de uso: [Como adicionar um caso de uso](../how-to/add-use-case.md).
