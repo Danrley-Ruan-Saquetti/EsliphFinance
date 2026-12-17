@@ -1,0 +1,204 @@
+import { INestApplication } from '@nestjs/common'
+import { Test, TestingModule } from '@nestjs/testing'
+import request from 'supertest'
+import { App } from 'supertest/types'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { AppModule } from '@app.module'
+import { cleanDatabase } from '@tests/database/clean-database'
+
+describe('AccountController (e2e)', () => {
+  let app: INestApplication<App>
+  let accessToken: string
+  let otherAccessToken: string
+  let defaultGroupId: string
+  let creditCardGroupId: string
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile()
+
+    app = moduleFixture.createNestApplication()
+    await app.init()
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  async function authenticate(name: string, email: string): Promise<string> {
+    await request(app.getHttpServer()).post('/users').send({ name, email, password: '12345678' })
+
+    const session = await request(app.getHttpServer()).post('/sessions').send({ email, password: '12345678' })
+
+    return session.body.accessToken
+  }
+
+  async function createAccountGroup(name: string, type: string): Promise<string> {
+    const response = await request(app.getHttpServer()).post('/account-groups').set('authorization', `Bearer ${accessToken}`).send({ name, type })
+
+    return response.body.accountGroup.id
+  }
+
+  async function resetData(): Promise<void> {
+    await cleanDatabase(app)
+
+    accessToken = await authenticate('Ana', 'ana@example.com')
+    otherAccessToken = await authenticate('Bia', 'bia@example.com')
+    defaultGroupId = await createAccountGroup('Bancos', 'default')
+    creditCardGroupId = await createAccountGroup('Cartões', 'credit_card')
+  }
+
+  function postAccount(body: object, token = accessToken) {
+    return request(app.getHttpServer()).post('/accounts').set('authorization', `Bearer ${token}`).send(body)
+  }
+
+  async function createAccount(name: string): Promise<string> {
+    const response = await postAccount({ groupId: defaultGroupId, name, icon: 'bank', color: '#8a05be' })
+
+    return response.body.account.id
+  }
+
+  describe('Create account', () => {
+    beforeAll(resetData)
+
+    it('POST /accounts cria a conta "Padrão" com saldo inicial 0 quando omitido', async () => {
+      const response = await postAccount({ groupId: defaultGroupId, name: 'Nubank', icon: 'bank', color: '#8a05be' })
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body.account).toMatchObject({ groupId: defaultGroupId, name: 'Nubank', initialBalance: { amountInCents: 0 }, creditCard: null })
+    })
+
+    it('POST /accounts cria a conta de cartão sem saldo', async () => {
+      const response = await postAccount({ groupId: creditCardGroupId, name: 'Visa', icon: 'card', color: '#000000', limit: 500000, closingDay: 1, dueDay: 31 })
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body.account).toMatchObject({ initialBalance: null, creditCard: { limit: { amountInCents: 500000 }, closingDay: 1, dueDay: 31 } })
+    })
+
+    it('POST /accounts responde 422 para a conta de cartão sem dia de vencimento', async () => {
+      const response = await postAccount({ groupId: creditCardGroupId, name: 'Master', icon: 'card', color: '#000000', limit: 500000, closingDay: 3 })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('CREDIT_CARD_TERMS_REQUIRED')
+    })
+
+    it('POST /accounts responde 422 para o saldo inicial na conta de cartão', async () => {
+      const response = await postAccount({
+        groupId: creditCardGroupId,
+        name: 'Elo',
+        icon: 'card',
+        color: '#000000',
+        limit: 500000,
+        closingDay: 3,
+        dueDay: 10,
+        initialBalance: 0,
+      })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('INCOMPATIBLE_ACCOUNT_GROUP_TYPE')
+    })
+
+    it('POST /accounts responde 422 para o dia 32', async () => {
+      const response = await postAccount({ groupId: creditCardGroupId, name: 'Amex', icon: 'card', color: '#000000', limit: 500000, closingDay: 32, dueDay: 10 })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
+    })
+
+    it('POST /accounts responde 409 para nome repetido sem distinguir maiúsculas no mesmo usuário', async () => {
+      const response = await postAccount({ groupId: defaultGroupId, name: 'NUBANK', icon: 'bank', color: '#8a05be' })
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('ACCOUNT_NAME_ALREADY_IN_USE')
+    })
+
+    it('POST /accounts responde 404 para o grupo de outro usuário', async () => {
+      const response = await postAccount({ groupId: defaultGroupId, name: 'Inter', icon: 'bank', color: '#ff7a00' }, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+
+  describe('List accounts', () => {
+    beforeAll(resetData)
+
+    it('GET /accounts lista só as contas do usuário do token', async () => {
+      await createAccount('Nubank')
+
+      const response = await request(app.getHttpServer()).get('/accounts').set('authorization', `Bearer ${otherAccessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.accounts).toEqual([])
+    })
+  })
+
+  describe('Get account', () => {
+    beforeAll(resetData)
+
+    it('GET /accounts/:accountId devolve a conta do usuário do token', async () => {
+      const accountId = await createAccount('Nubank')
+
+      const response = await request(app.getHttpServer()).get(`/accounts/${accountId}`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.account).toMatchObject({ id: accountId, name: 'Nubank' })
+    })
+
+    it('GET /accounts/:accountId responde 404 para a conta de outro usuário', async () => {
+      const accountId = await createAccount('Inter')
+
+      const response = await request(app.getHttpServer()).get(`/accounts/${accountId}`).set('authorization', `Bearer ${otherAccessToken}`)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('GET /accounts/:accountId responde 422 para id que não é UUID', async () => {
+      const response = await request(app.getHttpServer()).get('/accounts/nao-e-uuid').set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(422)
+    })
+  })
+
+  describe('Update account', () => {
+    beforeAll(resetData)
+
+    it('PATCH /accounts/:accountId grava o nome e o saldo inicial', async () => {
+      const accountId = await createAccount('Nubank')
+
+      const response = await request(app.getHttpServer())
+        .patch(`/accounts/${accountId}`)
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Inter', initialBalance: -2500 })
+
+      const account = await request(app.getHttpServer()).get(`/accounts/${accountId}`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(account.body.account).toMatchObject({ name: 'Inter', initialBalance: { amountInCents: -2500 } })
+    })
+
+    it('PATCH /accounts/:accountId responde 422 ao mover a conta para grupo de outro tipo', async () => {
+      const accountId = await createAccount('Caixa')
+
+      const response = await request(app.getHttpServer())
+        .patch(`/accounts/${accountId}`)
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ groupId: creditCardGroupId })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('INCOMPATIBLE_ACCOUNT_GROUP_TYPE')
+    })
+
+    it('PATCH /accounts/:accountId responde 404 para a conta de outro usuário', async () => {
+      const accountId = await createAccount('Itaú')
+
+      const response = await request(app.getHttpServer())
+        .patch(`/accounts/${accountId}`)
+        .set('authorization', `Bearer ${otherAccessToken}`)
+        .send({ name: 'Invadida' })
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+})

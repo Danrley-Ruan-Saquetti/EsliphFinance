@@ -3,10 +3,15 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core'
 
 import { Clock } from '@core/clock'
 import { AccountGroupsRepository } from '@domain/account/application/repositories/account-groups-repository'
+import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
+import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
 import { CreateAccountGroupUseCase } from '@domain/account/application/use-cases/create-account-group'
 import { DeleteAccountGroupUseCase } from '@domain/account/application/use-cases/delete-account-group'
+import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { GetAccountGroupUseCase } from '@domain/account/application/use-cases/get-account-group'
 import { ListAccountGroupsUseCase } from '@domain/account/application/use-cases/list-account-groups'
+import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
+import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
@@ -37,6 +42,7 @@ import { CryptographyModule } from '@infra/cryptography/cryptography.module'
 import { DatabaseModule } from '@infra/database/database.module'
 import { EnvService } from '@infra/env/env.service'
 import { AccountGroupController } from '@infra/http/controllers/account-group.controller'
+import { AccountController } from '@infra/http/controllers/account.controller'
 import { CategoryController } from '@infra/http/controllers/category.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { SessionController } from '@infra/http/controllers/session.controller'
@@ -50,7 +56,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
 
 @Module({
   imports: [ClockModule, CryptographyModule, DatabaseModule],
-  controllers: [HealthController, UserController, SessionController, AccountGroupController, CategoryController, TagController],
+  controllers: [HealthController, UserController, SessionController, AccountGroupController, AccountController, CategoryController, TagController],
   providers: [
     {
       provide: APP_FILTER,
@@ -137,6 +143,28 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: DeleteAccountGroupUseCase,
       useFactory: (accountGroupsRepository: AccountGroupsRepository) => new DeleteAccountGroupUseCase(accountGroupsRepository),
       inject: [AccountGroupsRepository],
+    },
+    {
+      provide: CreateAccountUseCase,
+      useFactory: (accountsRepository: AccountsRepository, accountGroupsRepository: AccountGroupsRepository) =>
+        new CreateAccountUseCase(accountsRepository, accountGroupsRepository),
+      inject: [AccountsRepository, AccountGroupsRepository],
+    },
+    {
+      provide: ListAccountsUseCase,
+      useFactory: (accountsRepository: AccountsRepository) => new ListAccountsUseCase(accountsRepository),
+      inject: [AccountsRepository],
+    },
+    {
+      provide: GetAccountUseCase,
+      useFactory: (accountsRepository: AccountsRepository) => new GetAccountUseCase(accountsRepository),
+      inject: [AccountsRepository],
+    },
+    {
+      provide: UpdateAccountUseCase,
+      useFactory: (accountsRepository: AccountsRepository, accountGroupsRepository: AccountGroupsRepository) =>
+        new UpdateAccountUseCase(accountsRepository, accountGroupsRepository),
+      inject: [AccountsRepository, AccountGroupsRepository],
     },
     {
       provide: CreateCategoryUseCase,
