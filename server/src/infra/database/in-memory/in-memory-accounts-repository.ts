@@ -28,6 +28,10 @@ export class InMemoryAccountsRepository extends AccountsRepository {
     return Promise.resolve(this.items.find(account => account.isOwnedBy(ownerId) && account.name.toLowerCase() === lowerName) ?? null)
   }
 
+  existsByGroupId(groupId: string): Promise<boolean> {
+    return Promise.resolve(this.items.some(account => account.groupId.toString() === groupId))
+  }
+
   findManyByOwnerId(ownerId: string): Promise<Account[]> {
     const ownedAccounts = this.items.filter(account => account.isOwnedBy(ownerId))
 

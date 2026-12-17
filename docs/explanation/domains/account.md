@@ -1,6 +1,6 @@
 # Grupos de Contas e Contas
 
-> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0137 · RN-0138 · RN-0180 · RN-0183 · **Decisões em aberto** DA-0006 · DA-0007
+> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0085 · RN-0137 · RN-0138 · RN-0180 · RN-0183 · **Decisões em aberto** DA-0006 · DA-0007
 
 O _Grupo de Contas_ define a natureza operacional das _Contas_ que ficam nele: com saldo, no tipo "Padrão", ou com limite e _Faturas_, no tipo "Cartão de Crédito" (RN-0015). Este contexto guarda o grupo (nome, tipo e dono) e as _Contas_ que ficam nele.
 
@@ -23,7 +23,9 @@ O nome é único entre os grupos do mesmo usuário, sem distinguir maiúsculas (
 
 A porta `AccountGroupsRepository.findByOwnerIdAndName` compara os nomes em minúsculas: o Drizzle usa `lower()` do PostgreSQL nos dois lados, e o in-memory usa `toLowerCase()`. A tabela tem o índice único `account_groups_owner_id_lower_name_unique` em `(owner_id, lower(name))`. Ele impede o duplicado quando dois cadastros com o mesmo nome chegam juntos, mas nesse caso o segundo responde 500, e não 409, como no e-mail do _Usuário_.
 
-A troca de tipo ainda não tem bloqueio. A RN-0085 proíbe trocar o tipo do grupo com _Contas_ vinculadas, e entra na T13 (LIPH-65). Até lá, trocar o tipo de um grupo com _Contas_ deixa as _Contas_ com os dados do tipo antigo.
+O grupo com _Contas_ não troca de tipo (RN-0085), e a tentativa responde `409 ACCOUNT_GROUP_HAS_ACCOUNTS`. Informar o tipo que o grupo já tem não é troca, então o `PATCH` com o tipo atual é aceito. A checagem vem antes de qualquer alteração: se o tipo é recusado, o nome enviado junto também não muda.
+
+O vínculo é consultado pela porta `AccountsRepository.existsByGroupId`, que usa o índice `accounts_group_id_index`. A consulta e a gravação não estão na mesma transação. Uma _Conta_ cadastrada no grupo entre as duas não é vista, e fica com os dados do tipo antigo. Nenhuma restrição do banco impede esse caso.
 
 ## Consulta e listagem
 
@@ -35,7 +37,7 @@ O dono vem sempre do token (RN-0010). Grupo de outro usuário responde `404`, co
 
 ## Exclusão
 
-`DELETE /account-groups/:accountGroupId` apaga a linha e responde `204`. A exclusão é física: nenhuma RN pede exclusão lógica do grupo. A RN-0017, que bloqueia a exclusão do grupo com _Contas_ vinculadas, entra na T13 (LIPH-65). Até lá, a chave estrangeira `accounts.group_id` impede a exclusão, e o grupo com _Contas_ responde 500 em vez de um erro de negócio.
+`DELETE /account-groups/:accountGroupId` apaga a linha e responde `204`. A exclusão é física: nenhuma RN pede exclusão lógica do grupo. O grupo com _Contas_ não é excluído (RN-0017) e responde `409 ACCOUNT_GROUP_HAS_ACCOUNTS`, pela mesma consulta da troca de tipo. Se uma _Conta_ é cadastrada no grupo entre a consulta e a exclusão, a chave estrangeira `accounts.group_id` impede a exclusão, mas nesse caso a resposta é 500, e não 409.
 
 ## Contas
 
@@ -43,7 +45,7 @@ A _Conta_ é onde o dinheiro está. O tipo do seu grupo decide o que ela guarda 
 
 ### Modelo
 
-A entidade `Account` guarda `initialBalance` (`Money`) ou `creditCardTerms` (`CreditCardTerms`), nunca os dois e nunca nenhum: `Account.create` lança `InvariantError` nos dois casos. O tipo da _Conta_ (`account.groupType`) é derivado de qual dos dois ela tem, e não de uma consulta ao grupo. Isso vale enquanto o grupo com _Contas_ não puder trocar de tipo (RN-0085, T13).
+A entidade `Account` guarda `initialBalance` (`Money`) ou `creditCardTerms` (`CreditCardTerms`), nunca os dois e nunca nenhum: `Account.create` lança `InvariantError` nos dois casos. O tipo da _Conta_ (`account.groupType`) é derivado de qual dos dois ela tem, e não de uma consulta ao grupo. Isso vale porque o grupo com _Contas_ não troca de tipo (RN-0085).
 
 O value object `CreditCardTerms` junta o limite e os dois dias e lança `InvariantError` quando o limite não é maior que zero (RN-0183) ou quando um dia não é inteiro de 1 a 31 (RN-0020). O ajuste ao último dia do mês, para os meses sem o dia informado, é da _Fatura_ e fica para a T28.
 

@@ -46,6 +46,14 @@ describe('AccountGroupController (e2e)', () => {
     return response.body.accountGroup.id
   }
 
+  async function createAccountIn(groupId: string, name: string): Promise<void> {
+    await request(app.getHttpServer())
+      .post('/accounts')
+      .set('authorization', `Bearer ${accessToken}`)
+      .send({ groupId, name, icon: 'bank', color: '#8a05be' })
+      .expect(201)
+  }
+
   describe('Create account group', () => {
     beforeAll(resetUsers)
 
@@ -153,6 +161,20 @@ describe('AccountGroupController (e2e)', () => {
       expect(response.statusCode).toBe(409)
     })
 
+    it('PATCH /account-groups/:accountGroupId responde 409 para a troca de tipo do grupo com contas', async () => {
+      const accountGroupId = await createAccountGroup('Corretoras')
+
+      await createAccountIn(accountGroupId, 'Nubank')
+
+      const response = await request(app.getHttpServer())
+        .patch(`/account-groups/${accountGroupId}`)
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ type: 'credit_card' })
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('ACCOUNT_GROUP_HAS_ACCOUNTS')
+    })
+
     it('PATCH /account-groups/:accountGroupId responde 404 para o grupo de outro usuário', async () => {
       const accountGroupId = await createAccountGroup('Carteiras')
 
@@ -188,6 +210,17 @@ describe('AccountGroupController (e2e)', () => {
 
       expect(response.statusCode).toBe(204)
       expect(accountGroup.statusCode).toBe(404)
+    })
+
+    it('DELETE /account-groups/:accountGroupId responde 409 para o grupo com contas', async () => {
+      const accountGroupId = await createAccountGroup('Carteiras')
+
+      await createAccountIn(accountGroupId, 'Nubank')
+
+      const response = await request(app.getHttpServer()).delete(`/account-groups/${accountGroupId}`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('ACCOUNT_GROUP_HAS_ACCOUNTS')
     })
 
     it('DELETE /account-groups/:accountGroupId responde 404 para o grupo de outro usuário', async () => {

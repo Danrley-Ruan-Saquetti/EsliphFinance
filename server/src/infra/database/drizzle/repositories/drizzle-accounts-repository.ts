@@ -36,6 +36,12 @@ export class DrizzleAccountsRepository extends AccountsRepository {
     return record ? DrizzleAccountMapper.toDomain(record) : null
   }
 
+  async existsByGroupId(groupId: string): Promise<boolean> {
+    const records = await this.drizzle.db.select({ id: accounts.id }).from(accounts).where(eq(accounts.groupId, groupId)).limit(1)
+
+    return records.length > 0
+  }
+
   async findManyByOwnerId(ownerId: string): Promise<Account[]> {
     const records = await this.drizzle.db
       .select()

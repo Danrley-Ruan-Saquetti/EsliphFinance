@@ -60,6 +60,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `INSECURE_TRANSPORT` | 403 | `InsecureTransportError`, no `HttpsRedirectMiddleware` |
 | `EMAIL_ALREADY_IN_USE` | 409 | `EmailAlreadyInUseError`, no `RegisterUserUseCase` |
 | `ACCOUNT_GROUP_NAME_ALREADY_IN_USE` | 409 | `AccountGroupNameAlreadyInUseError`, no `CreateAccountGroupUseCase` e no `UpdateAccountGroupUseCase` |
+| `ACCOUNT_GROUP_HAS_ACCOUNTS` | 409 | `AccountGroupHasAccountsError`, no `UpdateAccountGroupUseCase` e no `DeleteAccountGroupUseCase` |
 | `ACCOUNT_NAME_ALREADY_IN_USE` | 409 | `AccountNameAlreadyInUseError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase` |
 | `CREDIT_CARD_TERMS_REQUIRED` | 422 | `CreditCardTermsRequiredError`, no `CreateAccountUseCase` |
 | `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase` |
@@ -83,6 +84,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `InvalidCredentialsError` | `src/domain/user/application/use-cases/errors/invalid-credentials-error.ts` | `INVALID_CREDENTIALS` | `E-mail ou senha inválidos` |
 | `InvalidRefreshTokenError` | `src/domain/user/application/use-cases/errors/invalid-refresh-token-error.ts` | `INVALID_REFRESH_TOKEN` | `Sessão inválida ou expirada` |
 | `AccountGroupNameAlreadyInUseError` | `src/domain/account/application/use-cases/errors/account-group-name-already-in-use-error.ts` | `ACCOUNT_GROUP_NAME_ALREADY_IN_USE` | `Já existe um grupo de contas com este nome` |
+| `AccountGroupHasAccountsError` | `src/domain/account/application/use-cases/errors/account-group-has-accounts-error.ts` | `ACCOUNT_GROUP_HAS_ACCOUNTS` | `O grupo de contas possui contas vinculadas` |
 | `AccountNameAlreadyInUseError` | `src/domain/account/application/use-cases/errors/account-name-already-in-use-error.ts` | `ACCOUNT_NAME_ALREADY_IN_USE` | `Já existe uma conta com este nome` |
 | `CreditCardTermsRequiredError` | `src/domain/account/application/use-cases/errors/credit-card-terms-required-error.ts` | `CREDIT_CARD_TERMS_REQUIRED` | `A conta de cartão de crédito exige o limite, o dia de fechamento e o dia de vencimento` |
 | `IncompatibleAccountGroupTypeError` | `src/domain/account/application/use-cases/errors/incompatible-account-group-type-error.ts` | `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | `O dado informado não é compatível com o tipo do grupo da conta` |

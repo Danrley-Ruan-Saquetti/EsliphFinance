@@ -136,13 +136,15 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: UpdateAccountGroupUseCase,
-      useFactory: (accountGroupsRepository: AccountGroupsRepository) => new UpdateAccountGroupUseCase(accountGroupsRepository),
-      inject: [AccountGroupsRepository],
+      useFactory: (accountGroupsRepository: AccountGroupsRepository, accountsRepository: AccountsRepository) =>
+        new UpdateAccountGroupUseCase(accountGroupsRepository, accountsRepository),
+      inject: [AccountGroupsRepository, AccountsRepository],
     },
     {
       provide: DeleteAccountGroupUseCase,
-      useFactory: (accountGroupsRepository: AccountGroupsRepository) => new DeleteAccountGroupUseCase(accountGroupsRepository),
-      inject: [AccountGroupsRepository],
+      useFactory: (accountGroupsRepository: AccountGroupsRepository, accountsRepository: AccountsRepository) =>
+        new DeleteAccountGroupUseCase(accountGroupsRepository, accountsRepository),
+      inject: [AccountGroupsRepository, AccountsRepository],
     },
     {
       provide: CreateAccountUseCase,

@@ -16,8 +16,8 @@
 | `POST /account-groups` | `AccountGroupController.create` | `201 { accountGroup }`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio ou tipo fora de `default`/`credit_card` | não |
 | `GET /account-groups` | `AccountGroupController.list` | `200 { accountGroups }`, só os do usuário do token, por ordem de criação | não |
 | `GET /account-groups/:accountGroupId` | `AccountGroupController.get` | `200 { accountGroup }`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
-| `PATCH /account-groups/:accountGroupId` | `AccountGroupController.update` | `200 { accountGroup }`; `404`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio, tipo inválido ou id que não é UUID | não |
-| `DELETE /account-groups/:accountGroupId` | `AccountGroupController.delete` | `204`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `PATCH /account-groups/:accountGroupId` | `AccountGroupController.update` | `200 { accountGroup }`; `404`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `409 ACCOUNT_GROUP_HAS_ACCOUNTS` para troca de tipo do grupo com contas; `422` para nome vazio, tipo inválido ou id que não é UUID | não |
+| `DELETE /account-groups/:accountGroupId` | `AccountGroupController.delete` | `204`; `404` para grupo inexistente ou de outro usuário; `409 ACCOUNT_GROUP_HAS_ACCOUNTS` para grupo com contas; `422` para id que não é UUID | não |
 | `POST /accounts` | `AccountController.create` | `201 { account }`; `404` para grupo inexistente ou de outro usuário; `409 ACCOUNT_NAME_ALREADY_IN_USE`; `422 CREDIT_CARD_TERMS_REQUIRED`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`; `422` para corpo inválido ou dia fora de 1–31 | não |
 | `GET /accounts` | `AccountController.list` | `200 { accounts }`, só as do usuário do token, por ordem de criação | não |
 | `GET /accounts/:accountId` | `AccountController.get` | `200 { account }`; `404` para conta inexistente ou de outro usuário; `422` para id que não é UUID | não |
