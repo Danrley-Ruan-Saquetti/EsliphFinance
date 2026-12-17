@@ -72,9 +72,9 @@ Tipos: `feat`, `fix`, `refactor`, `test`, `docs`, `config`, `chore`.
 - O CI (`server-tests.yml`) roda os testes unitários nos PRs para `master` e
   `develop`. O resto do gate é local: `./spur -C server check`.
 - A revisão por IA (`ai-review.yml`) roda em todo PR para `master` e `develop`
-  que não seja rascunho, com os critérios do agente `code-reviewer`. Ela comenta
-  os achados e deixa o check verde ou vermelho. Não aprova o PR e não substitui a
-  revisão da pessoa que faz o merge.
+  que não seja rascunho, com os critérios do agente `code-reviewer`. Ela publica
+  os achados em uma review que aprova o PR ou pede mudanças, e deixa o check
+  verde ou vermelho. Não faz merge e não substitui a revisão da pessoa que o faz.
 - PR de fork ou do Dependabot não recebe a chave da API, e o check dele fica
   vermelho. A pessoa revisa e decide.
 

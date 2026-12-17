@@ -60,12 +60,17 @@ jobs:
             Em report, escreva em português, em Markdown, cada achado com
             arquivo, linha, RN ou documento violado e cenário de falha.
 
-      - name: Publicar o relatório
+      - name: Publicar a review
         env:
           RESULT: ${{ steps.review.outputs.structured_output }}
         run: |
           jq -r '"**\(.verdict)**\n\n\(.report)"' <<< "$RESULT" > "$RUNNER_TEMP/report.md"
-          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/report.md"
+
+          if [ "$(jq -r .verdict <<< "$RESULT")" = "APPROVE" ]; then
+            gh pr review "$PR_NUMBER" --approve --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh pr review "$PR_NUMBER" --request-changes --body-file "$RUNNER_TEMP/report.md"
+          fi
 
       - name: Aplicar o veredito
         env:
