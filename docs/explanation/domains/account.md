@@ -1,8 +1,8 @@
-# Grupos de Contas
+# Grupos de Contas e Contas
 
-> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0138
+> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0137 · RN-0138 · RN-0180 · RN-0183 · **Decisões em aberto** DA-0006 · DA-0007
 
-O _Grupo de Contas_ define a natureza operacional das _Contas_ que ficam nele: com saldo, no tipo "Padrão", ou com limite e _Faturas_, no tipo "Cartão de Crédito" (RN-0015). Este contexto guarda, por enquanto, só o grupo: nome, tipo e dono. As _Contas_ ainda não existem.
+O _Grupo de Contas_ define a natureza operacional das _Contas_ que ficam nele: com saldo, no tipo "Padrão", ou com limite e _Faturas_, no tipo "Cartão de Crédito" (RN-0015). Este contexto guarda o grupo (nome, tipo e dono) e as _Contas_ que ficam nele.
 
 ## Tipo
 
@@ -23,7 +23,7 @@ O nome é único entre os grupos do mesmo usuário, sem distinguir maiúsculas (
 
 A porta `AccountGroupsRepository.findByOwnerIdAndName` compara os nomes em minúsculas: o Drizzle usa `lower()` do PostgreSQL nos dois lados, e o in-memory usa `toLowerCase()`. A tabela tem o índice único `account_groups_owner_id_lower_name_unique` em `(owner_id, lower(name))`. Ele impede o duplicado quando dois cadastros com o mesmo nome chegam juntos, mas nesse caso o segundo responde 500, e não 409, como no e-mail do _Usuário_.
 
-A troca de tipo ainda não tem bloqueio. A RN-0085 proíbe trocar o tipo do grupo com _Contas_ vinculadas, e entra junto com as _Contas_.
+A troca de tipo ainda não tem bloqueio. A RN-0085 proíbe trocar o tipo do grupo com _Contas_ vinculadas, e entra na T13 (LIPH-65). Até lá, trocar o tipo de um grupo com _Contas_ deixa as _Contas_ com os dados do tipo antigo.
 
 ## Consulta e listagem
 
@@ -35,4 +35,45 @@ O dono vem sempre do token (RN-0010). Grupo de outro usuário responde `404`, co
 
 ## Exclusão
 
-`DELETE /account-groups/:accountGroupId` apaga a linha e responde `204`. A exclusão é física: nenhuma RN pede exclusão lógica do grupo, e a RN-0017, que bloqueia a exclusão do grupo com _Contas_ vinculadas, entra junto com as _Contas_.
+`DELETE /account-groups/:accountGroupId` apaga a linha e responde `204`. A exclusão é física: nenhuma RN pede exclusão lógica do grupo. A RN-0017, que bloqueia a exclusão do grupo com _Contas_ vinculadas, entra na T13 (LIPH-65). Até lá, a chave estrangeira `accounts.group_id` impede a exclusão, e o grupo com _Contas_ responde 500 em vez de um erro de negócio.
+
+## Contas
+
+A _Conta_ é onde o dinheiro está. O tipo do seu grupo decide o que ela guarda além do nome, do ícone e da cor (RN-0018): a _Conta_ de grupo "Padrão" tem o **saldo inicial** (RN-0180), e a de grupo "Cartão de Crédito" tem o **limite**, o **dia de fechamento** e o **dia de vencimento** (RN-0019), sem **saldo** (RN-0022).
+
+### Modelo
+
+A entidade `Account` guarda `initialBalance` (`Money`) ou `creditCardTerms` (`CreditCardTerms`), nunca os dois e nunca nenhum: `Account.create` lança `InvariantError` nos dois casos. O tipo da _Conta_ (`account.groupType`) é derivado de qual dos dois ela tem, e não de uma consulta ao grupo. Isso vale enquanto o grupo com _Contas_ não puder trocar de tipo (RN-0085, T13).
+
+O value object `CreditCardTerms` junta o limite e os dois dias e lança `InvariantError` quando o limite não é maior que zero (RN-0183) ou quando um dia não é inteiro de 1 a 31 (RN-0020). O ajuste ao último dia do mês, para os meses sem o dia informado, é da _Fatura_ e fica para a T28.
+
+Na tabela `accounts`, as colunas do outro tipo ficam nulas: `initial_balance` na _Conta_ de cartão, e `credit_limit`, `closing_day` e `due_day` na _Conta_ "Padrão". Os valores em dinheiro são `moneyAmount`, inteiros em centavos (RNF-0004).
+
+### Cadastro
+
+`POST /accounts` recebe `groupId`, `name`, `icon` e `color`, obrigatórios, e os campos do tipo do grupo: `initialBalance` na _Conta_ "Padrão", e `limit`, `closingDay` e `dueDay` na _Conta_ de cartão. Valores em dinheiro chegam como inteiros em centavos.
+
+| Situação | Resposta |
+| -------- | -------- |
+| Grupo inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| _Conta_ "Padrão" sem `initialBalance` | grava 0 (RN-0180) |
+| _Conta_ de cartão sem `limit`, `closingDay` ou `dueDay` | `422 CREDIT_CARD_TERMS_REQUIRED` (RN-0019) |
+| _Conta_ de cartão com `initialBalance` | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0180) |
+| _Conta_ "Padrão" com `limit`, `closingDay` ou `dueDay` | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`, provisório (DA-0006) |
+| Dia fora de 1–31, ou `limit` menor ou igual a zero | `422 VALIDATION_FAILED`, pelos schemas `creditCardDaySchema` e `creditCardLimitSchema` (RN-0020, RN-0183) |
+
+O nome é único entre as _Contas_ do usuário, sem distinguir maiúsculas (RN-0137), e o repetido responde `409 ACCOUNT_NAME_ALREADY_IN_USE`. A comparação segue a do grupo: `lower()` no Drizzle, `toLowerCase()` no in-memory, e o índice único `accounts_owner_id_lower_name_unique` em `(owner_id, lower(name))` para os cadastros simultâneos, que nesse caso respondem 500.
+
+### Edição
+
+`PATCH /accounts/:accountId` aceita os mesmos campos, todos opcionais, e o ausente fica como está. Na _Conta_ de cartão, mudar um só dos três dados mantém os outros dois. Os campos do outro tipo respondem `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`, como no cadastro.
+
+O `groupId` move a _Conta_ para outro grupo do mesmo usuário. A troca para um grupo de outro tipo responde `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`; a regra para esse caso ainda não existe, e a recusa é provisória (DA-0007). A edição valida tudo antes de alterar a entidade, então um erro não deixa a _Conta_ alterada pela metade.
+
+### Consulta e listagem
+
+`GET /accounts` lista as _Contas_ do usuário do token por ordem de criação, com o id como desempate, e `GET /accounts/:accountId` devolve uma. A _Conta_ de outro usuário responde `404`, como a inexistente (RN-0011, ADR-0007).
+
+O `AccountPresenter` não expõe o dono. `initialBalance` sai no formato do `MoneyPresenter` na _Conta_ "Padrão" e `null` na de cartão; `creditCard` sai com `limit`, `closingDay` e `dueDay` na _Conta_ de cartão e `null` na "Padrão". A _Conta_ de cartão não expõe **saldo** (RN-0022). A "Padrão" também não expõe o **saldo** calculado (RN-0021), que depende das _Transações_ e entra com elas.
+
+Exclusão e arquivamento (RN-0024, RN-0025) não fazem parte desta entrega.

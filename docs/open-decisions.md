@@ -92,3 +92,37 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 2. A autorização própria é um processo regulatório e de certificação desproporcional para um aplicativo de finanças pessoais, e o agregador já resolve o consentimento por redirecionamento à instituição, que é o que a RNF-0010 exige. O custo é a dependência de um fornecedor e a cobrança por conexão, que precisa ser comparada entre os agregadores antes da escolha.
 
 **Situação**: Aguardando a pesquisa de agregadores (cobertura de instituições, preço por conexão, cartão de crédito incluso) e a decisão do responsável pelo produto. A escolha do fornecedor, quando tomada, é registrada como ADR.
+
+## DA-0006 — Limite e dias de fechamento e vencimento informados numa Conta "Padrão"
+
+- **status:** open
+
+**Contexto**: A RN-0019 exige o **limite**, o **dia de fechamento** e o **dia de vencimento** na _Conta_ de cartão, e o glossário define o **limite** como o teto de crédito dessa _Conta_. Nenhuma regra diz o que ocorre quando esses dados chegam no cadastro ou na edição de uma _Conta_ de **grupo** "Padrão". A RN-0180 decidiu o caso inverso (o **saldo inicial** informado na _Conta_ de cartão é recusado, e não ignorado), mas não este.
+
+**Impacto**: RF-0004, RN-0018, RN-0019, RN-0180.
+
+**Alternativas**:
+
+1. Recusar o cadastro ou a edição da _Conta_ "Padrão" que informa o **limite**, o **dia de fechamento** ou o **dia de vencimento**.
+2. Ignorar esses dados na _Conta_ "Padrão".
+
+**Recomendação do analista**: Alternativa 1, pelo mesmo motivo da RN-0180: ignorar em silêncio deixa o _Usuário_ acreditar que o dado foi gravado.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. A T12 (LIPH-64) recusa esses dados, de forma provisória, com `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`.
+
+## DA-0007 — Troca do Grupo de Contas de uma Conta para um grupo de outro tipo
+
+- **status:** open
+
+**Contexto**: O **grupo** faz parte do cadastro da _Conta_ (RN-0018) e define se ela tem **saldo** ou **limite** e _Faturas_ (RN-0015, RN-0022). A RN-0085 impede que o próprio _Grupo de Contas_ troque de **tipo** quando possui _Contas_, mas nenhuma regra diz se a _Conta_ pode passar para um **grupo** de outro **tipo** na edição. A troca faria a _Conta_ perder o **saldo inicial** (RN-0180) ou ganhar **limite** e dias que não foram informados (RN-0019), e mais adiante afetaria as _Transações_, as _Faturas_ e os _Cartões de Débito_ já vinculados.
+
+**Impacto**: RF-0004, RN-0018, RN-0019, RN-0022, RN-0085, RN-0180.
+
+**Alternativas**:
+
+1. Permitir a troca só entre **grupos** do mesmo **tipo**.
+2. Permitir a troca para um **grupo** de outro **tipo** enquanto a _Conta_ não tiver movimentações vinculadas, exigindo os dados do novo **tipo** na mesma operação.
+
+**Recomendação do analista**: Alternativa 1. Ela segue a intenção da RN-0085, que preserva a natureza operacional das _Contas_ já cadastradas; quem precisa de uma _Conta_ do outro **tipo** cadastra uma nova.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. A T12 (LIPH-64) permite a troca só entre **grupos** do mesmo **tipo**, de forma provisória, e recusa a outra com `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`.

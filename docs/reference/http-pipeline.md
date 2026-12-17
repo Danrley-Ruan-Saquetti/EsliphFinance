@@ -18,6 +18,10 @@
 | `GET /account-groups/:accountGroupId` | `AccountGroupController.get` | `200 { accountGroup }`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
 | `PATCH /account-groups/:accountGroupId` | `AccountGroupController.update` | `200 { accountGroup }`; `404`; `409 ACCOUNT_GROUP_NAME_ALREADY_IN_USE`; `422` para nome vazio, tipo inválido ou id que não é UUID | não |
 | `DELETE /account-groups/:accountGroupId` | `AccountGroupController.delete` | `204`; `404` para grupo inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `POST /accounts` | `AccountController.create` | `201 { account }`; `404` para grupo inexistente ou de outro usuário; `409 ACCOUNT_NAME_ALREADY_IN_USE`; `422 CREDIT_CARD_TERMS_REQUIRED`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`; `422` para corpo inválido ou dia fora de 1–31 | não |
+| `GET /accounts` | `AccountController.list` | `200 { accounts }`, só as do usuário do token, por ordem de criação | não |
+| `GET /accounts/:accountId` | `AccountController.get` | `200 { account }`; `404` para conta inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `PATCH /accounts/:accountId` | `AccountController.update` | `200 { account }`; `404` para a conta ou o grupo novo; `409 ACCOUNT_NAME_ALREADY_IN_USE`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`; `422` para corpo inválido | não |
 | `POST /categories` | `CategoryController.create` | `201 { category }`; `404 RESOURCE_NOT_FOUND` para categoria pai inexistente ou de outro usuário; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
 | `GET /categories` | `CategoryController.list` | `200 { categories }`, em ordem de criação | não |
 | `GET /categories/:categoryId` | `CategoryController.get` | `200 { category }`; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |
@@ -103,6 +107,8 @@ Aplicados pelo helmet em toda resposta. As linhas marcadas **configurado** vêm 
 | `localDateSchema` | `infra/http/schemas/local-date-schema.ts` | texto `AAAA-MM-DD` | `LocalDate` |
 | `timeZoneSchema` | `infra/http/schemas/time-zone-schema.ts` | identificador IANA | `TimeZone` |
 | `accountGroupTypeSchema` | `infra/http/schemas/account-group-type-schema.ts` | `default` ou `credit_card` | `AccountGroupType` |
+| `creditCardLimitSchema` | `infra/http/schemas/credit-card-terms-schema.ts` | inteiro (centavos) maior que zero | `Money` |
+| `creditCardDaySchema` | `infra/http/schemas/credit-card-terms-schema.ts` | inteiro de 1 a 31 | `number` |
 
 ## Autenticação
 
