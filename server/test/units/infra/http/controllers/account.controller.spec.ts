@@ -44,6 +44,7 @@ describe('AccountController', () => {
 
     it('deve lançar o erro do caso de uso quando o nome já está em uso (RN-0137)', async () => {
       const body = { groupId: 'group-1', name: 'nubank', icon: 'bank', color: '#8a05be' }
+
       await accountsRepository.create(makeAccount({ ownerId: ownerA, name: 'Nubank' }))
 
       await expect(sut.create(body, { id: 'owner-a' })).rejects.toBeInstanceOf(AccountNameAlreadyInUseError)
