@@ -5,5 +5,6 @@ export abstract class AccountsRepository {
   abstract save(account: Account): Promise<void>
   abstract findById(id: string): Promise<Account | null>
   abstract findByOwnerIdAndName(ownerId: string, name: string): Promise<Account | null>
+  abstract existsByGroupId(groupId: string): Promise<boolean>
   abstract findManyByOwnerId(ownerId: string): Promise<Account[]>
 }

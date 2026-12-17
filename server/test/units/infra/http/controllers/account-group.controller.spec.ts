@@ -4,26 +4,31 @@ import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { CreateAccountGroupUseCase } from '@domain/account/application/use-cases/create-account-group'
 import { DeleteAccountGroupUseCase } from '@domain/account/application/use-cases/delete-account-group'
+import { AccountGroupHasAccountsError } from '@domain/account/application/use-cases/errors/account-group-has-accounts-error'
 import { AccountGroupNameAlreadyInUseError } from '@domain/account/application/use-cases/errors/account-group-name-already-in-use-error'
 import { GetAccountGroupUseCase } from '@domain/account/application/use-cases/get-account-group'
 import { ListAccountGroupsUseCase } from '@domain/account/application/use-cases/list-account-groups'
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
+import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { AccountGroupController } from '@infra/http/controllers/account-group.controller'
+import { makeAccount } from '@tests/factories/make-account'
 import { makeAccountGroup } from '@tests/factories/make-account-group'
 
 let accountGroupsRepository: InMemoryAccountGroupsRepository
+let accountsRepository: InMemoryAccountsRepository
 let sut: AccountGroupController
 
 describe('AccountGroupController', () => {
   beforeEach(() => {
     accountGroupsRepository = new InMemoryAccountGroupsRepository()
+    accountsRepository = new InMemoryAccountsRepository()
     sut = new AccountGroupController(
       new CreateAccountGroupUseCase(accountGroupsRepository),
       new ListAccountGroupsUseCase(accountGroupsRepository),
       new GetAccountGroupUseCase(accountGroupsRepository),
-      new UpdateAccountGroupUseCase(accountGroupsRepository),
-      new DeleteAccountGroupUseCase(accountGroupsRepository),
+      new UpdateAccountGroupUseCase(accountGroupsRepository, accountsRepository),
+      new DeleteAccountGroupUseCase(accountGroupsRepository, accountsRepository),
     )
   })
 
@@ -83,6 +88,12 @@ describe('AccountGroupController', () => {
     it('deve lançar o erro do caso de uso quando o grupo é de outro usuário (RN-0011)', async () => {
       await expect(sut.update('group-1', { name: 'Outro' }, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
+
+    it('deve lançar o erro do caso de uso quando o tipo muda e o grupo possui contas (RN-0085)', async () => {
+      await accountsRepository.create(makeAccount({ ownerId: new UniqueEntityID('owner-a'), groupId: new UniqueEntityID('group-1') }))
+
+      await expect(sut.update('group-1', { type: 'credit_card' }, { id: 'owner-a' })).rejects.toBeInstanceOf(AccountGroupHasAccountsError)
+    })
   })
 
   describe('delete', () => {
@@ -98,6 +109,12 @@ describe('AccountGroupController', () => {
 
     it('deve lançar o erro do caso de uso quando o grupo é de outro usuário (RN-0011)', async () => {
       await expect(sut.delete('group-1', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+
+    it('deve lançar o erro do caso de uso quando o grupo possui contas (RN-0017)', async () => {
+      await accountsRepository.create(makeAccount({ ownerId: new UniqueEntityID('owner-a'), groupId: new UniqueEntityID('group-1') }))
+
+      await expect(sut.delete('group-1', { id: 'owner-a' })).rejects.toBeInstanceOf(AccountGroupHasAccountsError)
     })
   })
 })
