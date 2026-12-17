@@ -185,7 +185,7 @@ describe('GetAccountUseCase', () => {
 })
 ```
 
-Todo caso de uso que lê ou altera registro tem o teste de acesso cruzado entre dois usuários. Rode com `make -C server test-file FILE=test/units/domain/account`.
+Todo caso de uso que lê ou altera registro tem o teste de acesso cruzado entre dois usuários. Rode com `./spur -C server test-file test/units/domain/account`.
 
 ## 6. Crie a tabela, o mapper e o repositório Drizzle
 
@@ -377,7 +377,7 @@ O `JwtAuthGuard` global exige o token de acesso em toda rota sem `@Public()`. No
 ## 9. Confira
 
 ```sh
-make -C server check
+./spur -C server check
 ```
 
 O e2e da rota fica em `server/test/e2e/infra/http/controllers/account.controller.e2e-spec.ts`, no mesmo caminho do controller, num `describe` por rota que chama `cleanDatabase(app)` no seu `beforeAll`. O teste de acesso cruzado entra também no e2e.

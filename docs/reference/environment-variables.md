@@ -47,7 +47,7 @@ Invalid environment variables:
 
 ## Variáveis do ambiente Docker
 
-Lidas só pelo `docker-compose.yml` e pelo `Makefile`; a aplicação não as conhece.
+Lidas só pelo `docker-compose.yml` e pelo `Spurfile`; a aplicação não as conhece.
 
 | Variável | Padrão | Descrição |
 | -------- | ------ | --------- |
@@ -56,7 +56,8 @@ Lidas só pelo `docker-compose.yml` e pelo `Makefile`; a aplicação não as con
 | `POSTGRES_DB` | `esliph_finance` | Nome do banco |
 | `POSTGRES_PORT` | `5432` | Porta do PostgreSQL publicada no host |
 | `STACK_SUFFIX` | vazio | Sufixo do nome do projeto no Compose (`esliph-finance<sufixo>`); muda o nome dos containers, do volume e da rede |
-| `STUDIO_PORT` | `4983` | Porta do Drizzle Studio publicada no host; variável do `make`, não do `.env` (`make db-studio STUDIO_PORT=4984`) |
+
+A porta do Drizzle Studio no host não é variável: é o argumento de `./spur -C server db-studio` (padrão `4983`).
 
 ## Arquivos
 

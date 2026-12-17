@@ -44,7 +44,7 @@ Erros com mensagem recebem a frase inteira no ponto em que são lançados (`new 
 
 ## Formatação
 
-Prettier (`server/.prettierrc`) e ESLint com `typescript-eslint` (`server/eslint.config.mjs`). `make format` e `make lint` aplicam os dois.
+Prettier (`server/.prettierrc`) e ESLint com `typescript-eslint` (`server/eslint.config.mjs`). `./spur -C server format` e `./spur -C server lint` aplicam os dois.
 
 | Opção do Prettier | Valor |
 | ----------------- | ----- |
@@ -75,5 +75,5 @@ Habilitada por padrão nos unitários; relatório em `server/coverage/`.
 
 | Item | Valor |
 | ---- | ----- |
-| Mínimo (linhas, funções, branches, statements) | 85% — abaixo disso `make test` falha |
+| Mínimo (linhas, funções, branches, statements) | 85% — abaixo disso `./spur -C server test` falha |
 | Fora da conta | `src/main.ts`, `src/**/*.module.ts`, `drizzle.service.ts`, `drizzle/repositories/**`, `drizzle/schemas/**`, `database/in-memory/**` |

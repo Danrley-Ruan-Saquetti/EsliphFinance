@@ -6,7 +6,9 @@ acontece, para pessoas e para agentes.
 
 ## Antes de começar
 
-1. **Docker** instalado. O backend roda só em container; veja `server/CLAUDE.md`.
+1. **Docker** instalado. O backend roda só em container, e os comandos são alvos
+   do `server/Spurfile`; veja `server/CLAUDE.md`. O executor, `./spur`, já vem no
+   repositório. No Windows, use o Git Bash: no PowerShell ele não executa.
 2. **Acesso ao Jira** do projeto **LIPH** em `esliph.atlassian.net`.
 3. **MCP do Jira no Claude Code.** O servidor já está declarado em `.mcp.json`
    e liberado em `.claude/settings.json`. Na primeira sessão no repositório,
@@ -68,7 +70,7 @@ Tipos: `feat`, `fix`, `refactor`, `test`, `docs`, `config`, `chore`.
 - Título: o mesmo do squash, com a chave da issue.
 - Corpo: link da issue, IDs de requisito cobertos e o que a revisão deve olhar.
 - O CI (`server-tests.yml`) roda os testes unitários nos PRs para `master` e
-  `develop`. O resto do gate é local: `make -C server check`.
+  `develop`. O resto do gate é local: `./spur -C server check`.
 
 ## Jira
 
@@ -127,12 +129,12 @@ tempo.
    a chave da issue, o caminho da worktree e o ciclo deste arquivo. O agente
    não sai da worktree dele.
 6. **Juntar o resultado.** Para cada issue: o PR aberto, o resultado do
-   `make -C server check` e as DAs ou divergências encontradas. Entregue isso à
+   `./spur -C server check` e as DAs ou divergências encontradas. Entregue isso à
    pessoa.
 7. **Limpar** depois do merge:
 
    ```sh
-   make -C .claude/worktrees/LIPH-64/server clean
+   ./spur -C .claude/worktrees/LIPH-64/server clean
    git worktree remove .claude/worktrees/LIPH-64
    ```
 
@@ -142,7 +144,7 @@ tempo.
 2. Lê a issue (`jira-ticket-context`) e localiza a RN (`business-analyst`).
 3. Segue o ciclo: teste citando o ID, implementação mínima, documentação no
    mesmo PR.
-4. Roda `make -C server check` na própria worktree.
+4. Roda `./spur -C server check` na própria worktree.
 5. Faz os commits, dá push do branch e abre o PR para `develop`.
 6. Para e relata quando falta regra: registra a DA e não inventa a resposta.
 

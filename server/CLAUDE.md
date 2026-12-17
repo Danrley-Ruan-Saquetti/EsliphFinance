@@ -6,9 +6,9 @@ API do EsliphFinance (NestJS + PostgreSQL). Este arquivo cobre só o backend; o 
 
 ## Execução
 
-**Nunca rodar `npm`, `node` ou `npx` na máquina host.** Tudo executa dentro do container `workspace`, por um alvo do `Makefile`: `make -C server <alvo>` a partir da raiz, e `make help` lista todos. A execução é da skill `stack-runner`, que conhece o que cada alvo exige, o que é destrutivo e as armadilhas. **Use-a sempre que for rodar qualquer coisa da stack.**
+**Nunca rodar `npm`, `node` ou `npx` na máquina host.** Tudo executa dentro do container `workspace`, por um alvo do `Spurfile`: `./spur -C server <alvo>` a partir da raiz, e `./spur -C server` lista todos. A execução é da skill `stack-runner`, que conhece o que cada alvo exige, o que é destrutivo e as armadilhas. **Use-a sempre que for rodar qualquer coisa da stack.**
 
-Comando novo vira alvo no `Makefile` (com `.PHONY` e linha no `help`), nunca um comando cru na conversa.
+Comando novo vira alvo no `Spurfile` (com a descrição `##` na linha do nome), nunca um comando cru na conversa.
 
 ## Onde está cada coisa
 

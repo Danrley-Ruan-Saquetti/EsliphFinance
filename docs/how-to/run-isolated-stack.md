@@ -19,8 +19,8 @@ POSTGRES_PORT="5441"
 ## 2. Use os alvos normalmente
 
 ```sh
-make -C server db-migrate
-make -C server test-e2e
+./spur -C server db-migrate
+./spur -C server test-e2e
 ```
 
 O banco do worktree começa vazio: aplique as migrations antes do primeiro e2e.
@@ -30,9 +30,9 @@ O banco do worktree começa vazio: aplique as migrations antes do primeiro e2e.
 O Studio publica uma porta fixa. Para abri-lo em duas cópias ao mesmo tempo, passe uma porta diferente:
 
 ```sh
-make -C server db-studio STUDIO_PORT=4984
+./spur -C server db-studio 4984
 ```
 
 ## Ao remover o worktree
 
-`make -C server clean`, rodado dentro do worktree, derruba os containers dele e apaga o volume dele. O stack da cópia principal não é afetado, porque tem outro nome de projeto.
+`./spur -C server clean`, rodado dentro do worktree, derruba os containers dele e apaga o volume dele. O stack da cópia principal não é afetado, porque tem outro nome de projeto.

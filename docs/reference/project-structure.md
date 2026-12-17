@@ -6,7 +6,8 @@
 
 | Caminho | Conteúdo |
 | ------- | -------- |
-| `server/` | API (NestJS + PostgreSQL), com `package.json`, lockfile, `Makefile` e `docker-compose.yml` próprios |
+| `server/` | API (NestJS + PostgreSQL), com `package.json`, lockfile, `Spurfile` e `docker-compose.yml` próprios |
+| `spur` | Executor dos alvos do `Spurfile`, copiado de [esliph/spur](https://github.com/esliph/spur); não se edita aqui |
 | `docs/` | Documentação; o mapa está em [`docs/README.md`](../README.md) |
 | `.github/workflows/server-tests.yml` | CI dos testes unitários do `server/` |
 | `.claude/` | Skills e agentes do projeto para o Claude Code |
@@ -95,7 +96,7 @@ src/infra/http/
 
 | Arquivo | Para quê |
 | ------- | -------- |
-| `Makefile` | Todos os comandos; `make help` lista os alvos |
+| `Spurfile` | Todos os comandos; `./spur -C server` lista os alvos |
 | `docker-compose.yml` | Serviços `workspace`, `database` e `migrate` |
 | `.env.example` | Variáveis com valores de desenvolvimento |
 | `drizzle.config.ts` | Configuração do Drizzle Kit |
@@ -109,8 +110,8 @@ Rede `esliph-network`; nome do projeto `esliph-finance${STACK_SUFFIX}`.
 
 | Serviço | Imagem | Sobe com | Papel |
 | ------- | ------ | -------- | ----- |
-| `workspace` | `node:22-bookworm` | `make up`, e cada alvo que roda `docker compose run` | O projeto montado em `/workspace`; onde todo comando de desenvolvimento roda. Não publica porta |
-| `database` | `postgres:17-alpine` | `make up`, `make db`, e como dependência dos outros dois | PostgreSQL com healthcheck `pg_isready`; dados no volume `postgres-data`; publica `POSTGRES_PORT` |
-| `migrate` | `node:22-bookworm` | só `make db-migrate` (perfil `migration`) | Aplica as migrations pendentes e termina |
+| `workspace` | `node:22-bookworm` | `./spur -C server up`, e cada alvo que roda `docker compose run` | O projeto montado em `/workspace`; onde todo comando de desenvolvimento roda. Não publica porta |
+| `database` | `postgres:17-alpine` | `./spur -C server up`, `./spur -C server db`, e como dependência dos outros dois | PostgreSQL com healthcheck `pg_isready`; dados no volume `postgres-data`; publica `POSTGRES_PORT` |
+| `migrate` | `node:22-bookworm` | só `./spur -C server db-migrate` (perfil `migration`) | Aplica as migrations pendentes e termina |
 
 Dentro da rede, o host do banco é `database`, não `localhost`.
