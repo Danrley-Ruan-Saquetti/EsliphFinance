@@ -1,0 +1,95 @@
+import { Entity } from '@core/entities/entity'
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { InvariantError } from '@core/errors/invariant-error'
+import { Optional } from '@core/types/optional'
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
+import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
+import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+
+export interface TransactionProps {
+  ownerId: UniqueEntityID
+  accountId: UniqueEntityID
+  categoryId: UniqueEntityID | null
+  type: TransactionType
+  amount: Money
+  description: string | null
+  date: LocalDate
+  status: TransactionStatus
+  origin: TransactionOrigin
+  createdAt: Date
+}
+
+export class Transaction extends Entity<TransactionProps> {
+  static create(props: Optional<TransactionProps, 'createdAt'>, id?: UniqueEntityID): Transaction {
+    if (props.amount.amountInCents <= 0) {
+      throw new InvariantError('O valor da transação deve ser maior que zero')
+    }
+    if (props.description !== null && !props.description.trim()) {
+      throw new InvariantError('A descrição da transação não pode ser vazia')
+    }
+    if ((props.categoryId === null) !== (props.type === TransactionType.Transfer)) {
+      throw new InvariantError('A receita e a despesa devem ter a categoria, e a transferência não a possui')
+    }
+
+    return new Transaction({ ...props, createdAt: props.createdAt ?? new Date() }, id)
+  }
+
+  static isCategoryNatureCompatible(type: TransactionType, nature: CategoryNature): boolean {
+    if (nature === CategoryNature.Both) {
+      return true
+    }
+
+    return (type === TransactionType.Income && nature === CategoryNature.Income) || (type === TransactionType.Expense && nature === CategoryNature.Expense)
+  }
+
+  static statusOnCreation(date: LocalDate, today: LocalDate, createPastAsPlanned: boolean): TransactionStatus {
+    return date.isAfter(today) || createPastAsPlanned ? TransactionStatus.Planned : TransactionStatus.Settled
+  }
+
+  get ownerId(): UniqueEntityID {
+    return this.props.ownerId
+  }
+
+  get accountId(): UniqueEntityID {
+    return this.props.accountId
+  }
+
+  get categoryId(): UniqueEntityID | null {
+    return this.props.categoryId
+  }
+
+  get type(): TransactionType {
+    return this.props.type
+  }
+
+  get amount(): Money {
+    return this.props.amount
+  }
+
+  get description(): string | null {
+    return this.props.description
+  }
+
+  get date(): LocalDate {
+    return this.props.date
+  }
+
+  get status(): TransactionStatus {
+    return this.props.status
+  }
+
+  get origin(): TransactionOrigin {
+    return this.props.origin
+  }
+
+  get createdAt(): Date {
+    return this.props.createdAt
+  }
+
+  isOwnedBy(userId: string): boolean {
+    return this.props.ownerId.toString() === userId
+  }
+}

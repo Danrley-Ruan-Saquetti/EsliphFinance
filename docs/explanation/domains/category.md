@@ -34,7 +34,7 @@ A regra é checada nos três momentos em que a combinação pode mudar:
 | Trocar a natureza ou a pai de uma subcategoria | A natureza final é compatível com a da pai final (RN-0033) |
 | Trocar a natureza de uma _Categoria_ com subcategorias | Toda subcategoria é compatível com a nova natureza (RN-0184) |
 
-A RN-0184 também bloqueia a troca quando há _Transações_ incompatíveis (RN-0042). O contexto de _Transações_ ainda não existe, então hoje só as subcategorias são conferidas.
+A RN-0184 também bloqueia a troca quando há _Transações_ incompatíveis (RN-0042). A consulta das _Transações_ da _Categoria_ ainda não existe, então hoje só as subcategorias são conferidas.
 
 ## Nome
 

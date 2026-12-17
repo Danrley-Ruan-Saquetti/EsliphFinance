@@ -1,0 +1,137 @@
+import { INestApplication } from '@nestjs/common'
+import { Test, TestingModule } from '@nestjs/testing'
+import request from 'supertest'
+import { App } from 'supertest/types'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { AppModule } from '@app.module'
+import { cleanDatabase } from '@tests/database/clean-database'
+
+describe('TransactionController (e2e)', () => {
+  let app: INestApplication<App>
+  let accessToken: string
+  let otherAccessToken: string
+  let accountId: string
+  let expenseCategoryId: string
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile()
+
+    app = moduleFixture.createNestApplication()
+    await app.init()
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  async function authenticate(name: string, email: string): Promise<string> {
+    await request(app.getHttpServer()).post('/users').send({ name, email, password: '12345678' })
+
+    const session = await request(app.getHttpServer()).post('/sessions').send({ email, password: '12345678' })
+
+    return session.body.accessToken
+  }
+
+  async function createResource(path: string, resource: string, body: object): Promise<string> {
+    const response = await request(app.getHttpServer()).post(path).set('authorization', `Bearer ${accessToken}`).send(body)
+
+    return response.body[resource].id
+  }
+
+  async function resetData(): Promise<void> {
+    await cleanDatabase(app)
+
+    accessToken = await authenticate('Ana', 'ana@example.com')
+    otherAccessToken = await authenticate('Bia', 'bia@example.com')
+
+    const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Bancos', type: 'default' })
+
+    accountId = await createResource('/accounts', 'account', { groupId, name: 'Nubank', icon: 'bank', color: '#8a05be' })
+    expenseCategoryId = await createResource('/categories', 'category', { name: 'Alimentação', nature: 'expense', icon: 'utensils', color: '#ff8800' })
+  }
+
+  function postTransaction(body: object, token = accessToken) {
+    return request(app.getHttpServer()).post('/transactions').set('authorization', `Bearer ${token}`).send(body)
+  }
+
+  function expenseBody() {
+    return { accountId, categoryId: expenseCategoryId, type: 'expense', amount: 4590, description: 'Almoço', date: '2026-01-10' }
+  }
+
+  describe('Create transaction', () => {
+    beforeAll(resetData)
+
+    it('POST /transactions cria a transação "Manual" e ignora a origem enviada pelo cliente', async () => {
+      const response = await postTransaction({ ...expenseBody(), origin: 'open_finance' })
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body.transaction).toMatchObject({
+        accountId,
+        categoryId: expenseCategoryId,
+        type: 'expense',
+        amount: { amountInCents: 4590, formatted: '45.90' },
+        description: 'Almoço',
+        date: '2026-01-10',
+        status: 'settled',
+        origin: 'manual',
+      })
+    })
+
+    it('POST /transactions responde 422 para o tipo "transfer"', async () => {
+      const response = await postTransaction({ ...expenseBody(), type: 'transfer' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
+    })
+
+    it('POST /transactions responde 422 para o valor zero', async () => {
+      const response = await postTransaction({ ...expenseBody(), amount: 0 })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('INVARIANT_VIOLATION')
+    })
+
+    it('POST /transactions responde 422 para a receita com categoria de despesa', async () => {
+      const response = await postTransaction({ ...expenseBody(), type: 'income' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('INCOMPATIBLE_CATEGORY_NATURE')
+    })
+
+    it('POST /transactions responde 404 para a conta de outro usuário', async () => {
+      const response = await postTransaction(expenseBody(), otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+
+  describe('Get transaction', () => {
+    beforeAll(resetData)
+
+    it('GET /transactions/:transactionId devolve a transação do usuário do token', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await request(app.getHttpServer()).get(`/transactions/${created.body.transaction.id}`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.transaction).toEqual(created.body.transaction)
+    })
+
+    it('GET /transactions/:transactionId responde 404 para a transação de outro usuário', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await request(app.getHttpServer()).get(`/transactions/${created.body.transaction.id}`).set('authorization', `Bearer ${otherAccessToken}`)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('GET /transactions/:transactionId responde 422 para id que não é UUID', async () => {
+      const response = await request(app.getHttpServer()).get('/transactions/nao-e-uuid').set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(422)
+    })
+  })
+})
