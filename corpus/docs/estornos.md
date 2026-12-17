@@ -3,7 +3,7 @@ id: estornos
 title: Estorno de uma despesa - devolução total ou parcial
 type: concept
 surface: app
-tags: [estorno, estornos, estornar, devolução, devolução parcial, devolução total, despesa, fatura, orçamento, saldo]
+tags: [estorno, estornos, estornar, devolução, devolução parcial, devolução total, despesa, fatura, orçamento, saldo, alterar estorno, excluir estorno]
 entities: [Estorno, Transação, Conta, Categoria, Orçamento, Fatura, Saldo, Reversão]
 language: pt-BR
 ---
@@ -33,6 +33,18 @@ O estorno não é uma receita. Ele também não é o mesmo que reverter uma Tran
 - Numa Conta de cartão de crédito, o estorno diminui o valor total da Fatura cujo período contém a data do estorno.
 - Nos relatórios, o estorno diminui o total de despesas da Categoria da despesa estornada, no período da data do estorno. Ele não entra no total de receitas.
 - O estorno diminui o consumo do Orçamento da Categoria da despesa estornada, no mês da data do estorno.
+
+## Alterar ou excluir um estorno
+
+Um estorno pode ser alterado e excluído. Os valores que dependem dele são recalculados.
+
+## Mudar a despesa estornada
+
+Enquanto a despesa tiver estornos:
+
+- ela não pode ser revertida para "Prevista";
+- o tipo dela não pode ser alterado;
+- o valor dela não pode ficar menor que a soma dos valores dos estornos.
 
 ## Excluir a despesa estornada
 

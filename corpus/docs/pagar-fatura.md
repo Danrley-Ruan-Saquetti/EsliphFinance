@@ -3,7 +3,7 @@ id: pagar-fatura
 title: Pagar a Fatura do cartão de crédito - pagamento parcial e antecipado
 type: concept
 surface: app
-tags: [pagar fatura, pagamento de fatura, pagamento parcial, pagar adiantado, pagamento antecipado, quitar fatura, cartão de crédito, saldo devedor, pagar a mais, saldo anterior]
+tags: [pagar fatura, pagamento de fatura, pagamento parcial, pagar adiantado, pagamento antecipado, quitar fatura, cartão de crédito, saldo devedor, pagar a mais, saldo anterior, alterar pagamento, excluir pagamento]
 entities: [Pagamento de Fatura, Fatura, Situação da Fatura, Saldo devedor, Saldo anterior, Conta, Grupo de Contas, Transferência]
 language: pt-BR
 ---
@@ -26,6 +26,10 @@ O pagamento de Fatura não é uma Transferência.
 ## Pagar mais do que o valor da Fatura
 
 Quando o pagamento passa do valor total, o saldo devedor da Fatura fica negativo. Quando a Fatura vence, esse valor entra na Fatura seguinte como saldo anterior, como um crédito.
+
+## Alterar ou excluir um pagamento
+
+O pagamento de uma Fatura pode ser alterado e excluído. Os valores que dependem dele são recalculados.
 
 ## Pagamento parcial e antecipado
 

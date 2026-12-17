@@ -81,6 +81,7 @@ Uma regra protegida é escrita só como a pessoa a vê, sem valor e sem motivo.
 | Regra | Como a pessoa a vê | Declarada em |
 | --- | --- | --- |
 | ADR-0007 — resposta que não distingue o caso | Não foi possível entrar; o registro não foi encontrado | 2026-12-03 |
+| RN-0179 — acesso já aberto quando a conta de usuário é excluída | A conta excluída não consegue mais entrar, e as sessões dela não podem ser renovadas | 2026-12-17 |
 
 ## Regras públicas
 

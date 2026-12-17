@@ -3,7 +3,7 @@ id: ajuste-de-saldo
 title: Ajustar o saldo de uma Conta para o saldo real
 type: task
 surface: app
-tags: [ajuste de saldo, ajustar saldo, saldo real, saldo calculado, diferença no saldo, saldo negativo, conta, open finance, ajuste que eu não fiz]
+tags: [ajuste de saldo, ajustar saldo, saldo real, saldo calculado, diferença no saldo, saldo negativo, conta, open finance, ajuste que eu não fiz, alterar ajuste, excluir ajuste]
 entities: [Ajuste de saldo, Conta, Grupo de Contas, Saldo, Saldo inicial, Orçamento, Conexão]
 language: pt-BR
 ---
@@ -30,6 +30,10 @@ Só as Contas de grupo "Padrão" têm ajuste de saldo. As Contas de cartão de c
 - O ajuste não consome Orçamento.
 - O saldo de uma Conta de grupo "Padrão" pode ficar negativo.
 - Uma Conta que tem ajustes de saldo não pode ser excluída. Ela pode ser arquivada.
+
+## Alterar ou excluir um ajuste de saldo
+
+Um ajuste de saldo pode ser alterado e excluído. Os valores que dependem dele são recalculados.
 
 ## Ajuste ao conectar a Conta ao banco
 

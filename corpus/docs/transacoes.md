@@ -3,7 +3,7 @@ id: transacoes
 title: Transações - receita, despesa e transferência
 type: concept
 surface: app
-tags: [transação, transações, lançamento, lançar, registrar gasto, receita, despesa, transferência, valor, descrição, data, editar transação, excluir transação, cartão de débito, origem, open finance, a classificar, ignorada]
+tags: [transação, transações, lançamento, lançar, registrar gasto, receita, despesa, transferência, valor, descrição, data, editar transação, excluir transação, cartão de débito, origem, open finance, a classificar, ignorada, conta arquivada, categoria arquivada, mudar tipo]
 entities: [Transação, Tipo da Transação, Categoria, Natureza, Tag, Conta, Cartão de Débito, Situação da Transação, Valor monetário, Data de calendário, Estorno, Origem da Transação, A classificar, Transação ignorada]
 language: pt-BR
 ---
@@ -43,6 +43,14 @@ Uma Transação também pode ter nenhuma, uma ou várias Tags, e pode ter compro
 ## Mudar o tipo de uma Transação
 
 Ao editar uma Transação, não é possível trocar o tipo de "Transferência" para outro tipo, nem de outro tipo para "Transferência". Nesse caso, exclua a Transação e crie um lançamento novo.
+
+O tipo de uma Transação que tem estornos também não pode ser alterado.
+
+## Conta, Categoria ou Cartão de Débito arquivado
+
+- Não é possível criar uma Transação com uma Conta, uma Categoria ou um Cartão de Débito arquivado, nem alterar uma Transação para passar a usar um deles.
+- A mesma restrição vale para as subcategorias de uma Categoria arquivada, mesmo que elas mesmas não estejam arquivadas.
+- Uma Transação que já usa um item arquivado ainda pode ter os outros dados alterados.
 
 ## Excluir uma Transação
 
