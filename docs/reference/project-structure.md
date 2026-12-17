@@ -39,13 +39,13 @@ src/
         migrations/              #   SQL gerado pelo Drizzle Kit e meta/_journal.json
     env/                         # envSchema, validateEnv, EnvService, EnvModule
     http/
-      controllers/               # HealthController, UserController, SessionController, AccountGroupController, CategoryController, TagController
+      controllers/               # HealthController, UserController, SessionController, AccountGroupController, AccountController, CategoryController, TagController
       errors/                    # corpo de erro, mapa code → status, ValidationError, InsecureTransportError
       filters/                   # AllExceptionsFilter
       middlewares/               # CORS, headers de segurança, x-request-id, redirecionamento HTTPS
       pipes/                     # ZodValidationPipe
-      presenters/                # MoneyPresenter, UserPresenter, AccountGroupPresenter, CategoryPresenter, TagPresenter
-      schemas/                   # moneySchema, localDateSchema, timeZoneSchema, accountGroupTypeSchema, categoryNatureSchema
+      presenters/                # MoneyPresenter, UserPresenter, AccountGroupPresenter, AccountPresenter, CategoryPresenter, TagPresenter
+      schemas/                   # moneySchema, localDateSchema, timeZoneSchema, accountGroupTypeSchema, creditCardLimitSchema, creditCardDaySchema, categoryNatureSchema
       http.module.ts             # controllers, casos de uso, APP_FILTER, cadeia de middlewares
 ```
 
@@ -54,7 +54,7 @@ Contextos de domínio em `src/domain/`:
 | Contexto | O que tem | Página |
 | -------- | --------- | ------ |
 | `user` | `User`, `RefreshToken`, `Password`, `UsersRepository`, `RefreshTokensRepository`, `Hasher`, `AccessTokenSigner`, `RefreshTokenGenerator`, `TokenPairIssuer`, `RegisterUserUseCase`, `AuthenticateUserUseCase`, `RefreshSessionUseCase`, `EndSessionUseCase`, `GetProfileUseCase`, `UpdateProfileUseCase` | [Usuários](../explanation/domains/user.md) |
-| `account` | `AccountGroup`, `AccountGroupType`, `AccountGroupsRepository`, `CreateAccountGroupUseCase`, `ListAccountGroupsUseCase`, `GetAccountGroupUseCase`, `UpdateAccountGroupUseCase`, `DeleteAccountGroupUseCase` | [Grupos de Contas](../explanation/domains/account.md) |
+| `account` | `AccountGroup`, `AccountGroupType`, `Account`, `CreditCardTerms`, `AccountGroupsRepository`, `AccountsRepository`, `CreateAccountGroupUseCase`, `ListAccountGroupsUseCase`, `GetAccountGroupUseCase`, `UpdateAccountGroupUseCase`, `DeleteAccountGroupUseCase`, `CreateAccountUseCase`, `ListAccountsUseCase`, `GetAccountUseCase`, `UpdateAccountUseCase` | [Grupos de Contas e Contas](../explanation/domains/account.md) |
 | `category` | `Category`, `CategoryNature`, `CategoriesRepository`, `CreateCategoryUseCase`, `GetCategoryUseCase`, `ListCategoriesUseCase`, `UpdateCategoryUseCase` | [Categorias](../explanation/domains/category.md) |
 | `tag` | `Tag`, `TagsRepository`, `TagNameAlreadyInUseError`, `CreateTagUseCase`, `GetTagUseCase`, `ListTagsUseCase`, `EditTagUseCase`, `DeleteTagUseCase` | [Tags](../explanation/domains/tag.md) |
 

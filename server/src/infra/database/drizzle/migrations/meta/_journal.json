@@ -43,6 +43,13 @@
       "when": 1797438881949,
       "tag": "0005_create_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797505797579,
+      "tag": "0006_create_accounts",
+      "breakpoints": true
     }
   ]
 }

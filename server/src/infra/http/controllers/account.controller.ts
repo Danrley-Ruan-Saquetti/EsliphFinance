@@ -1,0 +1,87 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common'
+import { z } from 'zod'
+
+import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
+import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
+import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
+import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
+import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
+import { CurrentUser } from '@infra/auth/current-user-decorator'
+import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
+import { AccountPresenter } from '@infra/http/presenters/account-presenter'
+import { creditCardDaySchema, creditCardLimitSchema } from '@infra/http/schemas/credit-card-terms-schema'
+import { moneySchema } from '@infra/http/schemas/money-schema'
+
+const accountIdParamSchema = z.uuid('A conta deve ser um identificador válido')
+const groupIdSchema = z.uuid('O grupo deve ser um identificador válido')
+
+const createAccountBodySchema = z.object({
+  groupId: groupIdSchema,
+  name: z.string().trim().min(1, 'O nome é obrigatório'),
+  icon: z.string().trim().min(1, 'O ícone é obrigatório'),
+  color: z.string().trim().min(1, 'A cor é obrigatória'),
+  initialBalance: moneySchema.optional(),
+  limit: creditCardLimitSchema.optional(),
+  closingDay: creditCardDaySchema.optional(),
+  dueDay: creditCardDaySchema.optional(),
+})
+
+const updateAccountBodySchema = createAccountBodySchema.partial()
+
+type CreateAccountBody = z.infer<typeof createAccountBodySchema>
+type UpdateAccountBody = z.infer<typeof updateAccountBodySchema>
+
+@Controller('/accounts')
+export class AccountController {
+  constructor(
+    private readonly createAccount: CreateAccountUseCase,
+    private readonly listAccounts: ListAccountsUseCase,
+    private readonly getAccount: GetAccountUseCase,
+    private readonly updateAccount: UpdateAccountUseCase,
+  ) {}
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body(new ZodValidationPipe(createAccountBodySchema)) body: CreateAccountBody, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.createAccount.execute({ ...body, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { account: AccountPresenter.toHTTP(result.value.account) }
+  }
+
+  @Get()
+  async list(@CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.listAccounts.execute({ ownerId: currentUser.id })
+
+    return { accounts: result.value.accounts.map(account => AccountPresenter.toHTTP(account)) }
+  }
+
+  @Get('/:accountId')
+  async get(@Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.getAccount.execute({ accountId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { account: AccountPresenter.toHTTP(result.value.account) }
+  }
+
+  @Patch('/:accountId')
+  async update(
+    @Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string,
+    @Body(new ZodValidationPipe(updateAccountBodySchema)) body: UpdateAccountBody,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    const result = await this.updateAccount.execute({ ...body, accountId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { account: AccountPresenter.toHTTP(result.value.account) }
+  }
+}
