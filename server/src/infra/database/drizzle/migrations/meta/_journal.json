@@ -50,6 +50,13 @@
       "when": 1797505797579,
       "tag": "0006_create_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797551472149,
+      "tag": "0007_create_debit_cards",
+      "breakpoints": true
     }
   ]
 }

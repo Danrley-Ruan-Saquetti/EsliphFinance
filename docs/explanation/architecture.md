@@ -39,7 +39,7 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - conexão com o PostgreSQL;
 - `GET /status`;
 - o contexto de usuários, com o cadastro (`POST /users`), o login (`POST /sessions`), a renovação (`POST /sessions/refresh`) o logout (`POST /sessions/logout`) e o perfil (`GET /me`, `PATCH /me`). Ver [Usuários](domains/user.md).
-- o contexto de contas, com o _Grupo de Contas_ (cadastro, listagem, consulta, edição e exclusão em `/account-groups`) e a _Conta_ (cadastro, listagem, consulta e edição em `/accounts`). Ver [Grupos de Contas e Contas](domains/account.md).
+- o contexto de contas, com o _Grupo de Contas_ (cadastro, listagem, consulta, edição e exclusão em `/account-groups`), a _Conta_ (cadastro, listagem, consulta e edição em `/accounts`) e o _Cartão de Débito_ (cadastro, listagem, consulta e edição em `/debit-cards`). Ver [Grupos de Contas, Contas e Cartões de Débito](domains/account.md).
 - o contexto de categorias, com o cadastro, a consulta, a listagem e a edição de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
 - o contexto de tags, com o cadastro, a consulta, a listagem, a edição e a exclusão em `/tags`. Ver [Tags](domains/tag.md).
 
@@ -47,7 +47,7 @@ Os outros contextos (transações, faturas…) vão ser construídos a partir do
 
 | Ainda não existe | Consequência |
 | ---------------- | ------------ |
-| Contextos de domínio além de usuários, contas, categorias e tags | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `categories` e `tags` |
+| Contextos de domínio além de usuários, contas, categorias e tags | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `debit_cards`, `categories` e `tags` |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
 | Transação atravessando repositórios | Não há unidade de trabalho; RNF-0008 ainda não tem mecanismo |
 | Log de acesso | Só o erro 5xx é logado (TDR-0003) |
