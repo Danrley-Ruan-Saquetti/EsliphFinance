@@ -9,6 +9,7 @@ const CATEGORY_ID = '0b4d6c1e-7f2a-4c3b-9d8e-1a2b3c4d5e6f'
 const OWNER_ID = '1c5e7d2f-8a3b-4d4c-8e9f-2b3c4d5e6f70'
 const PARENT_ID = '2d6f8e3a-9b4c-4e5d-9f0a-3c4d5e6f7081'
 const CREATED_AT = new Date('2026-12-01T12:00:00Z')
+const ARCHIVED_AT = new Date('2026-12-17T12:00:00Z')
 
 describe('DrizzleCategoryMapper', () => {
   it('deve converter o registro da categoria raiz em entidade', () => {
@@ -21,6 +22,7 @@ describe('DrizzleCategoryMapper', () => {
       icon: 'utensils',
       color: '#ff8800',
       createdAt: CREATED_AT,
+      archivedAt: null,
     }
 
     const category = DrizzleCategoryMapper.toDomain(record)
@@ -44,6 +46,7 @@ describe('DrizzleCategoryMapper', () => {
       icon: 'cart',
       color: '#00ff00',
       createdAt: CREATED_AT,
+      archivedAt: null,
     }
 
     const category = DrizzleCategoryMapper.toDomain(record)
@@ -66,6 +69,7 @@ describe('DrizzleCategoryMapper', () => {
       icon: category.icon,
       color: category.color,
       createdAt: CREATED_AT,
+      archivedAt: null,
     })
   })
 
@@ -75,5 +79,32 @@ describe('DrizzleCategoryMapper', () => {
     const record = DrizzleCategoryMapper.toPersistence(category)
 
     expect(record.parentId).toBe(PARENT_ID)
+  })
+
+  it('deve converter o instante de arquivamento do registro (RN-0035)', () => {
+    const record = {
+      id: CATEGORY_ID,
+      ownerId: OWNER_ID,
+      parentId: null,
+      name: 'Alimentação',
+      nature: 'expense' as const,
+      icon: 'utensils',
+      color: '#ff8800',
+      createdAt: CREATED_AT,
+      archivedAt: ARCHIVED_AT,
+    }
+
+    const category = DrizzleCategoryMapper.toDomain(record)
+
+    expect(category.isArchived()).toBe(true)
+    expect(category.archivedAt).toEqual(ARCHIVED_AT)
+  })
+
+  it('deve converter o instante de arquivamento da entidade (RN-0035)', () => {
+    const category = makeCategory({ archivedAt: ARCHIVED_AT })
+
+    const record = DrizzleCategoryMapper.toPersistence(category)
+
+    expect(record.archivedAt).toEqual(ARCHIVED_AT)
   })
 })

@@ -13,6 +13,7 @@ export class DrizzleCategoryMapper {
         icon: record.icon,
         color: record.color,
         parentId: record.parentId === null ? undefined : new UniqueEntityID(record.parentId),
+        archivedAt: record.archivedAt ?? undefined,
         createdAt: record.createdAt,
       },
       new UniqueEntityID(record.id),
@@ -29,6 +30,7 @@ export class DrizzleCategoryMapper {
       icon: category.icon,
       color: category.color,
       createdAt: category.createdAt,
+      archivedAt: category.archivedAt ?? null,
     }
   }
 }
