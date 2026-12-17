@@ -136,6 +136,18 @@ Decidida em 2026-12-16 na pergunta Q05 (LIPH-22). A _Conta_ de cartão não poss
 
 Decidida em 2026-12-16 na pergunta Q07 (LIPH-24). A alteração do **limite** não exige regra própria: o **limite disponível** é sempre recalculado (RN-0023).
 
+### RN-0185 — O **limite**, o **dia de fechamento** e o **dia de vencimento** só podem ser informados na _Conta_ de um **grupo** do **tipo** "Cartão de Crédito".
+
+- **status:** active
+
+Decidida em 2026-12-17, fechando a DA-0006 (LIPH-135). O valor informado na _Conta_ "Padrão" é recusado em vez de ignorado, como na RN-0180.
+
+### RN-0186 — O **grupo** da _Conta_ só pode ser alterado para outro do mesmo **tipo**.
+
+- **status:** active
+
+Decidida em 2026-12-17, fechando a DA-0007 (LIPH-136). Segue a intenção da RN-0085, que preserva a natureza operacional das _Contas_ já cadastradas.
+
 ### RN-0021 — O **saldo** de uma _Conta_ é o **saldo inicial** acrescido das _Transações_ efetivadas vinculadas a ela, dos _Estornos_ e dos **ajustes de saldo**, e subtraído dos **pagamentos** de _Fatura_ debitados nela.
 
 - **status:** active
@@ -203,6 +215,12 @@ Decidida em 2026-12-16 na pergunta Q07 (LIPH-24). A alteração do **limite** n�
 ### RN-0135 — O **ajuste de saldo** não consome _Orçamento_.
 
 - **status:** active
+
+### RN-0194 — O **ajuste de saldo** pode ser alterado e excluído, sendo recalculados os valores que dependem dele.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q11 (LIPH-28).
 
 ### RN-0136 — O **saldo** de uma _Conta_ de um **grupo** do **tipo** "Padrão" pode ser negativo.
 
@@ -368,9 +386,21 @@ Decidida em 2026-12-16, fechando a DA-0002 (LIPH-49). A compatibilidade segue a 
 
 - **status:** active
 
+### RN-0187 — A _Transação_ "Prevista" de uma _Conta_ não conectada de um **grupo** do **tipo** "Cartão de Crédito" é efetivada automaticamente na sua **data**.
+
+- **status:** active
+
+Decidida em 2026-12-17, fechando a DA-0004 (LIPH-51). Na _Conta_ "Padrão" a efetivação continua manual (RN-0086), e na _Conta_ conectada ela vem da conciliação (RN-0169).
+
 ### RN-0050 — Apenas as _Transações_ "Efetivadas" compõem o **saldo** da _Conta_; as _Transações_ "Previstas" compõem o **saldo projetado**.
 
 - **status:** active
+
+### RN-0205 — O **saldo projetado** considera as _Transações_ "Previstas" com **data** até o fim do mês corrente.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q20 (LIPH-37).
 
 ### RN-0051 — A _Transação_ pode conter **anexos**.
 
@@ -400,6 +430,18 @@ Decidida em 2026-12-16, fechando a DA-0002 (LIPH-49). A compatibilidade segue a 
 
 - **status:** active
 
+### RN-0188 — A _Transação_ não pode ser criada com uma _Conta_, _Categoria_ ou _Cartão de Débito_ arquivado, nem alterada para passar a usá-lo.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q06 (LIPH-23). A alteração dos demais dados de uma _Transação_ que já usa o item arquivado continua permitida.
+
+### RN-0189 — A subcategoria de uma _Categoria_ arquivada segue a restrição da RN-0188, ainda que não esteja arquivada.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q06 (LIPH-23). Mesmo critério da RN-0084.
+
 ### RN-0155 — A **origem** da _Transação_ pode ser "Manual", "Assistente" ou "Open Finance".
 
 - **status:** active
@@ -425,6 +467,30 @@ Decidida em 2026-12-16, fechando a DA-0002 (LIPH-49). A compatibilidade segue a 
 ### RN-0098 — A soma dos **valores** dos _Estornos_ de uma _Transação_ não pode ultrapassar o **valor** dela.
 
 - **status:** active
+
+### RN-0190 — A _Transação_ que possui _Estornos_ não pode ser revertida para "Prevista".
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q09 (LIPH-26). O _Estorno_ só existe para _Transação_ "Efetivada" (RN-0097).
+
+### RN-0191 — O **tipo** da _Transação_ que possui _Estornos_ não pode ser alterado.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q10 (LIPH-27). O _Estorno_ só existe para _Transação_ do **tipo** "Despesa" (RN-0095).
+
+### RN-0192 — O **valor** da _Transação_ não pode ser reduzido abaixo da soma dos **valores** dos seus _Estornos_.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q10 (LIPH-27). Estende a RN-0098 à edição da _Transação_.
+
+### RN-0193 — O _Estorno_ pode ser alterado e excluído, sendo recalculados os valores que dependem dele.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q11 (LIPH-28).
 
 ### RN-0099 — O _Estorno_ abate o total de despesas da **categoria** da _Transação_ estornada no período da sua **data**, não compondo o total de receitas.
 
@@ -472,9 +538,21 @@ Decidida em 2026-12-16 na pergunta Q07 (LIPH-24).
 
 - **status:** active
 
+### RN-0195 — O **pagamento** da _Fatura_ pode ser alterado e excluído, sendo recalculados os valores que dependem dele.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q11 (LIPH-28).
+
 ### RN-0058 — O _Estorno_ de uma _Transação_ lançada em uma _Conta_ do **tipo** "Cartão de Crédito" abate o **valor total** da _Fatura_ cujo período contém a **data** do _Estorno_.
 
 - **status:** active
+
+### RN-0196 — A _Transação_ do **tipo** "Receita" lançada em uma _Conta_ de um **grupo** do **tipo** "Cartão de Crédito" abate o **valor total** da _Fatura_ à qual é atribuída.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q29 (LIPH-46). Ela continua compondo o total de receitas.
 
 ### RN-0090 — A _Fatura_ permanece "Aberta" até o **dia de fechamento** do seu **período**, passando a "Fechada" no dia seguinte.
 
@@ -510,6 +588,24 @@ Decidida em 2026-12-16 na pergunta Q07 (LIPH-24).
 
 - **status:** active
 
+### RN-0198 — A frequência "Dias da Semana" gera ocorrências de segunda a sexta-feira, inclusive nos feriados.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q13 (LIPH-30).
+
+### RN-0199 — A frequência "Fim de Semana" gera ocorrências no sábado e no domingo.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q13 (LIPH-30).
+
+### RN-0200 — A ocorrência cujo dia não existe no mês é ajustada para o último dia do mês, mantendo o dia original nas ocorrências seguintes.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q13 (LIPH-30). Mesmo critério da RN-0020.
+
 ### RN-0062 — A repetição do **tipo** "Padrão" é indefinida, admitindo **data final** opcional.
 
 - **status:** active
@@ -517,6 +613,12 @@ Decidida em 2026-12-16 na pergunta Q07 (LIPH-24).
 ### RN-0063 — As ocorrências da repetição do **tipo** "Padrão" devem ser geradas sob demanda, sendo persistidas apenas quando editadas ou efetivadas.
 
 - **status:** active
+
+### RN-0204 — A ocorrência ainda não persistida da repetição do **tipo** "Padrão" é considerada _Transação_ "Prevista" em todas as regras.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q08 (LIPH-25).
 
 ### RN-0064 — Quando a repetição da _Transação_ for do **tipo** "Parcelas", deverá ser informada a **quantidade de parcelas** (mínimo de 2), gerando _Transações_ vinculadas e identificadas pelo número da parcela e pelo total.
 
@@ -526,6 +628,12 @@ Decidida em 2026-12-16 na pergunta Q07 (LIPH-24).
 
 - **status:** active
 
+### RN-0197 — A primeira parcela tem a **data** da _Transação_, e cada parcela seguinte, o mesmo dia do mês subsequente, ajustado para o último dia quando o mês não o possuir.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q12 (LIPH-29). Vale para _Contas_ de **grupos** dos dois **tipos**.
+
 ### RN-0066 — A edição e a exclusão de uma ocorrência de repetição devem permitir o escopo "Somente esta", "Esta e as futuras" ou "Todas".
 
 - **status:** active
@@ -534,9 +642,27 @@ Decidida em 2026-12-16 na pergunta Q07 (LIPH-24).
 
 - **status:** active
 
+### RN-0201 — O **valor** informado na edição de parcelas é o de cada parcela do escopo, sem redistribuição da diferença de arredondamento.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q14 (LIPH-31). O total do parcelamento passa a ser a soma das parcelas.
+
 ### RN-0068 — As parcelas podem ser antecipadas, permitindo a quitação do valor restante.
 
 - **status:** active
+
+### RN-0202 — A antecipação altera a **data** das parcelas escolhidas para a data da operação, mantendo-as como _Transações_ separadas.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q15 (LIPH-32). Na _Conta_ de cartão, as parcelas passam à _Fatura_ dessa data (RN-0053).
+
+### RN-0203 — A antecipação admite desconto, abatido do **valor** das parcelas antecipadas.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q15 (LIPH-32).
 
 ## Orçamentos
 
@@ -638,13 +764,49 @@ Decidida em 2026-12-16 na pergunta Q07 (LIPH-24).
 
 - **status:** active
 
+### RN-0211 — Nos gastos por _Categoria_ do painel, os gastos da subcategoria são somados aos da **categoria** à qual está vinculada, podendo ser detalhados por subcategoria.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q19 (LIPH-36). Mesmo critério do consumo do _Orçamento_ (RN-0070).
+
 ### RN-0144 — O painel deve apresentar a evolução mensal das receitas e das despesas.
 
 - **status:** active
 
+### RN-0210 — A evolução mensal do painel apresenta o mês corrente e os 5 anteriores.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q20 (LIPH-37).
+
 ### RN-0079 — A projeção de fluxo de caixa deve considerar as _Transações_ "Previstas" e as ocorrências futuras das repetições.
 
 - **status:** active
+
+### RN-0206 — A projeção de fluxo de caixa cobre o mês corrente e os 5 seguintes.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q20 (LIPH-37).
+
+### RN-0207 — A projeção de fluxo de caixa parte do **saldo consolidado**.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q20 (LIPH-37).
+
+### RN-0208 — O **saldo devedor** de cada _Fatura_ entra na projeção de fluxo de caixa como saída na sua **data de vencimento**.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q20 (LIPH-37).
+
+### RN-0209 — Os lançamentos de _Contas_ de um **grupo** do **tipo** "Cartão de Crédito" não entram individualmente na projeção de fluxo de caixa.
+
+- **status:** active
+
+Decidida em 2026-12-17 na pergunta Q20 (LIPH-37). Eles já entram pela _Fatura_ (RN-0208); somar os dois contaria a compra duas vezes.
 
 ## Notificações
 

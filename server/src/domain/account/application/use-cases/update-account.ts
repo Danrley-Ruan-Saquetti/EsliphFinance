@@ -78,7 +78,6 @@ export class UpdateAccountUseCase implements UseCase<UpdateAccountRequest, Updat
       return left(new ResourceNotFoundError('Grupo de contas não encontrado'))
     }
 
-    // Recusar a troca entre tipos é provisório até a DA-0007 ser decidida.
     if (accountGroup.type !== account.groupType) {
       return left(new IncompatibleAccountGroupTypeError('A conta não pode ir para um grupo de outro tipo'))
     }

@@ -16,6 +16,5 @@ export function findFieldIncompatibleWithGroupType(groupType: AccountGroupType, 
 
   const hasCreditCardField = fields.limit !== undefined || fields.closingDay !== undefined || fields.dueDay !== undefined
 
-  // Recusar em vez de ignorar é provisório até a DA-0006 ser decidida.
   return hasCreditCardField ? new IncompatibleAccountGroupTypeError('A conta de grupo "Padrão" não possui limite, dia de fechamento nem dia de vencimento') : null
 }

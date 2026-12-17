@@ -102,7 +102,7 @@ describe('Account', () => {
     expect(account.creditCardTerms).toBe(creditCardTerms)
   })
 
-  it('deve lançar InvariantError ao alterar os dados de cartão da conta "Padrão" (DA-0006)', () => {
+  it('deve lançar InvariantError ao alterar os dados de cartão da conta "Padrão" (RN-0185)', () => {
     const account = makeAccount()
 
     expect(() => account.changeCreditCardTerms(creditCardTerms)).toThrow(InvariantError)

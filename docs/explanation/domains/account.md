@@ -1,6 +1,6 @@
 # Grupos de Contas e Contas
 
-> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0085 · RN-0137 · RN-0138 · RN-0180 · RN-0183 · **Decisões em aberto** DA-0006 · DA-0007
+> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0085 · RN-0137 · RN-0138 · RN-0180 · RN-0183 · RN-0185 · RN-0186
 
 O _Grupo de Contas_ define a natureza operacional das _Contas_ que ficam nele: com saldo, no tipo "Padrão", ou com limite e _Faturas_, no tipo "Cartão de Crédito" (RN-0015). Este contexto guarda o grupo (nome, tipo e dono) e as _Contas_ que ficam nele.
 
@@ -61,7 +61,7 @@ Na tabela `accounts`, as colunas do outro tipo ficam nulas: `initial_balance` na
 | _Conta_ "Padrão" sem `initialBalance` | grava 0 (RN-0180) |
 | _Conta_ de cartão sem `limit`, `closingDay` ou `dueDay` | `422 CREDIT_CARD_TERMS_REQUIRED` (RN-0019) |
 | _Conta_ de cartão com `initialBalance` | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0180) |
-| _Conta_ "Padrão" com `limit`, `closingDay` ou `dueDay` | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`, provisório (DA-0006) |
+| _Conta_ "Padrão" com `limit`, `closingDay` ou `dueDay` | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0185) |
 | Dia fora de 1–31, ou `limit` menor ou igual a zero | `422 VALIDATION_FAILED`, pelos schemas `creditCardDaySchema` e `creditCardLimitSchema` (RN-0020, RN-0183) |
 
 O nome é único entre as _Contas_ do usuário, sem distinguir maiúsculas (RN-0137), e o repetido responde `409 ACCOUNT_NAME_ALREADY_IN_USE`. A comparação segue a do grupo: `lower()` no Drizzle, `toLowerCase()` no in-memory, e o índice único `accounts_owner_id_lower_name_unique` em `(owner_id, lower(name))` para os cadastros simultâneos, que nesse caso respondem 500.
@@ -70,7 +70,7 @@ O nome é único entre as _Contas_ do usuário, sem distinguir maiúsculas (RN-0
 
 `PATCH /accounts/:accountId` aceita os mesmos campos, todos opcionais, e o ausente fica como está. Na _Conta_ de cartão, mudar um só dos três dados mantém os outros dois. Os campos do outro tipo respondem `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`, como no cadastro.
 
-O `groupId` move a _Conta_ para outro grupo do mesmo usuário. A troca para um grupo de outro tipo responde `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`; a regra para esse caso ainda não existe, e a recusa é provisória (DA-0007). A edição valida tudo antes de alterar a entidade, então um erro não deixa a _Conta_ alterada pela metade.
+O `groupId` move a _Conta_ para outro grupo do mesmo usuário. A troca para um grupo de outro tipo responde `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0186). A edição valida tudo antes de alterar a entidade, então um erro não deixa a _Conta_ alterada pela metade.
 
 ### Consulta e listagem
 

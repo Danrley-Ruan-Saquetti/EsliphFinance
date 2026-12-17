@@ -113,7 +113,7 @@ describe('Editar conta', () => {
     expect(account.initialBalance).toBeNull()
   })
 
-  it('deve recusar o limite na conta "Padrão" (DA-0006)', async () => {
+  it('deve recusar o limite na conta "Padrão" (RN-0185)', async () => {
     const account = makeAccount({ ownerId, groupId: defaultGroup.id })
 
     await accountsRepository.create(account)
@@ -138,7 +138,7 @@ describe('Editar conta', () => {
     expect(account.groupId.toString()).toBe(otherDefaultGroup.id.toString())
   })
 
-  it('deve recusar mover a conta para grupo de outro tipo, sem alterá-la (DA-0007)', async () => {
+  it('deve recusar mover a conta para grupo de outro tipo, sem alterá-la (RN-0186)', async () => {
     const account = makeAccount({ ownerId, groupId: defaultGroup.id, name: 'Nubank' })
 
     await accountsRepository.create(account)
