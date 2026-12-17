@@ -4,14 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Visão geral
 
-EsliphFinance é um aplicativo de finanças pessoais. O repositório é um monorepo sem ferramenta de workspaces — cada diretório é um projeto independente, com o seu próprio `package.json`, lockfile e toolchain. Não há build nem script que amarre os projetos: eles são desenvolvidos e executados separadamente, a partir de dentro do respectivo diretório. O CI é por projeto — um workflow em `.github/workflows/` por diretório, disparado apenas pelas alterações naquele caminho. A exceção é a revisão por IA, que vale para o repositório inteiro.
+EsliphFinance é um aplicativo de finanças pessoais. O repositório é um monorepo sem ferramenta de workspaces — cada diretório é um projeto independente, com o seu próprio `package.json`, lockfile e toolchain. Não há build nem script que amarre os projetos: eles são desenvolvidos e executados separadamente, a partir de dentro do respectivo diretório. O CI é por projeto — um workflow em `.github/workflows/` por diretório, disparado apenas pelas alterações naquele caminho.
 
 | Diretório | O que é |
 | --------- | ------- |
 | `server/` | API backend (NestJS + PostgreSQL, tudo via Docker; nada de `npm` no host — os comandos são alvos do `Spurfile`, e `./spur -C server` lista todos; a execução é da skill `stack-runner`). **Tem o seu próprio `CLAUDE.md`** com as regras do backend e onde está cada documento — leia-o antes de mexer em qualquer coisa aqui. |
 | `docs/`   | Documentação. A fonte de verdade (requisitos, ADRs, DAs, TDRs, glossário, charter) é mantida com o plugin `kanon` (`esliph/agent-plugins`, habilitado em `.claude/settings.json`); o que está construído e como se trabalha nele segue o Diátaxis (`tutorials/`, `how-to/`, `reference/`, `explanation/`). O mapa é `docs/README.md`. |
 | `corpus/` | Corpus do assistente do app: os documentos que ele consulta para responder a quem usa o produto. Só `corpus/docs/` é publicado; a declaração (`corpus/CORPUS.md`) diz a superfície, as fontes e as regras protegidas, e o registro de fontes, as perguntas e as divergências ficam em `corpus/ledger/`. É mantido com a skill `corpus`. |
-| `.github/workflows/` | Pipelines do GitHub Actions. `server-tests.yml` roda só os testes unitários do backend (`npm test`, com o relatório de cobertura publicado como artefato) nos pushes e pull requests para `master` e `develop` que tocam `server/`, direto no Node 22 do runner, sem Docker e sem banco. Typecheck, lint e e2e não rodam no CI: ficam no `./spur -C server check` local. `ai-review.yml` revisa com o Claude os pull requests para `master` e `develop`, pelos critérios de `.claude/agents/code-reviewer.md`: comenta os achados e reprova o check, mas não aprova nem faz merge. Exige o secret `ANTHROPIC_API_KEY`. |
+| `.github/workflows/` | Pipelines do GitHub Actions. `server-tests.yml` roda só os testes unitários do backend (`npm test`, com o relatório de cobertura publicado como artefato) nos pushes e pull requests para `master` e `develop` que tocam `server/`, direto no Node 22 do runner, sem Docker e sem banco. Typecheck, lint e e2e não rodam no CI: ficam no `./spur -C server check` local. |
 
 ## `docs/requirements/` é a fonte de verdade
 

@@ -10,7 +10,6 @@
 | `spur` | Executor dos alvos do `Spurfile`, copiado de [esliph/spur](https://github.com/esliph/spur); não se edita aqui |
 | `docs/` | Documentação; o mapa está em [`docs/README.md`](../README.md) |
 | `.github/workflows/server-tests.yml` | CI dos testes unitários do `server/` |
-| `.github/workflows/ai-review.yml` | Revisão por IA dos pull requests para `master` e `develop` |
 | `.claude/` | Skills e agentes do projeto para o Claude Code |
 
 ## `server/src`
