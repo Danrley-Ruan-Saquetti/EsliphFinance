@@ -22,8 +22,18 @@ export interface TransactionProps {
   createdAt: Date
 }
 
+export type TransactionEditableProps = Pick<TransactionProps, 'accountId' | 'categoryId' | 'type' | 'amount' | 'description' | 'date'>
+
+type TransactionValidatedProps = Pick<TransactionProps, 'categoryId' | 'type' | 'amount' | 'description'>
+
 export class Transaction extends Entity<TransactionProps> {
   static create(props: Optional<TransactionProps, 'createdAt'>, id?: UniqueEntityID): Transaction {
+    Transaction.assertValid(props)
+
+    return new Transaction({ ...props, createdAt: props.createdAt ?? new Date() }, id)
+  }
+
+  private static assertValid(props: TransactionValidatedProps): void {
     if (props.amount.amountInCents <= 0) {
       throw new InvariantError('O valor da transação deve ser maior que zero')
     }
@@ -33,8 +43,6 @@ export class Transaction extends Entity<TransactionProps> {
     if ((props.categoryId === null) !== (props.type === TransactionType.Transfer)) {
       throw new InvariantError('A receita e a despesa devem ter a categoria, e a transferência não a possui')
     }
-
-    return new Transaction({ ...props, createdAt: props.createdAt ?? new Date() }, id)
   }
 
   static isCategoryNatureCompatible(type: TransactionType, nature: CategoryNature): boolean {
@@ -91,5 +99,19 @@ export class Transaction extends Entity<TransactionProps> {
 
   isOwnedBy(userId: string): boolean {
     return this.props.ownerId.toString() === userId
+  }
+
+  canChangeTypeTo(type: TransactionType): boolean {
+    return (this.props.type === TransactionType.Transfer) === (type === TransactionType.Transfer)
+  }
+
+  edit(props: TransactionEditableProps): void {
+    if (!this.canChangeTypeTo(props.type)) {
+      throw new InvariantError('O tipo da transação não pode ser alterado de ou para transferência')
+    }
+
+    Transaction.assertValid(props)
+
+    this.props = { ...this.props, ...props }
   }
 }

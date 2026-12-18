@@ -7,6 +7,8 @@ import { Money } from '@core/value-objects/money'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
+import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
+import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -38,6 +40,8 @@ describe('TransactionController', () => {
       new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, usersRepository, clock),
       new GetTransactionUseCase(transactionsRepository),
       new ListTransactionsUseCase(transactionsRepository, accountsRepository),
+      new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, usersRepository, clock),
+      new DeleteTransactionUseCase(transactionsRepository),
     )
 
     await usersRepository.create(makeUser({}, ownerA))
@@ -104,6 +108,40 @@ describe('TransactionController', () => {
 
     it('deve lançar o erro do caso de uso quando a conta do filtro é de outro usuário (RN-0011)', async () => {
       await expect(sut.list({ ...december, accountId: 'account-1' }, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('edit', () => {
+    beforeEach(async () => {
+      await transactionsRepository.create(
+        makeTransaction({ ownerId: ownerA, categoryId: new UniqueEntityID('category-1') }, new UniqueEntityID('transaction-1')),
+      )
+    })
+
+    it('deve responder a transação editada do usuário do token (RN-0011)', async () => {
+      const response = await sut.edit('transaction-1', { amount: Money.fromCents(100), description: null }, { id: 'owner-a' })
+
+      expect(response.transaction).toMatchObject({ id: 'transaction-1', amount: { amountInCents: 100 }, description: null })
+    })
+
+    it('deve lançar o erro do caso de uso quando a categoria fica incompatível com o novo tipo (RN-0042)', async () => {
+      await expect(sut.edit('transaction-1', { type: TransactionType.Income }, { id: 'owner-a' })).rejects.toBeInstanceOf(IncompatibleCategoryNatureError)
+    })
+  })
+
+  describe('delete', () => {
+    beforeEach(async () => {
+      await transactionsRepository.create(makeTransaction({ ownerId: ownerA }, new UniqueEntityID('transaction-1')))
+    })
+
+    it('deve excluir a transação do usuário do token (RN-0101)', async () => {
+      await sut.delete('transaction-1', { id: 'owner-a' })
+
+      expect(transactionsRepository.items).toHaveLength(0)
+    })
+
+    it('deve lançar o erro do caso de uso quando a transação é de outro usuário (RN-0011)', async () => {
+      await expect(sut.delete('transaction-1', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 })

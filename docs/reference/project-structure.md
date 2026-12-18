@@ -61,7 +61,7 @@ Contextos de domínio em `src/domain/`:
 | `account` | `AccountGroup`, `AccountGroupType`, `Account`, `CreditCardTerms`, `AccountGroupsRepository`, `AccountsRepository`, `CreateAccountGroupUseCase`, `ListAccountGroupsUseCase`, `GetAccountGroupUseCase`, `UpdateAccountGroupUseCase`, `DeleteAccountGroupUseCase`, `CreateAccountUseCase`, `ListAccountsUseCase`, `GetAccountUseCase`, `UpdateAccountUseCase` | [Grupos de Contas e Contas](../explanation/domains/account.md) |
 | `category` | `Category`, `CategoryNature`, `CategoriesRepository`, `CreateCategoryUseCase`, `GetCategoryUseCase`, `ListCategoriesUseCase`, `UpdateCategoryUseCase`, `ArchiveCategoryUseCase`, `UnarchiveCategoryUseCase` | [Categorias](../explanation/domains/category.md) |
 | `tag` | `Tag`, `TagsRepository`, `TagNameAlreadyInUseError`, `CreateTagUseCase`, `GetTagUseCase`, `ListTagsUseCase`, `EditTagUseCase`, `DeleteTagUseCase` | [Tags](../explanation/domains/tag.md) |
-| `transaction` | `Transaction`, `TransactionType`, `TransactionStatus`, `TransactionOrigin`, `TransactionsRepository`, `CreateTransactionUseCase`, `GetTransactionUseCase`, `ListTransactionsUseCase` | [Transações](../explanation/domains/transaction.md) |
+| `transaction` | `Transaction`, `TransactionType`, `TransactionStatus`, `TransactionOrigin`, `TransactionsRepository`, `CreateTransactionUseCase`, `GetTransactionUseCase`, `ListTransactionsUseCase`, `EditTransactionUseCase`, `DeleteTransactionUseCase` | [Transações](../explanation/domains/transaction.md) |
 
 ## `server/test`
 

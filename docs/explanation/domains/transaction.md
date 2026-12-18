@@ -1,8 +1,8 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0008 · RNF-0004 · RN-0010 · RN-0011 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0155 · RN-0156
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0008 · RNF-0004 · RN-0010 · RN-0011 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0089 · RN-0101 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0155 · RN-0156 · RN-0188 · RN-0189
 
-A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação, a consulta e a listagem de _Transações_ de "Receita" e "Despesa". A edição, a exclusão, a efetivação, a reversão e a _Transferência_ entram nas tasks seguintes do épico.
+A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação, a consulta, a listagem, a edição e a exclusão de _Transações_ de "Receita" e "Despesa". A efetivação, a reversão e a _Transferência_ entram nas tasks seguintes do épico.
 
 ## Modelo
 
@@ -22,7 +22,9 @@ A entidade `Transaction` guarda o dono, a **conta**, a **categoria**, o **tipo**
 
 O valor é sempre positivo, em centavos (`Money`, RNF-0004), e o sinal vem do tipo (RN-0041). Nada no modelo guarda valor negativo.
 
-A entidade não tem método que altere a origem: ela é fixada na criação (RN-0156).
+`Transaction.edit` recebe só os dados editáveis (`TransactionEditableProps`: conta, categoria, tipo, valor, descrição e data) e repete as mesmas verificações de `create`, antes de alterar qualquer campo. Ele também lança `InvariantError` quando o tipo muda de ou para "Transferência" (RN-0089), o que `canChangeTypeTo` responde sem lançar.
+
+A entidade não tem método que altere a origem, a situação ou o dono: a origem é fixada na criação (RN-0156), e a situação muda só pela efetivação e pela reversão, que são de outra task.
 
 ## Criação
 
@@ -36,6 +38,7 @@ A entidade não tem método que altere a origem: ela é fixada na criação (RN-
 | `date` fora de `AAAA-MM-DD` ou inexistente | `422 VALIDATION_FAILED` (RN-0128) |
 | Conta ou categoria inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
 | Natureza da categoria incompatível com o tipo | `422 INCOMPATIBLE_CATEGORY_NATURE` (RN-0042) |
+| Categoria arquivada, ou subcategoria de uma arquivada | `422 ARCHIVED_CATEGORY` (RN-0188, RN-0189) |
 
 O tipo `transfer` existe no enum, mas a rota ainda o recusa: a _Transferência_ precisa da conta de destino (RN-0044) e entra na T23.
 
@@ -44,6 +47,10 @@ O tipo `transfer` existe no enum, mas a rota ainda o recusa: a _Transferência_ 
 `Transaction.isCategoryNatureCompatible` decide a RN-0042: a "Receita" aceita a categoria de natureza "Receita" ou "Ambas", e a "Despesa" aceita "Despesa" ou "Ambas". A subcategoria é uma _Categoria_ como outra, e a regra olha a natureza dela, não a da pai.
 
 A exceção da RN-0042 para a _Transação_ importada "A classificar" não existe ainda: a importação é de outro épico.
+
+### Categoria arquivada
+
+`isCategorySelectable`, no contexto de _Categorias_, decide a RN-0188 e a RN-0189: a _Categoria_ arquivada não serve, e a subcategoria também não serve quando a categoria pai está arquivada, ainda que ela mesma não esteja. A conferência vem depois da natureza, então uma categoria arquivada e de natureza incompatível responde `INCOMPATIBLE_CATEGORY_NATURE`.
 
 ### Situação inicial
 
@@ -76,13 +83,40 @@ O dono vem do token, e o repositório filtra por ele: nenhuma _Transação_ de o
 
 A ordem é a do extrato: **data** crescente, depois o instante de criação e, no empate, o id, para que a ordem seja estável entre chamadas. Não há paginação: o intervalo é o que limita o tamanho da resposta.
 
+## Edição
+
+`PATCH /transactions/:transactionId` recebe, todos opcionais, `accountId`, `categoryId`, `type`, `amount`, `description` e `date`. O campo ausente fica como está, e `description: null` remove a descrição. A situação e a origem não vêm do cliente: o schema descarta `status` e `origin` (RN-0156).
+
+O `EditTransactionUseCase` valida tudo antes de alterar a entidade, então uma edição recusada não deixa nenhum campo mudado:
+
+| Situação | Resposta |
+| -------- | -------- |
+| Transação, conta ou categoria inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Tipo de ou para "Transferência" | `422 TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` (RN-0089) |
+| Natureza da categoria incompatível com o tipo resultante | `422 INCOMPATIBLE_CATEGORY_NATURE` (RN-0042) |
+| Troca para uma categoria arquivada, ou subcategoria de uma arquivada | `422 ARCHIVED_CATEGORY` (RN-0188, RN-0189) |
+| Data futura numa transação `settled` | `422 SETTLED_TRANSACTION_WITH_FUTURE_DATE` (RN-0131) |
+| `amount` zero ou negativo | `422 INVARIANT_VIOLATION` (RN-0041) |
+
+Trocar "Receita" por "Despesa", e o contrário, é aceito. A compatibilidade da RN-0042 é conferida contra o tipo e a categoria resultantes sempre que um dos dois vem na requisição: trocar só o tipo confere a categoria atual, que precisa servir ao tipo novo (a de natureza "Ambas" serve aos dois). Na rota, `type` aceita só `income` e `expense`, então a troca para "Transferência" já responde `422 VALIDATION_FAILED`; a recusa de `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` vale para a _Transferência_ existente, quando a T23 a criar.
+
+A recusa da categoria arquivada só vale quando a requisição troca a categoria. A _Transação_ que já usa uma categoria arquivada continua editável nos demais campos, e reenviar o mesmo `categoryId` não é troca (RN-0188).
+
+A data atual da RN-0131 é a do fuso do _Usuário_ (RN-0129), e o caso de uso só lê o _Usuário_ quando a requisição traz `date` e a transação está `settled`. A transação `planned` aceita data futura e continua `planned`: a edição não recalcula a situação, que é decidida na criação (RN-0049) e muda pela efetivação e pela reversão.
+
+## Exclusão
+
+`DELETE /transactions/:transactionId` apaga a linha da tabela e responde `204` (RN-0101). A de outro usuário responde `404`, como a inexistente.
+
 ## Persistência
 
 A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_. As chaves estrangeiras apontam para `users`, `accounts` e `categories`.
 
 ## O que ainda não existe
 
-- A recusa de _Conta_ ou _Categoria_ arquivada (RN-0188, RN-0189): o arquivamento ainda não existe.
+- A recusa de _Conta_ arquivada (RN-0188): o arquivamento de _Conta_ ainda não existe.
 - O **cartão de débito** da "Despesa" (RN-0102), as _Tags_ (RN-0037) e os **anexos** (RN-0051).
 - A atribuição do lançamento em _Conta_ de cartão à _Fatura_, que entra na T28.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
+- A remoção dos _Estornos_ e **anexos** na exclusão (RN-0101), que entra com eles na T27 e na T54, e as restrições de edição de quem tem _Estornos_ (RN-0191, RN-0192).
+- A exceção da RN-0101 para a origem "Open Finance": a _Transação_ importada excluída fica ignorada (RN-0167), e a importação é de outro épico. Hoje toda _Transação_ nasce "Manual", e a exclusão é sempre definitiva.

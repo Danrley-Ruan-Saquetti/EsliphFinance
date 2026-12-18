@@ -6,6 +6,7 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
+import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { CreateTransactionRequest, CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
@@ -25,6 +26,7 @@ const OWNER_ID = 'owner-a'
 const ownerId = new UniqueEntityID(OWNER_ID)
 const otherOwnerId = new UniqueEntityID('owner-b')
 const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
+const ARCHIVED_AT = new Date('2026-12-01T12:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
 let accountsRepository: InMemoryAccountsRepository
@@ -197,6 +199,31 @@ describe('Criar transação', () => {
     expect(result.isLeft()).toBe(true)
     if (result.isLeft()) {
       expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+    expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  it('deve recusar a categoria arquivada, sem criar a transação (RN-0188)', async () => {
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Antiga', archivedAt: ARCHIVED_AT }, new UniqueEntityID('archived-category')))
+
+    const result = await sut.execute(request({ categoryId: 'archived-category' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedCategoryError)
+    }
+    expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  it('deve recusar a subcategoria não arquivada de uma categoria arquivada (RN-0189)', async () => {
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Antiga', archivedAt: ARCHIVED_AT }, new UniqueEntityID('archived-category')))
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Feira', parentId: new UniqueEntityID('archived-category') }, new UniqueEntityID('subcategory')))
+
+    const result = await sut.execute(request({ categoryId: 'subcategory' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedCategoryError)
     }
     expect(transactionsRepository.items).toHaveLength(0)
   })

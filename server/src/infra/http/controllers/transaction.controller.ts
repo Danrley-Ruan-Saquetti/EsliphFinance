@@ -1,7 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
 import { z } from 'zod'
 
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
+import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
+import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
@@ -23,7 +25,17 @@ const createTransactionBodySchema = z.object({
   date: localDateSchema,
 })
 
+const editTransactionBodySchema = z.object({
+  accountId: z.uuid('A conta deve ser um identificador válido').optional(),
+  categoryId: z.uuid('A categoria deve ser um identificador válido').optional(),
+  type: incomeOrExpenseTypeSchema.optional(),
+  amount: moneySchema.optional(),
+  description: z.string().trim().min(1, 'A descrição não pode ser vazia').nullable().optional(),
+  date: localDateSchema.optional(),
+})
+
 type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>
+type EditTransactionBody = z.infer<typeof editTransactionBodySchema>
 
 const listTransactionsQuerySchema = z
   .object({
@@ -41,6 +53,8 @@ export class TransactionController {
     private readonly createTransaction: CreateTransactionUseCase,
     private readonly getTransaction: GetTransactionUseCase,
     private readonly listTransactions: ListTransactionsUseCase,
+    private readonly editTransaction: EditTransactionUseCase,
+    private readonly deleteTransaction: DeleteTransactionUseCase,
   ) {}
 
   @Post()
@@ -75,5 +89,33 @@ export class TransactionController {
     }
 
     return { transaction: TransactionPresenter.toHTTP(result.value.transaction) }
+  }
+
+  @Patch('/:transactionId')
+  async edit(
+    @Param('transactionId', new ZodValidationPipe(transactionIdParamSchema)) transactionId: string,
+    @Body(new ZodValidationPipe(editTransactionBodySchema)) body: EditTransactionBody,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    const result = await this.editTransaction.execute({ ...body, transactionId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { transaction: TransactionPresenter.toHTTP(result.value.transaction) }
+  }
+
+  @Delete('/:transactionId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async delete(
+    @Param('transactionId', new ZodValidationPipe(transactionIdParamSchema)) transactionId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<void> {
+    const result = await this.deleteTransaction.execute({ transactionId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
   }
 }
