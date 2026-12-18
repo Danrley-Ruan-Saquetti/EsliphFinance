@@ -13,6 +13,7 @@ export interface TransactionProps {
   ownerId: UniqueEntityID
   accountId: UniqueEntityID
   categoryId: UniqueEntityID | null
+  debitCardId: UniqueEntityID | null
   type: TransactionType
   amount: Money
   description: string | null
@@ -22,9 +23,9 @@ export interface TransactionProps {
   createdAt: Date
 }
 
-export type TransactionEditableProps = Pick<TransactionProps, 'accountId' | 'categoryId' | 'type' | 'amount' | 'description' | 'date'>
+export type TransactionEditableProps = Pick<TransactionProps, 'accountId' | 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description' | 'date'>
 
-type TransactionValidatedProps = Pick<TransactionProps, 'categoryId' | 'type' | 'amount' | 'description'>
+type TransactionValidatedProps = Pick<TransactionProps, 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description'>
 
 export class Transaction extends Entity<TransactionProps> {
   static create(props: Optional<TransactionProps, 'createdAt'>, id?: UniqueEntityID): Transaction {
@@ -42,6 +43,9 @@ export class Transaction extends Entity<TransactionProps> {
     }
     if ((props.categoryId === null) !== (props.type === TransactionType.Transfer)) {
       throw new InvariantError('A receita e a despesa devem ter a categoria, e a transferência não a possui')
+    }
+    if (props.debitCardId !== null && props.type !== TransactionType.Expense) {
+      throw new InvariantError('Somente a despesa pode ter o cartão de débito')
     }
   }
 
@@ -67,6 +71,10 @@ export class Transaction extends Entity<TransactionProps> {
 
   get categoryId(): UniqueEntityID | null {
     return this.props.categoryId
+  }
+
+  get debitCardId(): UniqueEntityID | null {
+    return this.props.debitCardId
   }
 
   get type(): TransactionType {

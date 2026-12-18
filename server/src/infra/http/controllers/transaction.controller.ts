@@ -21,6 +21,7 @@ const transactionIdParamSchema = z.uuid('A transação deve ser um identificador
 const createTransactionBodySchema = z.object({
   accountId: z.uuid('A conta deve ser um identificador válido'),
   categoryId: z.uuid('A categoria deve ser um identificador válido'),
+  debitCardId: z.uuid('O cartão de débito deve ser um identificador válido').optional(),
   type: incomeOrExpenseTypeSchema,
   amount: moneySchema,
   description: z.string().trim().min(1, 'A descrição não pode ser vazia').optional(),
@@ -30,6 +31,7 @@ const createTransactionBodySchema = z.object({
 const editTransactionBodySchema = z.object({
   accountId: z.uuid('A conta deve ser um identificador válido').optional(),
   categoryId: z.uuid('A categoria deve ser um identificador válido').optional(),
+  debitCardId: z.uuid('O cartão de débito deve ser um identificador válido').nullable().optional(),
   type: incomeOrExpenseTypeSchema.optional(),
   amount: moneySchema.optional(),
   description: z.string().trim().min(1, 'A descrição não pode ser vazia').nullable().optional(),

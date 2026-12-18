@@ -63,7 +63,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `ACCOUNT_GROUP_HAS_ACCOUNTS` | 409 | `AccountGroupHasAccountsError`, no `UpdateAccountGroupUseCase` e no `DeleteAccountGroupUseCase` |
 | `ACCOUNT_NAME_ALREADY_IN_USE` | 409 | `AccountNameAlreadyInUseError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase` |
 | `CREDIT_CARD_TERMS_REQUIRED` | 422 | `CreditCardTermsRequiredError`, no `CreateAccountUseCase` |
-| `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase`, e no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` pela conta vinculada de grupo "Cartão de Crédito" |
+| `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase`, e no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` pela conta vinculada de grupo "Cartão de Crédito", e no `CreateTransactionUseCase` e no `EditTransactionUseCase` pelo cartão de débito numa conta de grupo "Cartão de Crédito" |
 | `DEBIT_CARD_NAME_ALREADY_IN_USE` | 409 | `DebitCardNameAlreadyInUseError`, no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` |
 | `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
@@ -74,6 +74,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `TRANSACTION_STATUS_CONFLICT` | 409 | `TransactionStatusConflictError`, no `SettleTransactionUseCase` e no `RevertTransactionUseCase` |
 | `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | 422 | `TransactionTypeChangeNotAllowedError`, no `EditTransactionUseCase` |
 | `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | 422 | `SettledTransactionWithFutureDateError`, no `EditTransactionUseCase` e no `SettleTransactionUseCase` |
+| `INCOMPATIBLE_DEBIT_CARD` | 422 | `IncompatibleDebitCardError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase`, pelo cartão de débito numa "Receita" ou vinculado a outra conta |
 
 ## Classes de erro
 
@@ -103,4 +104,5 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `TransactionTypeChangeNotAllowedError` | `src/domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error.ts` | `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | `O tipo da transação não pode ser alterado de ou para transferência; exclua a transação e crie um novo lançamento` |
 | `TransactionStatusConflictError` | `src/domain/transaction/application/use-cases/errors/transaction-status-conflict-error.ts` | `TRANSACTION_STATUS_CONFLICT` | `A situação atual da transação não permite esta operação`; os casos de uso informam `A transação já está efetivada` ou `A transação já está prevista` |
 | `SettledTransactionWithFutureDateError` | `src/domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error.ts` | `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | `A transação efetivada não pode ter data futura` |
+| `IncompatibleDebitCardError` | `src/domain/transaction/application/use-cases/errors/incompatible-debit-card-error.ts` | `INCOMPATIBLE_DEBIT_CARD` | `O cartão de débito não é compatível com a transação` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |

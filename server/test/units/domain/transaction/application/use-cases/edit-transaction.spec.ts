@@ -6,10 +6,12 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
+import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { EditTransactionRequest, EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
+import { IncompatibleDebitCardError } from '@domain/transaction/application/use-cases/errors/incompatible-debit-card-error'
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
@@ -17,10 +19,12 @@ import { TransactionStatus } from '@domain/transaction/enterprise/entities/trans
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
+import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
-import { makeAccount } from '@tests/factories/make-account'
+import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeCategory } from '@tests/factories/make-category'
+import { makeDebitCard } from '@tests/factories/make-debit-card'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -34,6 +38,7 @@ const ARCHIVED_AT = new Date('2026-12-01T12:00:00Z')
 let transactionsRepository: InMemoryTransactionsRepository
 let accountsRepository: InMemoryAccountsRepository
 let categoriesRepository: InMemoryCategoriesRepository
+let debitCardsRepository: InMemoryDebitCardsRepository
 let usersRepository: InMemoryUsersRepository
 let clock: FakeClock
 let sut: EditTransactionUseCase
@@ -43,9 +48,10 @@ describe('Editar transação', () => {
     transactionsRepository = new InMemoryTransactionsRepository()
     accountsRepository = new InMemoryAccountsRepository()
     categoriesRepository = new InMemoryCategoriesRepository()
+    debitCardsRepository = new InMemoryDebitCardsRepository()
     usersRepository = new InMemoryUsersRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
-    sut = new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, usersRepository, clock)
+    sut = new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock)
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('account-1')))
@@ -53,6 +59,8 @@ describe('Editar transação', () => {
     await categoriesRepository.create(makeCategory({ ownerId, nature: CategoryNature.Expense }, new UniqueEntityID('expense-category')))
     await categoriesRepository.create(makeCategory({ ownerId, name: 'Salário', nature: CategoryNature.Income }, new UniqueEntityID('income-category')))
     await categoriesRepository.create(makeCategory({ ownerId, name: 'Diversos', nature: CategoryNature.Both }, new UniqueEntityID('both-category')))
+    await debitCardsRepository.create(makeDebitCard({ ownerId, accountId: new UniqueEntityID('account-1') }, new UniqueEntityID('debit-card-1')))
+    await debitCardsRepository.create(makeDebitCard({ ownerId, accountId: new UniqueEntityID('account-2'), name: 'Débito Inter' }, new UniqueEntityID('debit-card-2')))
     await transactionsRepository.create(
       makeTransaction(
         {
@@ -301,6 +309,128 @@ describe('Editar transação', () => {
     await sut.execute(request({ transactionId: 'assistant-1', amount: Money.fromCents(100) }))
 
     expect(transactionsRepository.items[1].origin).toBe(TransactionOrigin.Assistant)
+  })
+
+  it('deve vincular à despesa da conta "Padrão" o cartão de débito dessa conta (RN-0102)', async () => {
+    const result = await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().debitCardId?.toString()).toBe('debit-card-1')
+  })
+
+  it('deve remover o cartão de débito quando ele é informado como nulo (RN-0102)', async () => {
+    await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    await sut.execute(request({ debitCardId: null }))
+
+    expect(storedTransaction().debitCardId).toBeNull()
+  })
+
+  it('deve manter o cartão de débito quando ele não é informado', async () => {
+    await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    await sut.execute(request({ amount: Money.fromCents(100) }))
+
+    expect(storedTransaction().debitCardId?.toString()).toBe('debit-card-1')
+  })
+
+  it('deve trocar a conta junto com o cartão de débito vinculado à nova conta (RN-0102)', async () => {
+    await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    const result = await sut.execute(request({ accountId: 'account-2', debitCardId: 'debit-card-2' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().accountId.toString()).toBe('account-2')
+    expect(storedTransaction().debitCardId?.toString()).toBe('debit-card-2')
+  })
+
+  it('deve recusar o cartão de débito vinculado a outra conta, sem alterar a transação (RN-0102)', async () => {
+    const result = await sut.execute(request({ debitCardId: 'debit-card-2' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleDebitCardError)
+    }
+    expect(storedTransaction().debitCardId).toBeNull()
+  })
+
+  it('deve recusar a troca de conta que deixa o cartão de débito vinculado a outra conta (RN-0102)', async () => {
+    await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    const result = await sut.execute(request({ accountId: 'account-2' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleDebitCardError)
+    }
+    expect(storedTransaction().accountId.toString()).toBe('account-1')
+  })
+
+  it('deve recusar a troca para a conta de cartão de crédito com o cartão de débito (RN-0102)', async () => {
+    await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card-account')))
+    await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    const result = await sut.execute(request({ accountId: 'credit-card-account' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleAccountGroupTypeError)
+    }
+    expect(storedTransaction().accountId.toString()).toBe('account-1')
+  })
+
+  it('deve recusar a troca de "Despesa" para "Receita" que mantém o cartão de débito (RN-0102)', async () => {
+    await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    const result = await sut.execute(request({ type: TransactionType.Income, categoryId: 'income-category' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleDebitCardError)
+    }
+    expect(storedTransaction().type).toBe(TransactionType.Expense)
+  })
+
+  it('deve trocar "Despesa" por "Receita" removendo o cartão de débito (RN-0102)', async () => {
+    await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    const result = await sut.execute(request({ type: TransactionType.Income, categoryId: 'income-category', debitCardId: null }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().type).toBe(TransactionType.Income)
+    expect(storedTransaction().debitCardId).toBeNull()
+  })
+
+  it('deve responder ResourceNotFoundError quando o cartão de débito não existe', async () => {
+    const result = await sut.execute(request({ debitCardId: 'missing-debit-card' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+  })
+
+  it('deve responder como inexistente o cartão de débito de outro usuário (RN-0010, RN-0011)', async () => {
+    await debitCardsRepository.create(makeDebitCard({ ownerId: otherOwnerId, accountId: new UniqueEntityID('account-1') }, new UniqueEntityID('debit-card-b')))
+
+    const result = await sut.execute(request({ debitCardId: 'debit-card-b' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+    expect(storedTransaction().debitCardId).toBeNull()
+  })
+
+  it('deve responder ResourceNotFoundError quando a conta da transação não existe ao validar o cartão de débito', async () => {
+    accountsRepository.items.splice(0, 1)
+
+    const result = await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
   })
 
   it('deve responder ResourceNotFoundError quando a transação não existe', async () => {

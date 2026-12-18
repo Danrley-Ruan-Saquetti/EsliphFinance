@@ -17,6 +17,7 @@ function createTransaction(override: Partial<Parameters<typeof Transaction.creat
     ownerId: new UniqueEntityID('owner-a'),
     accountId: new UniqueEntityID('account-1'),
     categoryId: new UniqueEntityID('category-1'),
+    debitCardId: null,
     type: TransactionType.Expense,
     amount: Money.fromCents(4590),
     description: 'Almoço',
@@ -74,6 +75,20 @@ describe('Transaction', () => {
     expect(() => createTransaction({ type: TransactionType.Transfer })).toThrow(InvariantError)
   })
 
+  it('deve aceitar o cartão de débito na despesa (RN-0102)', () => {
+    const transaction = createTransaction({ debitCardId: new UniqueEntityID('debit-card-1') })
+
+    expect(transaction.debitCardId?.toString()).toBe('debit-card-1')
+  })
+
+  it('deve lançar InvariantError quando a receita tem cartão de débito (RN-0102)', () => {
+    expect(() => createTransaction({ type: TransactionType.Income, debitCardId: new UniqueEntityID('debit-card-1') })).toThrow(InvariantError)
+  })
+
+  it('deve lançar InvariantError quando a transferência tem cartão de débito (RN-0102)', () => {
+    expect(() => createTransaction({ type: TransactionType.Transfer, categoryId: null, debitCardId: new UniqueEntityID('debit-card-1') })).toThrow(InvariantError)
+  })
+
   it('deve responder se pertence ao usuário (RN-0010)', () => {
     const transaction = createTransaction()
 
@@ -86,6 +101,7 @@ describe('Transaction', () => {
       return {
         accountId: transaction.accountId,
         categoryId: transaction.categoryId,
+        debitCardId: transaction.debitCardId,
         type: transaction.type,
         amount: transaction.amount,
         description: transaction.description,
@@ -99,6 +115,7 @@ describe('Transaction', () => {
       transaction.edit({
         accountId: new UniqueEntityID('account-2'),
         categoryId: new UniqueEntityID('category-2'),
+        debitCardId: null,
         type: TransactionType.Income,
         amount: Money.fromCents(100),
         description: null,
@@ -139,6 +156,21 @@ describe('Transaction', () => {
       const transaction = createTransaction()
 
       expect(() => transaction.edit({ ...editableProps(transaction), description: ' ' })).toThrow(InvariantError)
+    })
+
+    it('deve vincular o cartão de débito à despesa (RN-0102)', () => {
+      const transaction = createTransaction()
+
+      transaction.edit({ ...editableProps(transaction), debitCardId: new UniqueEntityID('debit-card-1') })
+
+      expect(transaction.debitCardId?.toString()).toBe('debit-card-1')
+    })
+
+    it('deve lançar InvariantError sem alterar a transação quando a despesa com cartão de débito vira receita (RN-0102)', () => {
+      const transaction = createTransaction({ debitCardId: new UniqueEntityID('debit-card-1') })
+
+      expect(() => transaction.edit({ ...editableProps(transaction), type: TransactionType.Income })).toThrow(InvariantError)
+      expect(transaction.type).toBe(TransactionType.Expense)
     })
 
     it('deve lançar InvariantError quando a receita ou a despesa fica sem categoria (RN-0042)', () => {

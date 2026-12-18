@@ -82,7 +82,7 @@ Exclusão e arquivamento (RN-0024, RN-0025) não fazem parte desta entrega.
 
 ## Cartões de Débito
 
-O _Cartão de Débito_ é um meio de pagamento vinculado a uma _Conta_ de grupo "Padrão", e não uma _Conta_ (RN-0026): não tem saldo, ícone nem cor, só o **nome** e a **conta vinculada** (RN-0027). O uso do cartão numa _Transação_ afeta o saldo da conta vinculada (RN-0028), e esse vínculo entra com a T24.
+O _Cartão de Débito_ é um meio de pagamento vinculado a uma _Conta_ de grupo "Padrão", e não uma _Conta_ (RN-0026): não tem saldo, ícone nem cor, só o **nome** e a **conta vinculada** (RN-0027). O uso do cartão numa _Transação_ afeta o saldo da conta vinculada (RN-0028): a "Despesa" com cartão é lançada na própria conta vinculada, descrita em [Transações](transaction.md#cartão-de-débito).
 
 ### Modelo
 
@@ -104,7 +104,7 @@ O tipo da conta vem de `account.groupType`, derivado dos dados que ela guarda. E
 
 O nome é único entre os _Cartões de Débito_ do usuário, sem distinguir maiúsculas (RN-0139), e o repetido responde `409 DEBIT_CARD_NAME_ALREADY_IN_USE`. A unicidade não se cruza com as _Contas_: um cartão pode ter o nome de uma _Conta_. A comparação segue a das _Contas_: `lower()` no Drizzle, `toLowerCase()` no in-memory, e o índice único `debit_cards_owner_id_lower_name_unique` em `(owner_id, lower(name))` para os cadastros simultâneos, que nesse caso respondem 500.
 
-A edição valida tudo antes de alterar a entidade, então um erro não deixa o cartão alterado pela metade. A troca da conta vinculada é livre enquanto não existem _Transações_ com cartão; quando a T24 ligar as _Transações_ ao cartão, a troca com histórico pede uma regra.
+A edição valida tudo antes de alterar a entidade, então um erro não deixa o cartão alterado pela metade. A troca da conta vinculada continua livre, mesmo com _Transações_ que usam o cartão: o que acontece com elas não tem regra ainda (DA-0011).
 
 ### Consulta e listagem
 

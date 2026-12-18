@@ -7,6 +7,7 @@ export class TransactionPresenter {
       id: transaction.id.toString(),
       accountId: transaction.accountId.toString(),
       categoryId: transaction.categoryId?.toString() ?? null,
+      debitCardId: transaction.debitCardId?.toString() ?? null,
       type: transaction.type,
       amount: MoneyPresenter.toHTTP(transaction.amount),
       description: transaction.description,

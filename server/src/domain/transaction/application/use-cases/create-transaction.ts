@@ -6,11 +6,13 @@ import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
+import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { isCategorySelectable } from '@domain/category/application/use-cases/is-category-selectable'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { validateDebitCard, ValidateDebitCardError } from '@domain/transaction/application/use-cases/validate-debit-card'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -20,13 +22,14 @@ export interface CreateTransactionRequest {
   ownerId: string
   accountId: string
   categoryId: string
+  debitCardId?: string
   type: TransactionType.Income | TransactionType.Expense
   amount: Money
   description?: string
   date: LocalDate
 }
 
-type CreateTransactionError = ResourceNotFoundError | IncompatibleCategoryNatureError | ArchivedCategoryError
+type CreateTransactionError = ResourceNotFoundError | IncompatibleCategoryNatureError | ArchivedCategoryError | ValidateDebitCardError
 
 export type CreateTransactionResponse = Either<CreateTransactionError, { transaction: Transaction }>
 
@@ -35,11 +38,12 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
     private readonly transactionsRepository: TransactionsRepository,
     private readonly accountsRepository: AccountsRepository,
     private readonly categoriesRepository: CategoriesRepository,
+    private readonly debitCardsRepository: DebitCardsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
   ) {}
 
-  async execute({ ownerId, accountId, categoryId, type, amount, description, date }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
+  async execute({ ownerId, accountId, categoryId, debitCardId, type, amount, description, date }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
     const user = await this.usersRepository.findById(ownerId)
 
     if (!user || user.isDeleted()) {
@@ -64,11 +68,20 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
       return left(new ArchivedCategoryError())
     }
 
+    if (debitCardId !== undefined) {
+      const debitCardError = await validateDebitCard(this.debitCardsRepository, { ownerId, debitCardId, type, account })
+
+      if (debitCardError) {
+        return left(debitCardError)
+      }
+    }
+
     const today = this.clock.today(user.timeZone)
     const transaction = Transaction.create({
       ownerId: new UniqueEntityID(ownerId),
       accountId: account.id,
       categoryId: category.id,
+      debitCardId: debitCardId === undefined ? null : new UniqueEntityID(debitCardId),
       type,
       amount,
       description: description ?? null,

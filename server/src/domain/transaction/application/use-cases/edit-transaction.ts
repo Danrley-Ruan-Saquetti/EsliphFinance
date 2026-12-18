@@ -6,6 +6,7 @@ import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
+import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
@@ -13,6 +14,7 @@ import { isCategorySelectable } from '@domain/category/application/use-cases/is-
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
+import { validateDebitCard, ValidateDebitCardError } from '@domain/transaction/application/use-cases/validate-debit-card'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -23,6 +25,7 @@ export interface EditTransactionRequest {
   ownerId: string
   accountId?: string
   categoryId?: string
+  debitCardId?: string | null
   type?: TransactionType
   amount?: Money
   description?: string | null
@@ -35,6 +38,7 @@ type EditTransactionError =
   | IncompatibleCategoryNatureError
   | ArchivedCategoryError
   | SettledTransactionWithFutureDateError
+  | ValidateDebitCardError
 
 export type EditTransactionResponse = Either<EditTransactionError, { transaction: Transaction }>
 
@@ -43,11 +47,12 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     private readonly transactionsRepository: TransactionsRepository,
     private readonly accountsRepository: AccountsRepository,
     private readonly categoriesRepository: CategoriesRepository,
+    private readonly debitCardsRepository: DebitCardsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
   ) {}
 
-  async execute({ transactionId, ownerId, accountId, categoryId, type, amount, description, date }: EditTransactionRequest): Promise<EditTransactionResponse> {
+  async execute({ transactionId, ownerId, accountId, categoryId, debitCardId, type, amount, description, date }: EditTransactionRequest): Promise<EditTransactionResponse> {
     const transaction = await this.transactionsRepository.findById(transactionId)
 
     if (!transaction || !transaction.isOwnedBy(ownerId)) {
@@ -58,12 +63,16 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     const targetCategoryId = categoryId ?? transaction.categoryId?.toString() ?? null
     const categorizationChanged = categoryId !== undefined || type !== undefined
     const categoryReplaced = categoryId !== undefined && categoryId !== transaction.categoryId?.toString()
+    const targetAccountId = accountId ?? transaction.accountId.toString()
+    const targetDebitCardId = debitCardId === undefined ? (transaction.debitCardId?.toString() ?? null) : debitCardId
+    const debitCardUsageChanged = debitCardId !== undefined || accountId !== undefined || type !== undefined
 
     const error =
       this.validateType(transaction, targetType) ??
       (await this.validateAccount(ownerId, accountId)) ??
       (await this.validateCategory(ownerId, targetType, targetCategoryId, categorizationChanged, categoryReplaced)) ??
-      (await this.validateDate(transaction, date))
+      (await this.validateDate(transaction, date)) ??
+      (await this.validateDebitCard(ownerId, targetType, targetAccountId, targetDebitCardId, debitCardUsageChanged))
 
     if (error) {
       return left(error)
@@ -72,6 +81,7 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     transaction.edit({
       accountId: accountId === undefined ? transaction.accountId : new UniqueEntityID(accountId),
       categoryId: targetCategoryId === null ? null : new UniqueEntityID(targetCategoryId),
+      debitCardId: targetDebitCardId === null ? null : new UniqueEntityID(targetDebitCardId),
       type: targetType,
       amount: amount ?? transaction.amount,
       description: description === undefined ? transaction.description : description,
@@ -136,5 +146,25 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     }
 
     return date.isAfter(this.clock.today(user.timeZone)) ? new SettledTransactionWithFutureDateError() : null
+  }
+
+  private async validateDebitCard(
+    ownerId: string,
+    targetType: TransactionType,
+    targetAccountId: string,
+    targetDebitCardId: string | null,
+    debitCardUsageChanged: boolean,
+  ): Promise<EditTransactionError | null> {
+    if (!debitCardUsageChanged || targetDebitCardId === null) {
+      return null
+    }
+
+    const account = await this.accountsRepository.findById(targetAccountId)
+
+    if (!account || !account.isOwnedBy(ownerId)) {
+      return new ResourceNotFoundError('Conta não encontrada')
+    }
+
+    return validateDebitCard(this.debitCardsRepository, { ownerId, debitCardId: targetDebitCardId, type: targetType, account })
   }
 }
