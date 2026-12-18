@@ -53,6 +53,14 @@ describe('TransactionController (e2e)', () => {
     expenseCategoryId = await createResource('/categories', 'category', { name: 'Alimentação', nature: 'expense', icon: 'utensils', color: '#ff8800' })
   }
 
+  async function createArchivedCategory(): Promise<string> {
+    const categoryId = await createResource('/categories', 'category', { name: 'Antiga', nature: 'expense', icon: 'box', color: '#999999' })
+
+    await request(app.getHttpServer()).patch(`/categories/${categoryId}/archive`).set('authorization', `Bearer ${accessToken}`)
+
+    return categoryId
+  }
+
   function postTransaction(body: object, token = accessToken) {
     return request(app.getHttpServer()).post('/transactions').set('authorization', `Bearer ${token}`).send(body)
   }
@@ -99,6 +107,15 @@ describe('TransactionController (e2e)', () => {
 
       expect(response.statusCode).toBe(422)
       expect(response.body.code).toBe('INCOMPATIBLE_CATEGORY_NATURE')
+    })
+
+    it('POST /transactions responde 422 para a categoria arquivada', async () => {
+      const categoryId = await createArchivedCategory()
+
+      const response = await postTransaction({ ...expenseBody(), categoryId })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('ARCHIVED_CATEGORY')
     })
 
     it('POST /transactions responde 404 para a conta de outro usuário', async () => {
@@ -167,6 +184,16 @@ describe('TransactionController (e2e)', () => {
 
       expect(response.statusCode).toBe(422)
       expect(response.body.code).toBe('SETTLED_TRANSACTION_WITH_FUTURE_DATE')
+    })
+
+    it('PATCH /transactions/:transactionId responde 422 para a troca para uma categoria arquivada', async () => {
+      const created = await postTransaction(expenseBody())
+      const categoryId = await createArchivedCategory()
+
+      const response = await patchTransaction(created.body.transaction.id, { categoryId })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('ARCHIVED_CATEGORY')
     })
 
     it('PATCH /transactions/:transactionId responde 404 para a transação de outro usuário', async () => {

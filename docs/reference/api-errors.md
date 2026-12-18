@@ -67,6 +67,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase`, no `UpdateCategoryUseCase`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
+| `ARCHIVED_CATEGORY` | 422 | `ArchivedCategoryError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
 | `TAG_NAME_ALREADY_IN_USE` | 409 | `TagNameAlreadyInUseError`, no `CreateTagUseCase` e no `EditTagUseCase` |
 | `TRANSACTION_STATUS_CONFLICT` | 409 | Nenhum código nesta versão |
 | `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | 422 | `TransactionTypeChangeNotAllowedError`, no `EditTransactionUseCase` |
@@ -93,6 +94,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |
 | `IncompatibleCategoryNatureError` | `src/domain/category/application/use-cases/errors/incompatible-category-nature-error.ts` | `INCOMPATIBLE_CATEGORY_NATURE` | `A natureza da subcategoria deve ser igual à da categoria à qual está vinculada` |
+| `ArchivedCategoryError` | `src/domain/category/application/use-cases/errors/archived-category-error.ts` | `ARCHIVED_CATEGORY` | `A categoria arquivada não pode ser usada na transação` |
 | `TagNameAlreadyInUseError` | `src/domain/tag/application/use-cases/errors/tag-name-already-in-use-error.ts` | `TAG_NAME_ALREADY_IN_USE` | `Já existe uma tag com este nome` |
 | `TransactionTypeChangeNotAllowedError` | `src/domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error.ts` | `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | `O tipo da transação não pode ser alterado de ou para transferência; exclua a transação e crie um novo lançamento` |
 | `SettledTransactionWithFutureDateError` | `src/domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error.ts` | `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | `A transação efetivada não pode ter data futura` |

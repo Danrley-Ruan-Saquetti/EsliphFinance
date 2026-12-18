@@ -6,6 +6,7 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
+import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { EditTransactionRequest, EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
@@ -28,6 +29,7 @@ const OWNER_ID = 'owner-a'
 const ownerId = new UniqueEntityID(OWNER_ID)
 const otherOwnerId = new UniqueEntityID('owner-b')
 const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
+const ARCHIVED_AT = new Date('2026-12-01T12:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
 let accountsRepository: InMemoryAccountsRepository
@@ -162,6 +164,66 @@ describe('Editar transação', () => {
       expect(result.value).toBeInstanceOf(IncompatibleCategoryNatureError)
     }
     expect(storedTransaction().categoryId?.toString()).toBe('expense-category')
+  })
+
+  it('deve recusar a troca para uma categoria arquivada, sem alterar a transação (RN-0188)', async () => {
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Antiga', archivedAt: ARCHIVED_AT }, new UniqueEntityID('archived-category')))
+
+    const result = await sut.execute(request({ categoryId: 'archived-category' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedCategoryError)
+    }
+    expect(storedTransaction().categoryId?.toString()).toBe('expense-category')
+  })
+
+  it('deve recusar a troca para a subcategoria não arquivada de uma categoria arquivada (RN-0189)', async () => {
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Antiga', archivedAt: ARCHIVED_AT }, new UniqueEntityID('archived-category')))
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Feira', parentId: new UniqueEntityID('archived-category') }, new UniqueEntityID('subcategory')))
+
+    const result = await sut.execute(request({ categoryId: 'subcategory' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedCategoryError)
+    }
+  })
+
+  it('deve alterar os demais dados da transação que já usa uma categoria arquivada (RN-0188)', async () => {
+    categoriesRepository.items[0].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request({ amount: Money.fromCents(100), type: TransactionType.Expense }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().amount.amountInCents).toBe(100)
+  })
+
+  it('deve aceitar a categoria arquivada que a transação já usa quando ela é informada de novo (RN-0188)', async () => {
+    categoriesRepository.items[0].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request({ categoryId: 'expense-category', description: 'Jantar' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().description).toBe('Jantar')
+  })
+
+  it('deve alterar o valor sem revalidar a categoria quando a categorização não muda', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, categoryId: new UniqueEntityID('missing-category') }, new UniqueEntityID('orphan-1')))
+
+    const result = await sut.execute(request({ transactionId: 'orphan-1', amount: Money.fromCents(100) }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[1].amount.amountInCents).toBe(100)
+  })
+
+  it('deve recusar a categoria informada para a "Transferência" (RN-0043)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, type: TransactionType.Transfer, categoryId: null }, new UniqueEntityID('transfer-1')))
+
+    const result = sut.execute(request({ transactionId: 'transfer-1', categoryId: 'both-category' }))
+
+    await expect(result).rejects.toThrow(InvariantError)
+    expect(transactionsRepository.items[1].categoryId).toBeNull()
   })
 
   it('deve recusar a troca do tipo para "Transferência" (RN-0089)', async () => {

@@ -7,7 +7,9 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
+import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
+import { isCategorySelectable } from '@domain/category/application/use-cases/is-category-selectable'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
@@ -27,7 +29,12 @@ export interface EditTransactionRequest {
   date?: LocalDate
 }
 
-type EditTransactionError = ResourceNotFoundError | TransactionTypeChangeNotAllowedError | IncompatibleCategoryNatureError | SettledTransactionWithFutureDateError
+type EditTransactionError =
+  | ResourceNotFoundError
+  | TransactionTypeChangeNotAllowedError
+  | IncompatibleCategoryNatureError
+  | ArchivedCategoryError
+  | SettledTransactionWithFutureDateError
 
 export type EditTransactionResponse = Either<EditTransactionError, { transaction: Transaction }>
 
@@ -50,11 +57,12 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     const targetType = type ?? transaction.type
     const targetCategoryId = categoryId ?? transaction.categoryId?.toString() ?? null
     const categorizationChanged = categoryId !== undefined || type !== undefined
+    const categoryReplaced = categoryId !== undefined && categoryId !== transaction.categoryId?.toString()
 
     const error =
       this.validateType(transaction, targetType) ??
       (await this.validateAccount(ownerId, accountId)) ??
-      (await this.validateCategory(ownerId, targetType, targetCategoryId, categorizationChanged)) ??
+      (await this.validateCategory(ownerId, targetType, targetCategoryId, categorizationChanged, categoryReplaced)) ??
       (await this.validateDate(transaction, date))
 
     if (error) {
@@ -94,6 +102,7 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     targetType: TransactionType,
     targetCategoryId: string | null,
     categorizationChanged: boolean,
+    categoryReplaced: boolean,
   ): Promise<EditTransactionError | null> {
     if (!categorizationChanged || targetCategoryId === null) {
       return null
@@ -107,6 +116,9 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
 
     if (!Transaction.isCategoryNatureCompatible(targetType, category.nature)) {
       return new IncompatibleCategoryNatureError('A natureza da categoria deve ser compatível com o tipo da transação')
+    }
+    if (categoryReplaced && !(await isCategorySelectable(this.categoriesRepository, category))) {
+      return new ArchivedCategoryError()
     }
 
     return null
