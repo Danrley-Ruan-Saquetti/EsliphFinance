@@ -1,10 +1,10 @@
 # Categorias
 
-> **Cobre** `server/src/domain/category` · **Requisitos** RF-0006 · RN-0010 · RN-0011 · RN-0029–RN-0033 · RN-0141 · RN-0184
+> **Cobre** `server/src/domain/category` · **Requisitos** RF-0006 · RN-0010 · RN-0011 · RN-0029–RN-0033 · RN-0035 · RN-0083 · RN-0141 · RN-0184
 
 A _Categoria_ classifica os lançamentos de Receita e Despesa e é a espinha dos relatórios. Ela tem nome, natureza, ícone e cor (RN-0029), e pode estar vinculada a outra _Categoria_, como subcategoria (RN-0031). Toda _Categoria_ pertence a um _Usuário_ (RN-0010).
 
-Este contexto cobre o cadastro, a consulta, a listagem e a edição. A exclusão e o arquivamento ainda não existem.
+Este contexto cobre o cadastro, a consulta, a listagem, a edição e o arquivamento. A exclusão ainda não existe.
 
 ## Natureza
 
@@ -45,3 +45,15 @@ No banco, dois índices únicos parciais sobre `lower(name)` guardam a regra: um
 ## Consulta e listagem
 
 `GET /categories/:categoryId` devolve uma _Categoria_. `GET /categories` devolve todas as do _Usuário_ numa lista plana, raízes e subcategorias juntas, em ordem de criação, com o identificador como desempate. Cada item traz `parentId`, nulo na raiz, e o cliente monta a árvore a partir dele.
+
+Cada item traz também `archivedAt`, nulo na _Categoria_ que não está arquivada.
+
+## Arquivamento
+
+A _Categoria_ arquivada sai da seleção em novos lançamentos, mas o histórico dela é preservado (RN-0035), e ela pode ser desarquivada (RN-0083). `PATCH /categories/:categoryId/archive` arquiva e `PATCH /categories/:categoryId/unarchive` desarquiva; as duas respondem a _Categoria_ inteira.
+
+O estado é o instante `archivedAt`, como no glossário: nulo quando a _Categoria_ está ativa. O instante vem do `Clock`. Arquivar de novo uma _Categoria_ já arquivada mantém o instante original, e desarquivar uma que não está arquivada não muda nada; nos dois casos a resposta é `200`, porque o estado pedido já vale.
+
+Arquivar não apaga nem altera mais nada: a consulta e a listagem continuam devolvendo a _Categoria_ arquivada, marcada pelo `archivedAt`, com a mesma posição na hierarquia. As subcategorias não são arquivadas junto com a categoria pai, porque a RN-0084 trata a subcategoria de uma arquivada como uma que não está arquivada.
+
+A omissão da arquivada na seleção de novos lançamentos (RN-0035, RN-0084) e a recusa de _Transação_ com ela (RN-0188, RN-0189) dependem do contexto de _Transações_ e ainda não existem.

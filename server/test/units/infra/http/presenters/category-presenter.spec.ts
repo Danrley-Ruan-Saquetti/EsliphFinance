@@ -22,6 +22,7 @@ describe('CategoryPresenter', () => {
       color: '#ff8800',
       parentId: null,
       createdAt: '2026-12-01T12:00:00.000Z',
+      archivedAt: null,
     })
   })
 
@@ -31,5 +32,13 @@ describe('CategoryPresenter', () => {
     const body = CategoryPresenter.toHTTP(category)
 
     expect(body.parentId).toBe('parent-1')
+  })
+
+  it('deve marcar a categoria arquivada com o instante do arquivamento (RN-0035)', () => {
+    const category = makeCategory({ archivedAt: new Date('2026-12-17T12:00:00Z') })
+
+    const body = CategoryPresenter.toHTTP(category)
+
+    expect(body.archivedAt).toBe('2026-12-17T12:00:00.000Z')
   })
 })

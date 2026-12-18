@@ -193,4 +193,66 @@ describe('CategoryController (e2e)', () => {
       expect(response.statusCode).toBe(422)
     })
   })
+
+  describe('Archive category', () => {
+    let categoryId: string
+
+    beforeAll(async () => {
+      await resetUsers()
+
+      categoryId = await createCategory('Lazer')
+    })
+
+    it('PATCH /categories/:categoryId/archive arquiva a categoria e a mantém na consulta e na listagem', async () => {
+      const response = await request(app.getHttpServer()).patch(`/categories/${categoryId}/archive`).set('authorization', `Bearer ${accessToken}`)
+
+      const category = await request(app.getHttpServer()).get(`/categories/${categoryId}`).set('authorization', `Bearer ${accessToken}`)
+      const list = await request(app.getHttpServer()).get('/categories').set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.category.archivedAt).toEqual(expect.any(String))
+      expect(category.body.category.archivedAt).toBe(response.body.category.archivedAt)
+      expect(list.body.categories).toEqual([expect.objectContaining({ id: categoryId, archivedAt: response.body.category.archivedAt })])
+    })
+
+    it('PATCH /categories/:categoryId/archive responde 404 para a categoria de outro usuário', async () => {
+      const response = await request(app.getHttpServer()).patch(`/categories/${categoryId}/archive`).set('authorization', `Bearer ${otherAccessToken}`)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('PATCH /categories/:categoryId/archive responde 422 quando o identificador é inválido', async () => {
+      const response = await request(app.getHttpServer()).patch('/categories/invalid/archive').set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(422)
+    })
+  })
+
+  describe('Unarchive category', () => {
+    let categoryId: string
+
+    beforeAll(async () => {
+      await resetUsers()
+
+      categoryId = await createCategory('Viagem')
+
+      await request(app.getHttpServer()).patch(`/categories/${categoryId}/archive`).set('authorization', `Bearer ${accessToken}`)
+    })
+
+    it('PATCH /categories/:categoryId/unarchive desarquiva a categoria', async () => {
+      const response = await request(app.getHttpServer()).patch(`/categories/${categoryId}/unarchive`).set('authorization', `Bearer ${accessToken}`)
+
+      const category = await request(app.getHttpServer()).get(`/categories/${categoryId}`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.category.archivedAt).toBeNull()
+      expect(category.body.category.archivedAt).toBeNull()
+    })
+
+    it('PATCH /categories/:categoryId/unarchive responde 404 para a categoria de outro usuário', async () => {
+      const response = await request(app.getHttpServer()).patch(`/categories/${categoryId}/unarchive`).set('authorization', `Bearer ${otherAccessToken}`)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
 })

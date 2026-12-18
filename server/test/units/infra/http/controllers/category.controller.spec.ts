@@ -2,14 +2,17 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
 import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
+import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { CategoryController } from '@infra/http/controllers/category.controller'
 import { makeCategory } from '@tests/factories/make-category'
+import { FakeClock } from '@tests/fakes/fake-clock'
 
 let categoriesRepository: InMemoryCategoriesRepository
 let sut: CategoryController
@@ -22,6 +25,8 @@ describe('CategoryController', () => {
       new ListCategoriesUseCase(categoriesRepository),
       new GetCategoryUseCase(categoriesRepository),
       new UpdateCategoryUseCase(categoriesRepository),
+      new ArchiveCategoryUseCase(categoriesRepository, new FakeClock(new Date('2026-12-17T12:00:00Z'))),
+      new UnarchiveCategoryUseCase(categoriesRepository),
     )
   })
 
@@ -88,6 +93,46 @@ describe('CategoryController', () => {
       await categoriesRepository.create(category)
 
       await expect(sut.update(category.id.toString(), { name: 'Comida' }, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('archive', () => {
+    it('deve responder a categoria arquivada do usuário do token (RN-0035)', async () => {
+      const category = makeCategory({ ownerId: new UniqueEntityID('owner-a') })
+
+      await categoriesRepository.create(category)
+
+      const response = await sut.archive(category.id.toString(), { id: 'owner-a' })
+
+      expect(response.category.archivedAt).toBe('2026-12-17T12:00:00.000Z')
+    })
+
+    it('deve lançar o erro do caso de uso quando a categoria é de outro usuário (RN-0011)', async () => {
+      const category = makeCategory({ ownerId: new UniqueEntityID('owner-a') })
+
+      await categoriesRepository.create(category)
+
+      await expect(sut.archive(category.id.toString(), { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('unarchive', () => {
+    it('deve responder a categoria desarquivada do usuário do token (RN-0083)', async () => {
+      const category = makeCategory({ ownerId: new UniqueEntityID('owner-a'), archivedAt: new Date('2026-12-17T12:00:00Z') })
+
+      await categoriesRepository.create(category)
+
+      const response = await sut.unarchive(category.id.toString(), { id: 'owner-a' })
+
+      expect(response.category.archivedAt).toBeNull()
+    })
+
+    it('deve lançar o erro do caso de uso quando a categoria é de outro usuário (RN-0011)', async () => {
+      const category = makeCategory({ ownerId: new UniqueEntityID('owner-a') })
+
+      await categoriesRepository.create(category)
+
+      await expect(sut.unarchive(category.id.toString(), { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 })
