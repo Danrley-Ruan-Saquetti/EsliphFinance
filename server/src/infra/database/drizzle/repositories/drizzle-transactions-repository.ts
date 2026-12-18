@@ -19,14 +19,14 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
   }
 
   async save(transaction: Transaction): Promise<void> {
-    await this.drizzle.db
+    await this.txHost.tx
       .update(transactions)
       .set(DrizzleTransactionMapper.toPersistence(transaction))
       .where(eq(transactions.id, transaction.id.toString()))
   }
 
   async delete(transaction: Transaction): Promise<void> {
-    await this.drizzle.db.delete(transactions).where(eq(transactions.id, transaction.id.toString()))
+    await this.txHost.tx.delete(transactions).where(eq(transactions.id, transaction.id.toString()))
   }
 
   async findById(id: string): Promise<Transaction | null> {
