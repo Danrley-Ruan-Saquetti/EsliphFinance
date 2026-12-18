@@ -1,0 +1,3 @@
+ALTER TABLE "transactions" ADD COLUMN "debit_card_id" uuid;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_debit_card_id_debit_cards_id_fk" FOREIGN KEY ("debit_card_id") REFERENCES "public"."debit_cards"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "transactions_debit_card_id_index" ON "transactions" USING btree ("debit_card_id");

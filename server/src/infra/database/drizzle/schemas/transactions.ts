@@ -2,6 +2,7 @@ import { date, index, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm
 
 import { accounts } from './accounts'
 import { categories } from './categories'
+import { debitCards } from './debit-cards'
 import { moneyAmount } from './money-amount'
 import { users } from './users'
 
@@ -20,6 +21,7 @@ export const transactions = pgTable(
       .notNull()
       .references(() => accounts.id),
     categoryId: uuid('category_id').references(() => categories.id),
+    debitCardId: uuid('debit_card_id').references(() => debitCards.id),
     type: transactionType('type').notNull(),
     amount: moneyAmount('amount').notNull(),
     description: text('description'),
@@ -28,5 +30,5 @@ export const transactions = pgTable(
     origin: transactionOrigin('origin').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
-  table => [index('transactions_account_id_index').on(table.accountId)],
+  table => [index('transactions_account_id_index').on(table.accountId), index('transactions_debit_card_id_index').on(table.debitCardId)],
 )

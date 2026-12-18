@@ -73,6 +73,16 @@ describe('Consultar saldo da conta', () => {
     expect(result.balance).toBe(100000 + 350000 - 4590 - 120000)
   })
 
+  it('deve subtrair do saldo da conta vinculada a despesa feita com o cartão de débito (RN-0028)', async () => {
+    await transactionsRepository.create(
+      makeTransaction({ ownerId, accountId, debitCardId: new UniqueEntityID('debit-card-1'), amount: Money.fromCents(4590), status: TransactionStatus.Settled }),
+    )
+
+    const result = await balanceInCents()
+
+    expect(result.balance).toBe(100000 - 4590)
+  })
+
   it('deve deixar as "Previstas" fora do saldo e somá-las ao saldo projetado (RN-0050)', async () => {
     await addTransaction(TransactionType.Income, 20000, TransactionStatus.Settled)
     await addTransaction(TransactionType.Income, 50000, TransactionStatus.Planned, '2026-12-20')

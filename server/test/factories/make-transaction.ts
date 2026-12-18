@@ -12,6 +12,7 @@ export function makeTransaction(override: Partial<TransactionProps> = {}, id?: U
       ownerId: new UniqueEntityID(),
       accountId: new UniqueEntityID(),
       categoryId: new UniqueEntityID(),
+      debitCardId: null,
       type: TransactionType.Expense,
       amount: Money.fromCents(4590),
       description: 'Almoço',

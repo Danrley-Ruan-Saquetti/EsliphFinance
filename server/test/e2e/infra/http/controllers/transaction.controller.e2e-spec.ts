@@ -123,6 +123,25 @@ describe('TransactionController (e2e)', () => {
 
       expect(response.statusCode).toBe(404)
     })
+
+    it('POST /transactions cria a despesa com o cartão de débito da conta', async () => {
+      const debitCardId = await createResource('/debit-cards', 'debitCard', { accountId, name: 'Débito Nubank' })
+
+      const response = await postTransaction({ ...expenseBody(), debitCardId })
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body.transaction.debitCardId).toBe(debitCardId)
+    })
+
+    it('POST /transactions responde 422 para o cartão de débito na receita', async () => {
+      const incomeCategoryId = await createResource('/categories', 'category', { name: 'Salário', nature: 'income', icon: 'wallet', color: '#00aa00' })
+      const debitCardId = await createResource('/debit-cards', 'debitCard', { accountId, name: 'Débito Receita' })
+
+      const response = await postTransaction({ ...expenseBody(), type: 'income', categoryId: incomeCategoryId, debitCardId })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('INCOMPATIBLE_DEBIT_CARD')
+    })
   })
 
   describe('Get transaction', () => {
@@ -252,6 +271,16 @@ describe('TransactionController (e2e)', () => {
 
       expect(response.statusCode).toBe(422)
       expect(response.body.code).toBe('ARCHIVED_CATEGORY')
+    })
+
+    it('PATCH /transactions/:transactionId remove o cartão de débito informado como nulo', async () => {
+      const debitCardId = await createResource('/debit-cards', 'debitCard', { accountId, name: 'Débito Nubank' })
+      const created = await postTransaction({ ...expenseBody(), debitCardId })
+
+      const response = await patchTransaction(created.body.transaction.id, { debitCardId: null })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.transaction.debitCardId).toBeNull()
     })
 
     it('PATCH /transactions/:transactionId responde 404 para a transação de outro usuário', async () => {

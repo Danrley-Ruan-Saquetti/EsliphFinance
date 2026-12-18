@@ -16,6 +16,7 @@ describe('TransactionPresenter', () => {
       {
         accountId: new UniqueEntityID('account-1'),
         categoryId: new UniqueEntityID('category-1'),
+        debitCardId: new UniqueEntityID('debit-card-1'),
         type: TransactionType.Expense,
         amount: Money.fromCents(4590),
         description: 'Almoço',
@@ -32,6 +33,7 @@ describe('TransactionPresenter', () => {
       id: 'transaction-1',
       accountId: 'account-1',
       categoryId: 'category-1',
+      debitCardId: 'debit-card-1',
       type: 'expense',
       amount: { amountInCents: 4590, formatted: '45.90' },
       description: 'Almoço',
@@ -48,5 +50,13 @@ describe('TransactionPresenter', () => {
     const body = TransactionPresenter.toHTTP(transaction)
 
     expect(body.description).toBeNull()
+  })
+
+  it('deve expor o cartão de débito ausente como null', () => {
+    const transaction = makeTransaction({ debitCardId: null })
+
+    const body = TransactionPresenter.toHTTP(transaction)
+
+    expect(body.debitCardId).toBeNull()
   })
 })

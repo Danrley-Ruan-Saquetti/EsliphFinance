@@ -182,3 +182,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. Nos dois casos o _Usuário_ escolheu deixar a _Transação_ "Prevista", e a alternativa 2 desfaria essa escolha logo em seguida, o que anularia a reversão e a configuração da RN-0130 no cartão.
 
 **Situação**: Aguardando a decisão do responsável pelo produto.
+
+## DA-0011 — Troca da conta vinculada do Cartão de Débito com Transações
+
+- **status:** open
+
+**Contexto**: A RN-0027 põe a **conta vinculada** no cadastro do _Cartão de Débito_, e a edição do cartão hoje troca essa conta livremente. A RN-0102 só aceita na "Despesa" o **cartão de débito** vinculado à _Conta_ da própria _Transação_, e a RN-0028 diz que a _Transação_ com o cartão afeta o **saldo** da **conta vinculada**. Nenhuma regra diz o que acontece com as _Transações_ que já usam o cartão quando a **conta vinculada** dele muda: elas ficariam com um cartão vinculado a outra _Conta_, contrariando a RN-0102, ou mudariam de _Conta_ e alterariam o **saldo** de duas _Contas_ no passado.
+
+**Impacto**: RN-0027, RN-0028, RN-0102, RN-0103.
+
+**Alternativas**:
+
+1. Impedir a troca da **conta vinculada** quando o cartão possuir _Transações_, como a RN-0103 faz com a exclusão; o _Usuário_ arquiva o cartão e cadastra outro.
+2. Permitir a troca só para as _Transações_ futuras: as existentes mantêm a _Conta_ e o cartão, e a RN-0102 passa a valer apenas no momento do lançamento.
+3. Permitir a troca levando as _Transações_ do cartão para a nova **conta vinculada**.
+
+**Recomendação do analista**: Alternativa 1. Ela preserva o histórico e o **saldo** das duas _Contas_ e segue o mesmo raciocínio da RN-0103. A alternativa 2 deixa _Transações_ que a RN-0102 recusaria na criação, e a 3 reescreve o **saldo** passado de duas _Contas_ sem o _Usuário_ editar nenhum lançamento.
+
+**Situação**: Aguardando a decisão do responsável pelo produto.

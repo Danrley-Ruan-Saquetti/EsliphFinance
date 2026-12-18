@@ -13,6 +13,7 @@ const TRANSACTION_ID = '0b4d6c1e-7f2a-4c3b-9d8e-1a2b3c4d5e6f'
 const OWNER_ID = '1c5e7d2f-8a3b-4d4c-8e9f-2b3c4d5e6f70'
 const ACCOUNT_ID = '2d6f8e3a-9b4c-4e5d-9f0a-3c4d5e6f7081'
 const CATEGORY_ID = '3e7a9f4b-0c5d-4f6e-8a1b-4d5e6f708192'
+const DEBIT_CARD_ID = '4f8b0a5c-1d6e-4a7f-9b2c-5e6f708192a3'
 const CREATED_AT = new Date('2026-12-01T12:00:00Z')
 
 describe('DrizzleTransactionMapper', () => {
@@ -22,6 +23,7 @@ describe('DrizzleTransactionMapper', () => {
       ownerId: OWNER_ID,
       accountId: ACCOUNT_ID,
       categoryId: CATEGORY_ID,
+      debitCardId: null,
       type: 'income' as const,
       amount: 123456,
       description: 'Salário',
@@ -37,6 +39,7 @@ describe('DrizzleTransactionMapper', () => {
     expect(transaction.ownerId.toString()).toBe(OWNER_ID)
     expect(transaction.accountId.toString()).toBe(ACCOUNT_ID)
     expect(transaction.categoryId?.toString()).toBe(CATEGORY_ID)
+    expect(transaction.debitCardId).toBeNull()
     expect(transaction.type).toBe(TransactionType.Income)
     expect(transaction.amount.amountInCents).toBe(123456)
     expect(transaction.description).toBe('Salário')
@@ -52,6 +55,7 @@ describe('DrizzleTransactionMapper', () => {
       ownerId: OWNER_ID,
       accountId: ACCOUNT_ID,
       categoryId: CATEGORY_ID,
+      debitCardId: null,
       type: 'expense' as const,
       amount: 100,
       description: null,
@@ -66,12 +70,43 @@ describe('DrizzleTransactionMapper', () => {
     expect(transaction.description).toBeNull()
   })
 
-  it('deve converter a entidade em registro', () => {
+  it('deve converter o registro da despesa com cartão de débito (RN-0102)', () => {
+    const record = {
+      id: TRANSACTION_ID,
+      ownerId: OWNER_ID,
+      accountId: ACCOUNT_ID,
+      categoryId: CATEGORY_ID,
+      debitCardId: DEBIT_CARD_ID,
+      type: 'expense' as const,
+      amount: 100,
+      description: null,
+      date: '2026-12-05',
+      status: 'settled' as const,
+      origin: 'manual' as const,
+      createdAt: CREATED_AT,
+    }
+
+    const transaction = DrizzleTransactionMapper.toDomain(record)
+
+    expect(transaction.debitCardId?.toString()).toBe(DEBIT_CARD_ID)
+  })
+
+  it('deve converter nos dois sentidos a transferência, sem categoria nem cartão de débito', () => {
+    const transaction = makeTransaction({ type: TransactionType.Transfer, categoryId: null, debitCardId: null })
+
+    const restored = DrizzleTransactionMapper.toDomain(DrizzleTransactionMapper.toPersistence(transaction) as Parameters<typeof DrizzleTransactionMapper.toDomain>[0])
+
+    expect(restored.categoryId).toBeNull()
+    expect(restored.debitCardId).toBeNull()
+  })
+
+  it('deve converter em registro a entidade com cartão de débito', () => {
     const transaction = makeTransaction(
       {
         ownerId: new UniqueEntityID(OWNER_ID),
         accountId: new UniqueEntityID(ACCOUNT_ID),
         categoryId: new UniqueEntityID(CATEGORY_ID),
+        debitCardId: new UniqueEntityID(DEBIT_CARD_ID),
         type: TransactionType.Expense,
         amount: Money.fromCents(4590),
         description: null,
@@ -89,6 +124,7 @@ describe('DrizzleTransactionMapper', () => {
       ownerId: OWNER_ID,
       accountId: ACCOUNT_ID,
       categoryId: CATEGORY_ID,
+      debitCardId: DEBIT_CARD_ID,
       type: 'expense',
       amount: 4590,
       description: null,
