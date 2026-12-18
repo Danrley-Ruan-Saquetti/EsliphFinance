@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: implemented
 date: 2026-12-18
 scope: [server/src/domain/invoice, server/src/domain/transaction, server/src/infra/database]
 supersedes:
 superseded-by:
-related: [RN-0020, RN-0052, RN-0053, RN-0054, RN-0093, RN-0181, RN-0182, ADR-0009, ADR-0011, ADR-0012, DA-0012]
+related: [RN-0020, RN-0052, RN-0053, RN-0054, RN-0093, RN-0181, RN-0182, RN-0213, RN-0214, ADR-0009, ADR-0011, ADR-0012, DA-0012]
 revisit-when: O cálculo do valor total da Fatura a partir das Transações ficar caro demais para a consulta de Faturas (T29), ou uma regra nova exigir guardar na Fatura algo que não sai do período, como um valor fechado que não muda mais.
 ---
 
@@ -32,7 +32,7 @@ A _Fatura_ nasce quando um lançamento cai num período que ainda não tem _Fatu
 
 O **valor total** não é gravado: ele é a soma dos lançamentos atribuídos, calculada na consulta de _Faturas_ (T29). Gravar o total exigiria recalculá-lo em toda inclusão, edição e exclusão de lançamento (RN-0093), e uma soma desatualizada é um erro de dinheiro que só aparece quando o usuário confere a fatura do banco.
 
-Os períodos de uma mesma **conta** não se sobrepõem. O índice único `(account_id, closing_date)` impede duas _Faturas_ com o mesmo fechamento, e o período aberto ao lado de uma _Fatura_ gravada é recortado para começar depois dela ou terminar antes dela (DA-0012).
+Os períodos de uma mesma **conta** não se sobrepõem. O índice único `(account_id, closing_date)` impede duas _Faturas_ com o mesmo fechamento, e o período aberto ao lado de uma _Fatura_ gravada é recortado para começar depois dela ou terminar antes dela (RN-0213, RN-0214).
 
 ## Consequências
 
@@ -48,4 +48,4 @@ Os períodos de uma mesma **conta** não se sobrepõem. O índice único `(accou
 - A _Fatura_ que fica sem lançamentos, depois de uma exclusão ou de uma troca de data, continua gravada, com o período preservado.
 - A _Transação_ é ligada à _Fatura_ por uma faixa de datas, não por chave estrangeira: o banco não impede um período sobreposto inserido por fora do caso de uso. A proteção é o índice único e o recorte de `findOrOpenInvoice`.
 - Dois lançamentos simultâneos num período sem _Fatura_ tentam abrir a mesma _Fatura_, e o segundo esbarra no índice único e responde 500, como o e-mail repetido do _Usuário_.
-- O período das _Faturas_ que nunca foram gravadas, depois de uma alteração dos dias, sai dos dias atuais e do recorte provisório (DA-0012), e não dos dias que valiam na época.
+- O período das _Faturas_ que nunca foram gravadas, depois de uma alteração dos dias, sai dos dias atuais e do recorte (RN-0213, RN-0214), e não dos dias que valiam na época.

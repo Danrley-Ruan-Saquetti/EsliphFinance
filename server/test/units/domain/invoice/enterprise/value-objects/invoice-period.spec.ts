@@ -108,14 +108,14 @@ describe('InvoicePeriod', () => {
       expect(result.equals(computed)).toBe(true)
     })
 
-    it('deve começar no dia seguinte ao fechamento da Fatura anterior que invade o período (RN-0182, DA-0012)', () => {
+    it('deve começar no dia seguinte ao fechamento da Fatura anterior que invade o período (RN-0182, RN-0213)', () => {
       const result = computed.clampedBetween(LocalDate.parse('2026-12-10'), null)
 
       expect(result.start.toString()).toBe('2026-12-11')
       expect(result.closingDate.toString()).toBe('2026-12-20')
     })
 
-    it('deve fechar no dia anterior ao início da Fatura seguinte que invade o período (RN-0182, DA-0012)', () => {
+    it('deve fechar no dia anterior ao início da Fatura seguinte que invade o período (RN-0182, RN-0214)', () => {
       const result = computed.clampedBetween(null, LocalDate.parse('2026-12-11'))
 
       expect(result.start.toString()).toBe('2026-11-21')
