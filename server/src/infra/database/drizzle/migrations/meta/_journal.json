@@ -64,6 +64,13 @@
       "when": 1797556103077,
       "tag": "0008_create_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797596645288,
+      "tag": "0009_create_debit_cards",
+      "breakpoints": true
     }
   ]
 }
