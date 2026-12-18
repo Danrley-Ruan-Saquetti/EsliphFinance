@@ -260,6 +260,12 @@ Decidida em 2026-12-17 na pergunta Q11 (LIPH-28).
 
 - **status:** active
 
+### RN-0212 — A **conta vinculada** do _Cartão de Débito_ não pode ser alterada quando ele possuir _Transações_ vinculadas.
+
+- **status:** active
+
+Decidida em 2026-12-18, fechando a DA-0011 (LIPH-140). Para usar outra _Conta_, o _Usuário_ arquiva o cartão (RN-0103) e cadastra outro, o que preserva o **saldo** das duas _Contas_ (RN-0028) e mantém válida a RN-0102 nas _Transações_ existentes.
+
 ## Categorias
 
 ### RN-0029 — O cadastro de _Categorias_ deve conter o **nome**, a **natureza**, o **ícone** e a **cor**.
@@ -525,6 +531,18 @@ Decidida em 2026-12-16 na pergunta Q07 (LIPH-24). Quando o **dia de vencimento**
 - **status:** active
 
 Decidida em 2026-12-16 na pergunta Q07 (LIPH-24).
+
+### RN-0213 — Depois da alteração do **dia de fechamento**, o **período** da _Fatura_ seguinte à "Aberta" começa no dia posterior ao fechamento da "Aberta" e termina na primeira ocorrência do novo **dia de fechamento** a partir desse início.
+
+- **status:** active
+
+Decidida em 2026-12-18, fechando a DA-0012 (LIPH-140). O **período** pode ficar mais curto ou mais longo que um mês: com fechamento alterado do dia 10 para o 20 e a "Aberta" de 11/11 a 10/12, a seguinte vai de 11/12 a 20/12.
+
+### RN-0214 — O **período** de uma _Fatura_ anterior a outra já existente termina no dia anterior ao início do **período** da existente.
+
+- **status:** active
+
+Decidida em 2026-12-18, fechando a DA-0012 (LIPH-140). Vale para a compra antiga lançada depois da alteração do **dia de fechamento**, cuja _Fatura_ ainda não existia.
 
 ### RN-0055 — A **situação** da _Fatura_ pode ser "Aberta", "Fechada", "Parcialmente Paga" ou "Paga".
 

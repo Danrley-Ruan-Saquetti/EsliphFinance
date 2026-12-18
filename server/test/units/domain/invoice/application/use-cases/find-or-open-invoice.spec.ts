@@ -95,7 +95,7 @@ describe('Encontrar ou abrir Fatura', () => {
     expect(invoice).toBe(stored)
   })
 
-  it('deve começar a Fatura seguinte no dia posterior ao fechamento da gravada quando o dia de fechamento mudou (RN-0182, DA-0012)', async () => {
+  it('deve começar a Fatura seguinte no dia posterior ao fechamento da gravada quando o dia de fechamento mudou (RN-0182, RN-0213)', async () => {
     await invoicesRepository.create(storedInvoice('2026-11-11', '2026-12-10', '2026-12-15'))
 
     const invoice = await findOrOpenInvoice(invoicesRepository, cardWith(20, 27), LocalDate.parse('2026-12-15'))
@@ -105,7 +105,7 @@ describe('Encontrar ou abrir Fatura', () => {
     expect(invoice?.dueDate.toString()).toBe('2026-12-27')
   })
 
-  it('deve fechar a Fatura anterior no dia que precede a gravada quando o dia de fechamento mudou (RN-0182, DA-0012)', async () => {
+  it('deve fechar a Fatura anterior no dia que precede a gravada quando o dia de fechamento mudou (RN-0182, RN-0214)', async () => {
     await invoicesRepository.create(storedInvoice('2026-12-11', '2027-01-10', '2027-01-15'))
 
     const invoice = await findOrOpenInvoice(invoicesRepository, cardWith(20, 27), LocalDate.parse('2026-12-01'))

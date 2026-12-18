@@ -104,7 +104,7 @@ O tipo da conta vem de `account.groupType`, derivado dos dados que ela guarda. E
 
 O nome é único entre os _Cartões de Débito_ do usuário, sem distinguir maiúsculas (RN-0139), e o repetido responde `409 DEBIT_CARD_NAME_ALREADY_IN_USE`. A unicidade não se cruza com as _Contas_: um cartão pode ter o nome de uma _Conta_. A comparação segue a das _Contas_: `lower()` no Drizzle, `toLowerCase()` no in-memory, e o índice único `debit_cards_owner_id_lower_name_unique` em `(owner_id, lower(name))` para os cadastros simultâneos, que nesse caso respondem 500.
 
-A edição valida tudo antes de alterar a entidade, então um erro não deixa o cartão alterado pela metade. A troca da conta vinculada continua livre, mesmo com _Transações_ que usam o cartão: o que acontece com elas não tem regra ainda (DA-0011).
+A edição valida tudo antes de alterar a entidade, então um erro não deixa o cartão alterado pela metade. A troca da conta vinculada ainda é livre, mesmo com _Transações_ que usam o cartão. A RN-0212 a proíbe nesse caso, e a recusa entra com a T25.
 
 ### Consulta e listagem
 

@@ -180,7 +180,7 @@ A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo
 - A recusa de _Conta_ arquivada (RN-0188): o arquivamento de _Conta_ ainda não existe.
 - As _Tags_ (RN-0037) e os **anexos** (RN-0051).
 - A recusa de _Cartão de Débito_ arquivado (RN-0188): o arquivamento do cartão entra na T25.
-- A troca da **conta vinculada** de um _Cartão de Débito_ que já tem _Transações_ não tem regra (DA-0011): a edição do cartão continua livre, e a _Transação_ pode ficar com um cartão vinculado a outra _Conta_ até a decisão.
+- A recusa da troca da **conta vinculada** de um _Cartão de Débito_ que já tem _Transações_ (RN-0212), que entra na T25. Até lá, a edição do cartão continua livre, e a _Transação_ pode ficar com um cartão vinculado a outra _Conta_.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
 - No saldo (RN-0021): os _Estornos_ (T27), os **pagamentos** de _Fatura_ (T30), os **ajustes de saldo** (T42) e a _Transferência_ (T23).
 - A recusa da reversão da transação que tem _Estornos_ (RN-0190), que entra com eles na T27.

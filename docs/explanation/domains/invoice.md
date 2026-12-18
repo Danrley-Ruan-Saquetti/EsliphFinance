@@ -1,6 +1,6 @@
 # Faturas
 
-> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RN-0020 · RN-0052 · RN-0053 · RN-0054 · RN-0093 · RN-0181 · RN-0182 · **Decisões** ADR-0013 · DA-0012
+> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RN-0020 · RN-0052 · RN-0053 · RN-0054 · RN-0093 · RN-0181 · RN-0182 · RN-0213 · RN-0214 · **Decisões** ADR-0013
 
 A _Fatura_ junta os lançamentos de uma _Conta_ de cartão num período de fechamento. Este contexto cobre, por enquanto, o cálculo do **período** e da **data de vencimento** e a atribuição do lançamento à _Fatura_. A consulta, o **valor total** e a **situação** entram na T29, e o **pagamento**, na T30.
 
@@ -55,9 +55,7 @@ O `CreateTransactionUseCase` chama `findOrOpenInvoice` em toda criação, e o `E
 
 ### Depois de alterar o dia de fechamento
 
-Quando o período calculado com o dia atual invade uma _Fatura_ gravada vizinha, ele é recortado por `InvoicePeriod.clampedBetween`: começa no dia seguinte ao fechamento da anterior, ou fecha no dia anterior ao início da seguinte. Com fechamento alterado do dia 10 para o 20 e a _Fatura_ de 11/11 a 10/12 gravada, uma compra em 15/12 abre a _Fatura_ de 11/12 a 20/12.
-
-Nenhuma regra fixa esse período ainda: o recorte é provisório e segue a recomendação da DA-0012.
+Quando o período calculado com o dia atual invade uma _Fatura_ gravada vizinha, ele é recortado por `InvoicePeriod.clampedBetween`: começa no dia seguinte ao fechamento da anterior (RN-0213), ou fecha no dia anterior ao início da seguinte (RN-0214). Com fechamento alterado do dia 10 para o 20 e a _Fatura_ de 11/11 a 10/12 gravada, uma compra em 15/12 abre a _Fatura_ de 11/12 a 20/12.
 
 ## Saldo
 
@@ -75,5 +73,4 @@ Dois lançamentos simultâneos num período sem _Fatura_ tentam gravar a mesma _
 
 - A consulta e a listagem de _Faturas_, o **valor total** e a **situação** (RN-0054, RN-0055, RN-0090, RN-0093, RN-0196, RN-0058), que entram na T29.
 - O **pagamento**, o **saldo devedor** e o **saldo anterior** (T30, T31).
-- A regra do período da primeira _Fatura_ depois da alteração do **dia de fechamento** (DA-0012).
 - A _Transferência_ com ponta em _Conta_ de cartão, que entra com a T23.

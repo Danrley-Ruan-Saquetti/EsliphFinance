@@ -185,7 +185,8 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 ## DA-0011 — Troca da conta vinculada do Cartão de Débito com Transações
 
-- **status:** open
+- **status:** resolved
+- **Fechada por:** RN-0212 (2026-12-18)
 
 **Contexto**: A RN-0027 põe a **conta vinculada** no cadastro do _Cartão de Débito_, e a edição do cartão hoje troca essa conta livremente. A RN-0102 só aceita na "Despesa" o **cartão de débito** vinculado à _Conta_ da própria _Transação_, e a RN-0028 diz que a _Transação_ com o cartão afeta o **saldo** da **conta vinculada**. Nenhuma regra diz o que acontece com as _Transações_ que já usam o cartão quando a **conta vinculada** dele muda: elas ficariam com um cartão vinculado a outra _Conta_, contrariando a RN-0102, ou mudariam de _Conta_ e alterariam o **saldo** de duas _Contas_ no passado.
 
@@ -203,7 +204,8 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 ## DA-0012 — Período da Fatura aberta depois da alteração do dia de fechamento
 
-- **status:** open
+- **status:** resolved
+- **Fechada por:** RN-0213, RN-0214 (2026-12-18)
 
 **Contexto**: A RN-0182 faz a alteração do **dia de fechamento** valer a partir da _Fatura_ seguinte à "Aberta", preservando o **período** da "Aberta" e das fechadas. Ela não diz qual é o **período** da primeira _Fatura_ com o dia novo. Com fechamento no dia 10 alterado para o dia 20, a "Aberta" vai de 11/11 a 10/12, e o **período** de 21/11 a 20/12, que o dia novo daria, invade o dela. Também não diz o **período** de uma _Fatura_ anterior que ainda não existia quando o dia mudou, como a de uma compra antiga lançada depois da alteração: a regra não guarda o dia que valia na época.
 
