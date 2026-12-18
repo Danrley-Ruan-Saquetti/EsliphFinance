@@ -1,9 +1,11 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common'
 import { z } from 'zod'
 
+import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
 import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
+import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
@@ -39,6 +41,8 @@ export class CategoryController {
     private readonly listCategories: ListCategoriesUseCase,
     private readonly getCategory: GetCategoryUseCase,
     private readonly updateCategory: UpdateCategoryUseCase,
+    private readonly archiveCategory: ArchiveCategoryUseCase,
+    private readonly unarchiveCategory: UnarchiveCategoryUseCase,
   ) {}
 
   @Post()
@@ -78,6 +82,28 @@ export class CategoryController {
     @CurrentUser() currentUser: AuthenticatedUser,
   ) {
     const result = await this.updateCategory.execute({ ...body, categoryId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { category: CategoryPresenter.toHTTP(result.value.category) }
+  }
+
+  @Patch('/:categoryId/archive')
+  async archive(@Param('categoryId', new ZodValidationPipe(categoryIdParamSchema)) categoryId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.archiveCategory.execute({ categoryId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { category: CategoryPresenter.toHTTP(result.value.category) }
+  }
+
+  @Patch('/:categoryId/unarchive')
+  async unarchive(@Param('categoryId', new ZodValidationPipe(categoryIdParamSchema)) categoryId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.unarchiveCategory.execute({ categoryId, ownerId: currentUser.id })
 
     if (result.isLeft()) {
       throw result.value

@@ -10,6 +10,7 @@ export class CategoryPresenter {
       color: category.color,
       parentId: category.parentId?.toString() ?? null,
       createdAt: category.createdAt.toISOString(),
+      archivedAt: category.archivedAt?.toISOString() ?? null,
     }
   }
 }
