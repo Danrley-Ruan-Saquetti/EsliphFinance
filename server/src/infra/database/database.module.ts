@@ -6,6 +6,7 @@ import { AccountsRepository } from '@domain/account/application/repositories/acc
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
+import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 import { DRIZZLE_CLIENT } from '@infra/database/drizzle/drizzle-transactional-adapter'
@@ -17,6 +18,7 @@ import { DrizzleCategoriesRepository } from '@infra/database/drizzle/repositorie
 import { DrizzleDebitCardsRepository } from '@infra/database/drizzle/repositories/drizzle-debit-cards-repository'
 import { DrizzleRefreshTokensRepository } from '@infra/database/drizzle/repositories/drizzle-refresh-tokens-repository'
 import { DrizzleTagsRepository } from '@infra/database/drizzle/repositories/drizzle-tags-repository'
+import { DrizzleTransactionsRepository } from '@infra/database/drizzle/repositories/drizzle-transactions-repository'
 import { DrizzleUsersRepository } from '@infra/database/drizzle/repositories/drizzle-users-repository'
 import { EnvModule } from '@infra/env/env.module'
 
@@ -33,6 +35,7 @@ import { EnvModule } from '@infra/env/env.module'
     { provide: DebitCardsRepository, useClass: DrizzleDebitCardsRepository },
     { provide: CategoriesRepository, useClass: DrizzleCategoriesRepository },
     { provide: TagsRepository, useClass: DrizzleTagsRepository },
+    { provide: TransactionsRepository, useClass: DrizzleTransactionsRepository },
   ],
   exports: [
     DrizzleService,
@@ -45,6 +48,7 @@ import { EnvModule } from '@infra/env/env.module'
     DebitCardsRepository,
     CategoriesRepository,
     TagsRepository,
+    TransactionsRepository,
   ],
 })
 export class DatabaseModule {}

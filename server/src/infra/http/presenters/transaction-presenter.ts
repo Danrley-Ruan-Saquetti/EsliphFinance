@@ -1,0 +1,19 @@
+import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
+import { MoneyPresenter } from '@infra/http/presenters/money-presenter'
+
+export class TransactionPresenter {
+  static toHTTP(transaction: Transaction) {
+    return {
+      id: transaction.id.toString(),
+      accountId: transaction.accountId.toString(),
+      categoryId: transaction.categoryId?.toString() ?? null,
+      type: transaction.type,
+      amount: MoneyPresenter.toHTTP(transaction.amount),
+      description: transaction.description,
+      date: transaction.date.toString(),
+      status: transaction.status,
+      origin: transaction.origin,
+      createdAt: transaction.createdAt.toISOString(),
+    }
+  }
+}

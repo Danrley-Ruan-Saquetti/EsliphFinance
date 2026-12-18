@@ -1,0 +1,26 @@
+import { Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { eq } from 'drizzle-orm'
+
+import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
+import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
+import { DrizzleTransactionMapper } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
+import { transactions } from '@infra/database/drizzle/schemas'
+
+@Injectable()
+export class DrizzleTransactionsRepository extends TransactionsRepository {
+  constructor(private readonly txHost: TransactionHost<DrizzleTransactionalAdapter>) {
+    super()
+  }
+
+  async create(transaction: Transaction): Promise<void> {
+    await this.txHost.tx.insert(transactions).values(DrizzleTransactionMapper.toPersistence(transaction))
+  }
+
+  async findById(id: string): Promise<Transaction | null> {
+    const [record] = await this.txHost.tx.select().from(transactions).where(eq(transactions.id, id))
+
+    return record ? DrizzleTransactionMapper.toDomain(record) : null
+  }
+}

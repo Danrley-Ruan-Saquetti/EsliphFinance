@@ -1,0 +1,46 @@
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
+import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
+import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { transactions } from '@infra/database/drizzle/schemas'
+
+type TransactionRecord = typeof transactions.$inferSelect
+
+export class DrizzleTransactionMapper {
+  static toDomain(record: TransactionRecord): Transaction {
+    return Transaction.create(
+      {
+        ownerId: new UniqueEntityID(record.ownerId),
+        accountId: new UniqueEntityID(record.accountId),
+        categoryId: record.categoryId === null ? null : new UniqueEntityID(record.categoryId),
+        type: record.type as TransactionType,
+        amount: Money.fromCents(record.amount),
+        description: record.description,
+        date: LocalDate.parse(record.date),
+        status: record.status as TransactionStatus,
+        origin: record.origin as TransactionOrigin,
+        createdAt: record.createdAt,
+      },
+      new UniqueEntityID(record.id),
+    )
+  }
+
+  static toPersistence(transaction: Transaction): typeof transactions.$inferInsert {
+    return {
+      id: transaction.id.toString(),
+      ownerId: transaction.ownerId.toString(),
+      accountId: transaction.accountId.toString(),
+      categoryId: transaction.categoryId?.toString() ?? null,
+      type: transaction.type,
+      amount: transaction.amount.amountInCents,
+      description: transaction.description,
+      date: transaction.date.toString(),
+      status: transaction.status,
+      origin: transaction.origin,
+      createdAt: transaction.createdAt,
+    }
+  }
+}

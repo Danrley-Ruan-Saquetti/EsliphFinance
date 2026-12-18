@@ -1,5 +1,5 @@
 {
-  "id": "9de66e59-d93d-4783-88de-280f30362dfc",
+  "id": "862b8200-43af-4d7d-93f8-12ebebe22021",
   "prevId": "84af8ac8-1bd7-438b-81ce-9b5b78f78464",
   "version": "7",
   "dialect": "postgresql",
@@ -621,8 +621,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.debit_cards": {
-      "name": "debit_cards",
+    "public.transactions": {
+      "name": "transactions",
       "schema": "",
       "columns": {
         "id": {
@@ -643,9 +643,48 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "transaction_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "transaction_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "transaction_origin",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -656,48 +695,11 @@
           "notNull": true
         }
       },
-      "indexes": {
-        "debit_cards_account_id_index": {
-          "name": "debit_cards_account_id_index",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "debit_cards_owner_id_lower_name_unique": {
-          "name": "debit_cards_owner_id_lower_name_unique",
-          "columns": [
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "debit_cards_owner_id_users_id_fk": {
-          "name": "debit_cards_owner_id_users_id_fk",
-          "tableFrom": "debit_cards",
+        "transactions_owner_id_users_id_fk": {
+          "name": "transactions_owner_id_users_id_fk",
+          "tableFrom": "transactions",
           "tableTo": "users",
           "columnsFrom": [
             "owner_id"
@@ -708,12 +710,25 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "debit_cards_account_id_accounts_id_fk": {
-          "name": "debit_cards_account_id_accounts_id_fk",
-          "tableFrom": "debit_cards",
+        "transactions_account_id_accounts_id_fk": {
+          "name": "transactions_account_id_accounts_id_fk",
+          "tableFrom": "transactions",
           "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "transactions_category_id_categories_id_fk": {
+          "name": "transactions_category_id_categories_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "categories",
+          "columnsFrom": [
+            "category_id"
           ],
           "columnsTo": [
             "id"
@@ -745,6 +760,32 @@
         "income",
         "expense",
         "both"
+      ]
+    },
+    "public.transaction_origin": {
+      "name": "transaction_origin",
+      "schema": "public",
+      "values": [
+        "manual",
+        "assistant",
+        "open_finance"
+      ]
+    },
+    "public.transaction_status": {
+      "name": "transaction_status",
+      "schema": "public",
+      "values": [
+        "planned",
+        "settled"
+      ]
+    },
+    "public.transaction_type": {
+      "name": "transaction_type",
+      "schema": "public",
+      "values": [
+        "income",
+        "expense",
+        "transfer"
       ]
     }
   },

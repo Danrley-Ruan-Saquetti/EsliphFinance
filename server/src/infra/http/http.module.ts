@@ -31,6 +31,9 @@ import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
 import { EditTagUseCase } from '@domain/tag/application/use-cases/edit-tag'
 import { GetTagUseCase } from '@domain/tag/application/use-cases/get-tag'
 import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
+import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
+import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 import { AccessTokenSigner } from '@domain/user/application/services/access-token-signer'
@@ -55,6 +58,7 @@ import { DebitCardController } from '@infra/http/controllers/debit-card.controll
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { SessionController } from '@infra/http/controllers/session.controller'
 import { TagController } from '@infra/http/controllers/tag.controller'
+import { TransactionController } from '@infra/http/controllers/transaction.controller'
 import { UserController } from '@infra/http/controllers/user.controller'
 import { AllExceptionsFilter } from '@infra/http/filters/all-exceptions-filter'
 import { CorsMiddleware } from '@infra/http/middlewares/cors-middleware'
@@ -73,6 +77,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     DebitCardController,
     CategoryController,
     TagController,
+    TransactionController,
   ],
   providers: [
     {
@@ -261,6 +266,22 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: DeleteTagUseCase,
       useFactory: (tagsRepository: TagsRepository) => new DeleteTagUseCase(tagsRepository),
       inject: [TagsRepository],
+    },
+    {
+      provide: CreateTransactionUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        accountsRepository: AccountsRepository,
+        categoriesRepository: CategoriesRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+      ) => new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, usersRepository, clock),
+      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, UsersRepository, Clock],
+    },
+    {
+      provide: GetTransactionUseCase,
+      useFactory: (transactionsRepository: TransactionsRepository) => new GetTransactionUseCase(transactionsRepository),
+      inject: [TransactionsRepository],
     },
   ],
 })

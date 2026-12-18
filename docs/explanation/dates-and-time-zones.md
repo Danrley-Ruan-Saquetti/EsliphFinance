@@ -43,7 +43,7 @@ O `TimeZone` guarda o formatador do `Intl` que a validação criou e o reusa em 
 
 - **Entrada HTTP:** `localDateSchema` e `timeZoneSchema` validam o texto e entregam `LocalDate` e `TimeZone` ao controller.
 - **Saída HTTP:** a data sai como `toString()`, `AAAA-MM-DD`.
-- **Banco:** ainda não há coluna de data de negócio. Quando houver, ela será `date`, sem horário, conforme o ADR-0012.
+- **Banco:** a data de negócio é coluna `date`, sem horário, conforme o ADR-0012, como `transactions.date`. O Drizzle a lê e grava como texto `AAAA-MM-DD`, e o mapper a converte com `LocalDate.parse` e `toString()`.
 
 ## O que se aceitou perder
 
