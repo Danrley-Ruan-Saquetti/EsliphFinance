@@ -1,0 +1,190 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { TimeZone } from '@core/value-objects/time-zone'
+import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
+import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
+import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
+import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
+import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeUser } from '@tests/factories/make-user'
+import { FakeClock } from '@tests/fakes/fake-clock'
+
+const OWNER_ID = 'owner-a'
+const ACCOUNT_ID = 'account-1'
+const ownerId = new UniqueEntityID(OWNER_ID)
+const accountId = new UniqueEntityID(ACCOUNT_ID)
+const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
+
+let transactionsRepository: InMemoryTransactionsRepository
+let accountsRepository: InMemoryAccountsRepository
+let usersRepository: InMemoryUsersRepository
+let clock: FakeClock
+let sut: GetAccountBalanceUseCase
+
+describe('Consultar saldo da conta', () => {
+  beforeEach(async () => {
+    transactionsRepository = new InMemoryTransactionsRepository()
+    accountsRepository = new InMemoryAccountsRepository()
+    usersRepository = new InMemoryUsersRepository()
+    clock = new FakeClock(SAO_PAULO_NOON)
+    sut = new GetAccountBalanceUseCase(transactionsRepository, accountsRepository, usersRepository, clock)
+
+    await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
+    await accountsRepository.create(makeAccount({ ownerId, initialBalance: Money.fromCents(100000) }, accountId))
+  })
+
+  async function addTransaction(type: TransactionType, amountInCents: number, status: TransactionStatus, date = '2026-12-10'): Promise<void> {
+    await transactionsRepository.create(
+      makeTransaction({ ownerId, accountId, type, amount: Money.fromCents(amountInCents), status, date: LocalDate.parse(date) }),
+    )
+  }
+
+  async function balanceInCents(): Promise<{ balance: number; projectedBalance: number }> {
+    const result = await sut.execute({ accountId: ACCOUNT_ID, ownerId: OWNER_ID })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { balance: result.value.balance.amountInCents, projectedBalance: result.value.projectedBalance.amountInCents }
+  }
+
+  it('deve devolver o saldo inicial quando a conta não tem transações (RN-0021)', async () => {
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: 100000, projectedBalance: 100000 })
+  })
+
+  it('deve somar as receitas e subtrair as despesas "Efetivadas" do saldo inicial (RN-0021, RN-0050)', async () => {
+    await addTransaction(TransactionType.Income, 350000, TransactionStatus.Settled)
+    await addTransaction(TransactionType.Expense, 4590, TransactionStatus.Settled)
+    await addTransaction(TransactionType.Expense, 120000, TransactionStatus.Settled)
+
+    const result = await balanceInCents()
+
+    expect(result.balance).toBe(100000 + 350000 - 4590 - 120000)
+  })
+
+  it('deve deixar as "Previstas" fora do saldo e somá-las ao saldo projetado (RN-0050)', async () => {
+    await addTransaction(TransactionType.Income, 20000, TransactionStatus.Settled)
+    await addTransaction(TransactionType.Income, 50000, TransactionStatus.Planned, '2026-12-20')
+    await addTransaction(TransactionType.Expense, 7000, TransactionStatus.Planned, '2026-12-28')
+
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: 120000, projectedBalance: 120000 + 50000 - 7000 })
+  })
+
+  it('deve deixar a "Transferência" fora do saldo e do saldo projetado', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId, type: TransactionType.Transfer, categoryId: null, amount: Money.fromCents(30000), status: TransactionStatus.Settled }))
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId, type: TransactionType.Transfer, categoryId: null, amount: Money.fromCents(5000), status: TransactionStatus.Planned }))
+
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: 100000, projectedBalance: 100000 })
+  })
+
+  it('deve considerar no saldo projetado as "Previstas" com data até o fim do mês corrente (RN-0205)', async () => {
+    await addTransaction(TransactionType.Expense, 1000, TransactionStatus.Planned, '2026-11-05')
+    await addTransaction(TransactionType.Expense, 2000, TransactionStatus.Planned, '2026-12-31')
+    await addTransaction(TransactionType.Expense, 4000, TransactionStatus.Planned, '2027-01-01')
+
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: 100000, projectedBalance: 100000 - 1000 - 2000 })
+  })
+
+  it('deve fixar o mês corrente pela data atual no fuso do usuário, e não em UTC (RN-0205, RN-0129)', async () => {
+    clock.setNow(new Date('2027-01-01T01:00:00Z'))
+    await addTransaction(TransactionType.Expense, 4000, TransactionStatus.Planned, '2027-01-01')
+
+    const result = await balanceInCents()
+
+    expect(result.projectedBalance).toBe(100000)
+  })
+
+  it('deve permitir o saldo negativo na conta "Padrão" (RN-0136)', async () => {
+    await addTransaction(TransactionType.Expense, 150000, TransactionStatus.Settled)
+    await addTransaction(TransactionType.Expense, 1, TransactionStatus.Planned)
+
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: -50000, projectedBalance: -50001 })
+  })
+
+  it('deve ignorar as transações de outras contas (RN-0021)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId: new UniqueEntityID('account-2'), amount: Money.fromCents(9999) }))
+
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: 100000, projectedBalance: 100000 })
+  })
+
+  it('deve igualar o saldo ao saldo inicial mais a soma assinada das "Efetivadas", sem as "Previstas" (RN-0021, RN-0050)', async () => {
+    await addTransaction(TransactionType.Income, 12345, TransactionStatus.Settled)
+    await addTransaction(TransactionType.Expense, 678, TransactionStatus.Settled)
+    await addTransaction(TransactionType.Income, 1, TransactionStatus.Settled)
+    await addTransaction(TransactionType.Expense, 99999, TransactionStatus.Settled)
+    await addTransaction(TransactionType.Income, 80000, TransactionStatus.Planned)
+    await addTransaction(TransactionType.Expense, 3000, TransactionStatus.Planned)
+
+    const result = await balanceInCents()
+
+    expect(result.balance).toBe(100000 + 12345 - 678 + 1 - 99999)
+  })
+
+  it('deve responder AccountWithoutBalanceError para a conta de cartão de crédito (RN-0022)', async () => {
+    await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card')))
+
+    const result = await sut.execute({ accountId: 'credit-card', ownerId: OWNER_ID })
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(AccountWithoutBalanceError)
+  })
+
+  it('deve responder ResourceNotFoundError quando a conta não existe', async () => {
+    const result = await sut.execute({ accountId: new UniqueEntityID().toString(), ownerId: OWNER_ID })
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+  })
+
+  it('deve responder como inexistente a conta de outro usuário (RN-0010, RN-0011)', async () => {
+    const otherOwnerId = new UniqueEntityID('owner-b')
+
+    await usersRepository.create(makeUser({ email: 'bia@example.com' }, otherOwnerId))
+    await accountsRepository.create(makeAccount({ ownerId: otherOwnerId, name: 'Itaú' }, new UniqueEntityID('account-b')))
+
+    const result = await sut.execute({ accountId: 'account-b', ownerId: OWNER_ID })
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+  })
+
+  it('deve responder ResourceNotFoundError quando o usuário foi excluído (RN-0012)', async () => {
+    const deletedOwnerId = new UniqueEntityID('deleted-owner')
+
+    await usersRepository.create(makeUser({ email: 'bia@example.com', deletedAt: new Date() }, deletedOwnerId))
+    await accountsRepository.create(makeAccount({ ownerId: deletedOwnerId, name: 'Itaú' }, new UniqueEntityID('account-b')))
+
+    const result = await sut.execute({ accountId: 'account-b', ownerId: 'deleted-owner' })
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+  })
+
+  it('deve responder ResourceNotFoundError quando o usuário não existe', async () => {
+    const result = await sut.execute({ accountId: ACCOUNT_ID, ownerId: 'unknown-owner' })
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+  })
+})

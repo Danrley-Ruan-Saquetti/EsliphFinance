@@ -22,6 +22,7 @@
 | `GET /accounts` | `AccountController.list` | `200 { accounts }`, só as do usuário do token, por ordem de criação | não |
 | `GET /accounts/:accountId` | `AccountController.get` | `200 { account }`; `404` para conta inexistente ou de outro usuário; `422` para id que não é UUID | não |
 | `PATCH /accounts/:accountId` | `AccountController.update` | `200 { account }`; `404` para a conta ou o grupo novo; `409 ACCOUNT_NAME_ALREADY_IN_USE`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`; `422` para corpo inválido | não |
+| `GET /accounts/:accountId/balance` | `AccountController.getBalance` | `200 { balance, projectedBalance }`; `404` para conta inexistente ou de outro usuário; `422 ACCOUNT_WITHOUT_BALANCE` para conta de cartão; `422` para id que não é UUID | não |
 | `POST /categories` | `CategoryController.create` | `201 { category }`; `404 RESOURCE_NOT_FOUND` para categoria pai inexistente ou de outro usuário; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
 | `GET /categories` | `CategoryController.list` | `200 { categories }`, em ordem de criação | não |
 | `GET /categories/:categoryId` | `CategoryController.get` | `200 { category }`; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |

@@ -5,10 +5,12 @@ import { CreateAccountUseCase } from '@domain/account/application/use-cases/crea
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
+import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
 import { AccountPresenter } from '@infra/http/presenters/account-presenter'
+import { MoneyPresenter } from '@infra/http/presenters/money-presenter'
 import { creditCardDaySchema, creditCardLimitSchema } from '@infra/http/schemas/credit-card-terms-schema'
 import { moneySchema } from '@infra/http/schemas/money-schema'
 
@@ -38,6 +40,7 @@ export class AccountController {
     private readonly listAccounts: ListAccountsUseCase,
     private readonly getAccount: GetAccountUseCase,
     private readonly updateAccount: UpdateAccountUseCase,
+    private readonly getAccountBalance: GetAccountBalanceUseCase,
   ) {}
 
   @Post()
@@ -83,5 +86,19 @@ export class AccountController {
     }
 
     return { account: AccountPresenter.toHTTP(result.value.account) }
+  }
+
+  @Get('/:accountId/balance')
+  async getBalance(@Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.getAccountBalance.execute({ accountId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return {
+      balance: MoneyPresenter.toHTTP(result.value.balance),
+      projectedBalance: MoneyPresenter.toHTTP(result.value.projectedBalance),
+    }
   }
 }

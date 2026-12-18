@@ -30,6 +30,7 @@ import { TransactionsRepository } from '@domain/transaction/application/reposito
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
+import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
@@ -278,6 +279,12 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: DeleteTransactionUseCase,
       useFactory: (transactionsRepository: TransactionsRepository) => new DeleteTransactionUseCase(transactionsRepository),
       inject: [TransactionsRepository],
+    },
+    {
+      provide: GetAccountBalanceUseCase,
+      useFactory: (transactionsRepository: TransactionsRepository, accountsRepository: AccountsRepository, usersRepository: UsersRepository, clock: Clock) =>
+        new GetAccountBalanceUseCase(transactionsRepository, accountsRepository, usersRepository, clock),
+      inject: [TransactionsRepository, AccountsRepository, UsersRepository, Clock],
     },
   ],
 })

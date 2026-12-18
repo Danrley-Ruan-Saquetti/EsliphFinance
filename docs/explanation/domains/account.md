@@ -76,6 +76,6 @@ O `groupId` move a _Conta_ para outro grupo do mesmo usuário. A troca para um g
 
 `GET /accounts` lista as _Contas_ do usuário do token por ordem de criação, com o id como desempate, e `GET /accounts/:accountId` devolve uma. A _Conta_ de outro usuário responde `404`, como a inexistente (RN-0011, ADR-0007).
 
-O `AccountPresenter` não expõe o dono. `initialBalance` sai no formato do `MoneyPresenter` na _Conta_ "Padrão" e `null` na de cartão; `creditCard` sai com `limit`, `closingDay` e `dueDay` na _Conta_ de cartão e `null` na "Padrão". A _Conta_ de cartão não expõe **saldo** (RN-0022). A "Padrão" também não expõe o **saldo** calculado (RN-0021), que depende das _Transações_ e entra com elas.
+O `AccountPresenter` não expõe o dono. `initialBalance` sai no formato do `MoneyPresenter` na _Conta_ "Padrão" e `null` na de cartão; `creditCard` sai com `limit`, `closingDay` e `dueDay` na _Conta_ de cartão e `null` na "Padrão". A _Conta_ de cartão não expõe **saldo** (RN-0022). O **saldo** calculado da "Padrão" (RN-0021) não sai aqui: ele depende das _Transações_ e tem rota própria, `GET /accounts/:accountId/balance`, descrita em [Transações](transaction.md#saldo-da-conta).
 
 Exclusão e arquivamento (RN-0024, RN-0025) não fazem parte desta entrega.
