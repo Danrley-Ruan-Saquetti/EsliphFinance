@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { localDateSchema } from '@infra/http/schemas/local-date-schema'
@@ -22,6 +23,14 @@ describe('localDateSchema', () => {
 
   it('deve rejeitar a data que não existe no calendário (RN-0128)', () => {
     expect(localDateSchema.safeParse('2026-02-30').success).toBe(false)
+  })
+
+  it('deve impedir que a validação do objeto que o contém receba a data inválida ainda como texto', () => {
+    const rangeSchema = z.object({ from: localDateSchema, to: localDateSchema }).refine(({ from, to }) => !to.isBefore(from))
+
+    const result = rangeSchema.safeParse({ from: '2026-02-30', to: '2026-03-31' })
+
+    expect(result.success).toBe(false)
   })
 
   it('deve rejeitar a entrada que não é texto, com a mesma mensagem', () => {

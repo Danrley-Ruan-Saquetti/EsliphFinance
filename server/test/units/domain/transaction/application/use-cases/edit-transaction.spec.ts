@@ -1,0 +1,377 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { InvariantError } from '@core/errors/invariant-error'
+import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { TimeZone } from '@core/value-objects/time-zone'
+import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
+import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
+import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
+import { EditTransactionRequest, EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
+import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
+import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
+import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
+import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
+import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
+import { makeAccount } from '@tests/factories/make-account'
+import { makeCategory } from '@tests/factories/make-category'
+import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeUser } from '@tests/factories/make-user'
+import { FakeClock } from '@tests/fakes/fake-clock'
+
+const OWNER_ID = 'owner-a'
+const ownerId = new UniqueEntityID(OWNER_ID)
+const otherOwnerId = new UniqueEntityID('owner-b')
+const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
+const ARCHIVED_AT = new Date('2026-12-01T12:00:00Z')
+
+let transactionsRepository: InMemoryTransactionsRepository
+let accountsRepository: InMemoryAccountsRepository
+let categoriesRepository: InMemoryCategoriesRepository
+let usersRepository: InMemoryUsersRepository
+let clock: FakeClock
+let sut: EditTransactionUseCase
+
+describe('Editar transação', () => {
+  beforeEach(async () => {
+    transactionsRepository = new InMemoryTransactionsRepository()
+    accountsRepository = new InMemoryAccountsRepository()
+    categoriesRepository = new InMemoryCategoriesRepository()
+    usersRepository = new InMemoryUsersRepository()
+    clock = new FakeClock(SAO_PAULO_NOON)
+    sut = new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, usersRepository, clock)
+
+    await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
+    await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('account-1')))
+    await accountsRepository.create(makeAccount({ ownerId, name: 'Inter' }, new UniqueEntityID('account-2')))
+    await categoriesRepository.create(makeCategory({ ownerId, nature: CategoryNature.Expense }, new UniqueEntityID('expense-category')))
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Salário', nature: CategoryNature.Income }, new UniqueEntityID('income-category')))
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Diversos', nature: CategoryNature.Both }, new UniqueEntityID('both-category')))
+    await transactionsRepository.create(
+      makeTransaction(
+        {
+          ownerId,
+          accountId: new UniqueEntityID('account-1'),
+          categoryId: new UniqueEntityID('expense-category'),
+          type: TransactionType.Expense,
+          amount: Money.fromCents(4590),
+          description: 'Almoço',
+          date: LocalDate.parse('2026-12-10'),
+          status: TransactionStatus.Settled,
+        },
+        new UniqueEntityID('transaction-1'),
+      ),
+    )
+  })
+
+  function request(override: Partial<EditTransactionRequest> = {}): EditTransactionRequest {
+    return { transactionId: 'transaction-1', ownerId: OWNER_ID, ...override }
+  }
+
+  function storedTransaction() {
+    return transactionsRepository.items[0]
+  }
+
+  it('deve alterar a conta, o valor, a descrição e a data da transação do usuário (RN-0040, RN-0010)', async () => {
+    const result = await sut.execute(
+      request({ accountId: 'account-2', amount: Money.fromCents(9900), description: 'Jantar', date: LocalDate.parse('2026-12-11') }),
+    )
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().accountId.toString()).toBe('account-2')
+    expect(storedTransaction().amount.amountInCents).toBe(9900)
+    expect(storedTransaction().description).toBe('Jantar')
+    expect(storedTransaction().date.toString()).toBe('2026-12-11')
+  })
+
+  it('deve manter os campos não informados', async () => {
+    await sut.execute(request({ amount: Money.fromCents(100) }))
+
+    expect(storedTransaction().accountId.toString()).toBe('account-1')
+    expect(storedTransaction().categoryId?.toString()).toBe('expense-category')
+    expect(storedTransaction().type).toBe(TransactionType.Expense)
+    expect(storedTransaction().description).toBe('Almoço')
+    expect(storedTransaction().date.toString()).toBe('2026-12-10')
+  })
+
+  it('deve remover a descrição quando ela é informada como nula (RN-0040)', async () => {
+    await sut.execute(request({ description: null }))
+
+    expect(storedTransaction().description).toBeNull()
+  })
+
+  it.each([0, -1])('deve recusar o valor %i sem alterar a transação (RN-0041)', async amountInCents => {
+    await expect(sut.execute(request({ amount: Money.fromCents(amountInCents) }))).rejects.toThrow(InvariantError)
+    expect(storedTransaction().amount.amountInCents).toBe(4590)
+  })
+
+  it('deve aceitar o valor de um centavo (RN-0041)', async () => {
+    const result = await sut.execute(request({ amount: Money.fromCents(1) }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().amount.amountInCents).toBe(1)
+  })
+
+  it('deve trocar "Despesa" por "Receita" com uma categoria de natureza "Receita" (RN-0042)', async () => {
+    const result = await sut.execute(request({ type: TransactionType.Income, categoryId: 'income-category' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().type).toBe(TransactionType.Income)
+    expect(storedTransaction().categoryId?.toString()).toBe('income-category')
+  })
+
+  it('deve trocar "Receita" por "Despesa" (RN-0089)', async () => {
+    await transactionsRepository.create(
+      makeTransaction({ ownerId, type: TransactionType.Income, categoryId: new UniqueEntityID('income-category') }, new UniqueEntityID('income-1')),
+    )
+
+    const result = await sut.execute(request({ transactionId: 'income-1', type: TransactionType.Expense, categoryId: 'expense-category' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[1].type).toBe(TransactionType.Expense)
+  })
+
+  it('deve trocar o tipo mantendo a categoria "Ambas" (RN-0042)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, categoryId: new UniqueEntityID('both-category') }, new UniqueEntityID('both-1')))
+
+    const result = await sut.execute(request({ transactionId: 'both-1', type: TransactionType.Income }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[1].type).toBe(TransactionType.Income)
+  })
+
+  it('deve recusar a troca de tipo que deixa a categoria atual com natureza incompatível (RN-0042)', async () => {
+    const result = await sut.execute(request({ type: TransactionType.Income }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleCategoryNatureError)
+    }
+    expect(storedTransaction().type).toBe(TransactionType.Expense)
+  })
+
+  it('deve recusar a categoria de natureza incompatível com o tipo atual (RN-0042)', async () => {
+    const result = await sut.execute(request({ categoryId: 'income-category' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleCategoryNatureError)
+    }
+    expect(storedTransaction().categoryId?.toString()).toBe('expense-category')
+  })
+
+  it('deve recusar a troca para uma categoria arquivada, sem alterar a transação (RN-0188)', async () => {
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Antiga', archivedAt: ARCHIVED_AT }, new UniqueEntityID('archived-category')))
+
+    const result = await sut.execute(request({ categoryId: 'archived-category' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedCategoryError)
+    }
+    expect(storedTransaction().categoryId?.toString()).toBe('expense-category')
+  })
+
+  it('deve recusar a troca para a subcategoria não arquivada de uma categoria arquivada (RN-0189)', async () => {
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Antiga', archivedAt: ARCHIVED_AT }, new UniqueEntityID('archived-category')))
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Feira', parentId: new UniqueEntityID('archived-category') }, new UniqueEntityID('subcategory')))
+
+    const result = await sut.execute(request({ categoryId: 'subcategory' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedCategoryError)
+    }
+  })
+
+  it('deve alterar os demais dados da transação que já usa uma categoria arquivada (RN-0188)', async () => {
+    categoriesRepository.items[0].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request({ amount: Money.fromCents(100), type: TransactionType.Expense }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().amount.amountInCents).toBe(100)
+  })
+
+  it('deve aceitar a categoria arquivada que a transação já usa quando ela é informada de novo (RN-0188)', async () => {
+    categoriesRepository.items[0].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request({ categoryId: 'expense-category', description: 'Jantar' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().description).toBe('Jantar')
+  })
+
+  it('deve alterar o valor sem revalidar a categoria quando a categorização não muda', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, categoryId: new UniqueEntityID('missing-category') }, new UniqueEntityID('orphan-1')))
+
+    const result = await sut.execute(request({ transactionId: 'orphan-1', amount: Money.fromCents(100) }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[1].amount.amountInCents).toBe(100)
+  })
+
+  it('deve recusar a categoria informada para a "Transferência" (RN-0043)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, type: TransactionType.Transfer, categoryId: null }, new UniqueEntityID('transfer-1')))
+
+    const result = sut.execute(request({ transactionId: 'transfer-1', categoryId: 'both-category' }))
+
+    await expect(result).rejects.toThrow(InvariantError)
+    expect(transactionsRepository.items[1].categoryId).toBeNull()
+  })
+
+  it('deve recusar a troca do tipo para "Transferência" (RN-0089)', async () => {
+    const result = await sut.execute(request({ type: TransactionType.Transfer }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(TransactionTypeChangeNotAllowedError)
+    }
+    expect(storedTransaction().type).toBe(TransactionType.Expense)
+  })
+
+  it('deve recusar a troca do tipo de "Transferência" para "Despesa" (RN-0089)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, type: TransactionType.Transfer, categoryId: null }, new UniqueEntityID('transfer-1')))
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', type: TransactionType.Expense, categoryId: 'expense-category' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(TransactionTypeChangeNotAllowedError)
+    }
+    expect(transactionsRepository.items[1].type).toBe(TransactionType.Transfer)
+  })
+
+  it('deve alterar o valor da "Transferência" sem exigir categoria (RN-0043)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, type: TransactionType.Transfer, categoryId: null }, new UniqueEntityID('transfer-1')))
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', amount: Money.fromCents(100) }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[1].amount.amountInCents).toBe(100)
+  })
+
+  it('deve recusar a data futura na transação "Efetivada" (RN-0131)', async () => {
+    const result = await sut.execute(request({ date: LocalDate.parse('2026-12-18') }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(SettledTransactionWithFutureDateError)
+    }
+    expect(storedTransaction().date.toString()).toBe('2026-12-10')
+  })
+
+  it('deve aceitar a data de hoje na transação "Efetivada" (RN-0131)', async () => {
+    const result = await sut.execute(request({ date: LocalDate.parse('2026-12-17') }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().status).toBe(TransactionStatus.Settled)
+  })
+
+  it('deve considerar a data atual no fuso do usuário, e não em UTC (RN-0129, RN-0131)', async () => {
+    clock.setNow(new Date('2026-12-18T01:30:00Z'))
+
+    const result = await sut.execute(request({ date: LocalDate.parse('2026-12-18') }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(SettledTransactionWithFutureDateError)
+    }
+  })
+
+  it('deve aceitar a data futura na transação "Prevista", mantendo a situação (RN-0131)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, status: TransactionStatus.Planned }, new UniqueEntityID('planned-1')))
+
+    const result = await sut.execute(request({ transactionId: 'planned-1', date: LocalDate.parse('2027-01-05') }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[1].date.toString()).toBe('2027-01-05')
+    expect(transactionsRepository.items[1].status).toBe(TransactionStatus.Planned)
+  })
+
+  it('deve manter a origem da transação (RN-0156)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, origin: TransactionOrigin.Assistant }, new UniqueEntityID('assistant-1')))
+
+    await sut.execute(request({ transactionId: 'assistant-1', amount: Money.fromCents(100) }))
+
+    expect(transactionsRepository.items[1].origin).toBe(TransactionOrigin.Assistant)
+  })
+
+  it('deve responder ResourceNotFoundError quando a transação não existe', async () => {
+    const result = await sut.execute(request({ transactionId: 'missing-transaction' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+  })
+
+  it('deve responder como inexistente a transação de outro usuário, sem alterá-la (RN-0010, RN-0011)', async () => {
+    const result = await sut.execute(request({ ownerId: otherOwnerId.toString(), amount: Money.fromCents(1) }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+    expect(storedTransaction().amount.amountInCents).toBe(4590)
+  })
+
+  it('deve responder como inexistente a conta de outro usuário (RN-0010, RN-0011)', async () => {
+    await accountsRepository.create(makeAccount({ ownerId: otherOwnerId }, new UniqueEntityID('account-b')))
+
+    const result = await sut.execute(request({ accountId: 'account-b' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+    expect(storedTransaction().accountId.toString()).toBe('account-1')
+  })
+
+  it('deve responder ResourceNotFoundError quando a conta não existe', async () => {
+    const result = await sut.execute(request({ accountId: 'missing-account' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+  })
+
+  it('deve responder como inexistente a categoria de outro usuário (RN-0010, RN-0011)', async () => {
+    await categoriesRepository.create(makeCategory({ ownerId: otherOwnerId }, new UniqueEntityID('category-b')))
+
+    const result = await sut.execute(request({ categoryId: 'category-b' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+    expect(storedTransaction().categoryId?.toString()).toBe('expense-category')
+  })
+
+  it('deve responder ResourceNotFoundError quando a categoria não existe (RN-0042)', async () => {
+    const result = await sut.execute(request({ categoryId: 'missing-category' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+  })
+
+  it('deve responder ResourceNotFoundError quando o usuário não existe ao validar a data', async () => {
+    usersRepository.items.splice(0, 1)
+
+    const result = await sut.execute(request({ date: LocalDate.parse('2026-12-11') }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+  })
+})

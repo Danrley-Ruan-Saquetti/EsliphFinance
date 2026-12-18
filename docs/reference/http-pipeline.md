@@ -22,6 +22,7 @@
 | `GET /accounts` | `AccountController.list` | `200 { accounts }`, só as do usuário do token, por ordem de criação | não |
 | `GET /accounts/:accountId` | `AccountController.get` | `200 { account }`; `404` para conta inexistente ou de outro usuário; `422` para id que não é UUID | não |
 | `PATCH /accounts/:accountId` | `AccountController.update` | `200 { account }`; `404` para a conta ou o grupo novo; `409 ACCOUNT_NAME_ALREADY_IN_USE`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`; `422` para corpo inválido | não |
+| `GET /accounts/:accountId/balance` | `AccountController.getBalance` | `200 { balance, projectedBalance }`; `404` para conta inexistente ou de outro usuário; `422 ACCOUNT_WITHOUT_BALANCE` para conta de cartão; `422` para id que não é UUID | não |
 | `POST /debit-cards` | `DebitCardController.create` | `201 { debitCard }`; `404` para conta inexistente ou de outro usuário; `409 DEBIT_CARD_NAME_ALREADY_IN_USE`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` para conta de grupo "Cartão de Crédito"; `422` para corpo inválido | não |
 | `GET /debit-cards` | `DebitCardController.list` | `200 { debitCards }`, só os do usuário do token, por ordem de criação | não |
 | `GET /debit-cards/:debitCardId` | `DebitCardController.get` | `200 { debitCard }`; `404` para cartão inexistente ou de outro usuário; `422` para id que não é UUID | não |
@@ -38,7 +39,10 @@
 | `PATCH /tags/:tagId` | `TagController.edit` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio ou `tagId` que não é UUID | não |
 | `DELETE /tags/:tagId` | `TagController.delete` | `204`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
 | `POST /transactions` | `TransactionController.create` | `201 { transaction }`; `404` para conta ou categoria inexistente ou de outro usuário; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422 INVARIANT_VIOLATION` para valor zero ou negativo; `422` para corpo inválido ou tipo fora de `income` e `expense` | não |
+| `GET /transactions?from&to&accountId` | `TransactionController.list` | `200 { transactions }`, só as do usuário do token com data de `from` a `to`, em ordem de data; `404` para `accountId` inexistente ou de outro usuário; `422` sem o intervalo, com data fora de `AAAA-MM-DD` ou inexistente, com `to` anterior a `from` ou `accountId` que não é UUID | não |
 | `GET /transactions/:transactionId` | `TransactionController.get` | `200 { transaction }`; `404` para transação inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `PATCH /transactions/:transactionId` | `TransactionController.edit` | `200 { transaction }`; `404` para transação, conta ou categoria inexistente ou de outro usuário; `422 TRANSACTION_TYPE_CHANGE_NOT_ALLOWED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422 SETTLED_TRANSACTION_WITH_FUTURE_DATE`; `422 INVARIANT_VIOLATION` para valor zero ou negativo; `422` para corpo inválido, tipo fora de `income` e `expense` ou id que não é UUID | não |
+| `DELETE /transactions/:transactionId` | `TransactionController.delete` | `204`; `404` para transação inexistente ou de outro usuário; `422` para id que não é UUID | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 

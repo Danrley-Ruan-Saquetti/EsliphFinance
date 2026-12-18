@@ -136,6 +136,14 @@ describe('LocalDate', () => {
     expect(() => LocalDate.parse('0001-01-01').addMonths(-1)).toThrow(InvariantError)
   })
 
+  it('deve devolver o último dia do mês da data', () => {
+    expect(LocalDate.parse('2026-12-17').endOfMonth().toString()).toBe('2026-12-31')
+    expect(LocalDate.parse('2026-04-01').endOfMonth().toString()).toBe('2026-04-30')
+    expect(LocalDate.parse('2026-02-10').endOfMonth().toString()).toBe('2026-02-28')
+    expect(LocalDate.parse('2028-02-10').endOfMonth().toString()).toBe('2028-02-29')
+    expect(LocalDate.parse('2026-01-31').endOfMonth().toString()).toBe('2026-01-31')
+  })
+
   it('deve comparar duas datas pela ordem do calendário', () => {
     const sut = LocalDate.parse('2026-12-04')
 

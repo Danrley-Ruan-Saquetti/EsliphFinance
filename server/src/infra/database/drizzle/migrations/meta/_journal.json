@@ -68,8 +68,15 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1797596645288,
-      "tag": "0009_create_debit_cards",
+      "when": 1797595778632,
+      "tag": "0009_add_transactions_account_id_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797599388367,
+      "tag": "0010_create_debit_cards",
       "breakpoints": true
     }
   ]

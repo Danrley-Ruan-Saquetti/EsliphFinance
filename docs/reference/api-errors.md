@@ -65,11 +65,15 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `CREDIT_CARD_TERMS_REQUIRED` | 422 | `CreditCardTermsRequiredError`, no `CreateAccountUseCase` |
 | `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase`, e no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` pela conta vinculada de grupo "Cartão de Crédito" |
 | `DEBIT_CARD_NAME_ALREADY_IN_USE` | 409 | `DebitCardNameAlreadyInUseError`, no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` |
+| `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
-| `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase`, no `UpdateCategoryUseCase` e no `CreateTransactionUseCase` |
+| `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase`, no `UpdateCategoryUseCase`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
+| `ARCHIVED_CATEGORY` | 422 | `ArchivedCategoryError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
 | `TAG_NAME_ALREADY_IN_USE` | 409 | `TagNameAlreadyInUseError`, no `CreateTagUseCase` e no `EditTagUseCase` |
 | `TRANSACTION_STATUS_CONFLICT` | 409 | Nenhum código nesta versão |
+| `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | 422 | `TransactionTypeChangeNotAllowedError`, no `EditTransactionUseCase` |
+| `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | 422 | `SettledTransactionWithFutureDateError`, no `EditTransactionUseCase` |
 
 ## Classes de erro
 
@@ -90,8 +94,12 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `CreditCardTermsRequiredError` | `src/domain/account/application/use-cases/errors/credit-card-terms-required-error.ts` | `CREDIT_CARD_TERMS_REQUIRED` | `A conta de cartão de crédito exige o limite, o dia de fechamento e o dia de vencimento` |
 | `IncompatibleAccountGroupTypeError` | `src/domain/account/application/use-cases/errors/incompatible-account-group-type-error.ts` | `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | `O dado informado não é compatível com o tipo do grupo da conta` |
 | `DebitCardNameAlreadyInUseError` | `src/domain/account/application/use-cases/errors/debit-card-name-already-in-use-error.ts` | `DEBIT_CARD_NAME_ALREADY_IN_USE` | `Já existe um cartão de débito com este nome` |
+| `AccountWithoutBalanceError` | `src/domain/account/application/use-cases/errors/account-without-balance-error.ts` | `ACCOUNT_WITHOUT_BALANCE` | `A conta de cartão de crédito não possui saldo, e sim limite e faturas` |
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |
 | `IncompatibleCategoryNatureError` | `src/domain/category/application/use-cases/errors/incompatible-category-nature-error.ts` | `INCOMPATIBLE_CATEGORY_NATURE` | `A natureza da subcategoria deve ser igual à da categoria à qual está vinculada` |
+| `ArchivedCategoryError` | `src/domain/category/application/use-cases/errors/archived-category-error.ts` | `ARCHIVED_CATEGORY` | `A categoria arquivada não pode ser usada na transação` |
 | `TagNameAlreadyInUseError` | `src/domain/tag/application/use-cases/errors/tag-name-already-in-use-error.ts` | `TAG_NAME_ALREADY_IN_USE` | `Já existe uma tag com este nome` |
+| `TransactionTypeChangeNotAllowedError` | `src/domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error.ts` | `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | `O tipo da transação não pode ser alterado de ou para transferência; exclua a transação e crie um novo lançamento` |
+| `SettledTransactionWithFutureDateError` | `src/domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error.ts` | `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | `A transação efetivada não pode ter data futura` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |

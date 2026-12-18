@@ -1,5 +1,5 @@
 {
-  "id": "24adca9a-b8dd-46ce-ae04-c7079e213a85",
+  "id": "59a9f7e5-db49-448e-8e0f-9d8eabe2b0a2",
   "prevId": "862b8200-43af-4d7d-93f8-12ebebe22021",
   "version": "7",
   "dialect": "postgresql",
@@ -621,113 +621,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.debit_cards": {
-      "name": "debit_cards",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "debit_cards_account_id_index": {
-          "name": "debit_cards_account_id_index",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "debit_cards_owner_id_lower_name_unique": {
-          "name": "debit_cards_owner_id_lower_name_unique",
-          "columns": [
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "debit_cards_owner_id_users_id_fk": {
-          "name": "debit_cards_owner_id_users_id_fk",
-          "tableFrom": "debit_cards",
-          "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "debit_cards_account_id_accounts_id_fk": {
-          "name": "debit_cards_account_id_accounts_id_fk",
-          "tableFrom": "debit_cards",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.transactions": {
       "name": "transactions",
       "schema": "",
@@ -802,7 +695,23 @@
           "notNull": true
         }
       },
-      "indexes": {},
+      "indexes": {
+        "transactions_account_id_index": {
+          "name": "transactions_account_id_index",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "transactions_owner_id_users_id_fk": {
           "name": "transactions_owner_id_users_id_fk",
