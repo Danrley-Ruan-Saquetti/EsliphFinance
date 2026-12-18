@@ -16,7 +16,7 @@
 
 ```
 src/
-  app.module.ts                  # módulo raiz: EnvModule, DatabaseModule, HttpModule
+  app.module.ts                  # módulo raiz: ClsModule (transação), EnvModule, DatabaseModule, HttpModule
   main.ts                        # bootstrap: shutdown hooks e listen na PORT
   core/                          # blocos de construção, sem framework
     entities/                    #   Entity, AggregateRoot, UniqueEntityID
@@ -26,15 +26,19 @@ src/
     value-objects/               #   ValueObject, Money, LocalDate, TimeZone
     clock.ts                     #   Clock, porta do relógio
     either.ts                    #   Either, left, right
+    unit-of-work.ts              #   UnitOfWork, porta da operação atômica entre repositórios
     use-case.ts                  #   UseCase
   infra/
     auth/                        # JwtAuthGuard, @Public(), @CurrentUser(), UnauthenticatedError
     clock/                       # SystemClock e ClockModule, que liga a porta Clock
     cryptography/                # BcryptHasher, JwtAccessTokenSigner, CryptoRefreshTokenGenerator e o CryptographyModule
     database/
-      database.module.ts         # provê e exporta o DrizzleService
+      database.module.ts         # provê e exporta o DrizzleService, o DRIZZLE_CLIENT, a UnitOfWork e os repositórios
       drizzle/
         drizzle.service.ts       #   pool pg e instância do Drizzle
+        drizzle-transactional-adapter.ts  # token DRIZZLE_CLIENT e alias DrizzleTransactionalAdapter
+        drizzle-unit-of-work.ts  #   DrizzleUnitOfWork, sobre o TransactionHost
+      in-memory/                 #   InMemory<Agregado>Repository e InMemoryUnitOfWork, só para testes
         schemas/                 #   tabelas Drizzle; index.ts exporta todas
         migrations/              #   SQL gerado pelo Drizzle Kit e meta/_journal.json
     env/                         # envSchema, validateEnv, EnvService, EnvModule
@@ -65,7 +69,7 @@ Contextos de domínio em `src/domain/`:
 test/
   database/clean-database.ts     # trunca as tabelas do barril de schemas
   factories/                     # make-<coisa>.ts
-  fakes/                         # implementações fake de portas que não são repositório (FakeClock, FakeHasher, FakeAccessTokenSigner, FakeRefreshTokenGenerator)
+  fakes/                         # implementações fake de portas que não são repositório (FakeClock, FakeHasher, FakeAccessTokenSigner, FakeRefreshTokenGenerator, FakeTransactionHost)
   units/                         # espelha src/; coletado por vitest.config.js
   e2e/                           # espelha src/; coletado por vitest.config.e2e.js
 ```
