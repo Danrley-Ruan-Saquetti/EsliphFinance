@@ -106,6 +106,7 @@ Estende `ValueObject<{ year: number; month: number; day: number }>`. Imutável. 
 | `year`, `month`, `day` | Os componentes; `month` e `day` começam em 1 |
 | `addDays(n)` | Nova data `n` dias depois (antes, se negativo); lança `InvariantError` se `n` não for inteiro |
 | `addMonths(n)` | Nova data `n` meses depois (antes, se negativo), com o dia ajustado para o último dia do mês de destino quando ele não existir (`2026-01-31 + 1 → 2026-02-28`); lança `InvariantError` se `n` não for inteiro |
+| `endOfMonth()` | O último dia do mês da data (`2026-02-10 → 2026-02-28`, `2028-02-10 → 2028-02-29`) |
 | `isBefore(other)`, `isAfter(other)` | Ordem do calendário; a mesma data não é antes nem depois |
 | `toString()` | `AAAA-MM-DD`, com zeros à esquerda |
 

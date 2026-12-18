@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common'
-import { eq } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 
-import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { AccountTransactionTotals, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
 import { DrizzleTransactionMapper } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
 import { transactions } from '@infra/database/drizzle/schemas'
+
+const signedAmount = sql`case when ${transactions.type} = 'income' then ${transactions.amount} else -${transactions.amount} end`
 
 @Injectable()
 export class DrizzleTransactionsRepository extends TransactionsRepository {
@@ -21,5 +25,17 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     const [record] = await this.drizzle.db.select().from(transactions).where(eq(transactions.id, id))
 
     return record ? DrizzleTransactionMapper.toDomain(record) : null
+  }
+
+  async sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {
+    const [totals] = await this.drizzle.db
+      .select({
+        settled: sql<number>`coalesce(sum(${signedAmount}) filter (where ${transactions.status} = 'settled'), 0)::bigint`.mapWith(Number),
+        plannedUntil: sql<number>`coalesce(sum(${signedAmount}) filter (where ${transactions.status} = 'planned' and ${transactions.date} <= ${plannedUntil.toString()}), 0)::bigint`.mapWith(Number),
+      })
+      .from(transactions)
+      .where(and(eq(transactions.accountId, accountId), inArray(transactions.type, ['income', 'expense'])))
+
+    return { settled: Money.fromCents(totals.settled), plannedUntil: Money.fromCents(totals.plannedUntil) }
   }
 }

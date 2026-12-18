@@ -1,8 +1,8 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0008 · RNF-0004 · RN-0010 · RN-0011 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0155 · RN-0156
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RNF-0004 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0050 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0205
 
-A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação e a consulta de _Transações_ de "Receita" e "Despesa". A listagem, a edição, a exclusão, a efetivação, a reversão e a _Transferência_ entram nas tasks seguintes do épico.
+A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação e a consulta de _Transações_ de "Receita" e "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas. A listagem, a edição, a exclusão, a efetivação, a reversão e a _Transferência_ entram nas tasks seguintes do épico.
 
 ## Modelo
 
@@ -61,9 +61,30 @@ A data futura nunca nasce `settled`, com ou sem a preferência (RN-0131). Por is
 
 `GET /transactions/:transactionId` devolve uma _Transação_. A de outro usuário responde `404`, como a inexistente (RN-0011, ADR-0007). O id que não é UUID responde `422` antes de chegar ao caso de uso. O `TransactionPresenter` não expõe o dono, devolve o valor como `{ amountInCents, formatted }` e a data como `AAAA-MM-DD`.
 
+## Saldo da Conta
+
+`GET /accounts/:accountId/balance` devolve `{ balance, projectedBalance }`, os dois no formato do `MoneyPresenter`. A rota fica no `AccountController`, porque o recurso é a _Conta_, mas o `GetAccountBalanceUseCase` mora neste contexto: o saldo sai das _Transações_, e o contexto de transações já depende do de contas, nunca o contrário.
+
+| Valor | Cálculo |
+| ----- | ------- |
+| `balance` | **saldo inicial** + "Receitas" "Efetivadas" − "Despesas" "Efetivadas" (RN-0021, RN-0050) |
+| `projectedBalance` | `balance` + "Receitas" "Previstas" − "Despesas" "Previstas" com **data** até o fim do mês corrente (RN-0050, RN-0205) |
+
+O fim do mês corrente é o de `clock.today(user.timeZone).endOfMonth()`, então o mês vira na meia-noite do fuso do _Usuário_, e não na de UTC (RN-0129). A "Prevista" com data passada, que a preferência `createPastTransactionsAsPlanned` cria, entra no projetado, porque a data dela também é anterior ao fim do mês. O saldo pode ser negativo (RN-0136): `Money` aceita centavos negativos, e nada no cálculo os recusa.
+
+| Situação | Resposta |
+| -------- | -------- |
+| _Conta_ de grupo "Cartão de Crédito" | `422 ACCOUNT_WITHOUT_BALANCE` (RN-0022) |
+| _Conta_ inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| `accountId` que não é UUID | `422 VALIDATION_FAILED` |
+
+A _Conta_ de cartão responde erro, e não `balance: null`, porque a rota existe só para o saldo: pedir o saldo do cartão é pedir algo que a regra diz não existir, e o `422` deixa isso explícito para o cliente. O `AccountPresenter`, que mostra a _Conta_ inteira, segue com `initialBalance: null` no cartão.
+
+A soma é feita no banco, numa consulta só: a porta `TransactionsRepository.sumSignedAmountsByAccountId(accountId, plannedUntil)` devolve `{ settled, plannedUntil }`, as somas assinadas ("Receita" positiva, "Despesa" negativa) das "Efetivadas" e das "Previstas" até a data. O Drizzle usa `sum(...) filter (where ...)` sobre a expressão `case` do sinal, e o in-memory percorre a lista. Carregar as _Transações_ para somar na aplicação custaria uma linha transferida por lançamento, a cada consulta de saldo. A _Transferência_ fica fora das duas somas: o sinal dela depende de qual ponta é a _Conta_, e ela entra na T23.
+
 ## Persistência
 
-A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_. As chaves estrangeiras apontam para `users`, `accounts` e `categories`.
+A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_. As chaves estrangeiras apontam para `users`, `accounts` e `categories`. O índice `transactions_account_id_index`, em `account_id`, atende à soma do saldo, que filtra as _Transações_ de uma _Conta_.
 
 ## O que ainda não existe
 
@@ -71,3 +92,4 @@ A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo
 - O **cartão de débito** da "Despesa" (RN-0102), as _Tags_ (RN-0037) e os **anexos** (RN-0051).
 - A atribuição do lançamento em _Conta_ de cartão à _Fatura_, que entra na T28.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
+- No saldo (RN-0021): os _Estornos_ (T27), os **pagamentos** de _Fatura_ (T30), os **ajustes de saldo** (T42) e a _Transferência_ (T23).

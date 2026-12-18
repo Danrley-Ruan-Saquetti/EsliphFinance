@@ -26,6 +26,7 @@ import { GetTagUseCase } from '@domain/tag/application/use-cases/get-tag'
 import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
+import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
@@ -241,6 +242,12 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: GetTransactionUseCase,
       useFactory: (transactionsRepository: TransactionsRepository) => new GetTransactionUseCase(transactionsRepository),
       inject: [TransactionsRepository],
+    },
+    {
+      provide: GetAccountBalanceUseCase,
+      useFactory: (transactionsRepository: TransactionsRepository, accountsRepository: AccountsRepository, usersRepository: UsersRepository, clock: Clock) =>
+        new GetAccountBalanceUseCase(transactionsRepository, accountsRepository, usersRepository, clock),
+      inject: [TransactionsRepository, AccountsRepository, UsersRepository, Clock],
     },
   ],
 })

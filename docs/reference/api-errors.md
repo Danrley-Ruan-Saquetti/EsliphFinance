@@ -64,6 +64,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `ACCOUNT_NAME_ALREADY_IN_USE` | 409 | `AccountNameAlreadyInUseError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase` |
 | `CREDIT_CARD_TERMS_REQUIRED` | 422 | `CreditCardTermsRequiredError`, no `CreateAccountUseCase` |
 | `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase` |
+| `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase`, no `UpdateCategoryUseCase` e no `CreateTransactionUseCase` |
@@ -88,6 +89,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `AccountNameAlreadyInUseError` | `src/domain/account/application/use-cases/errors/account-name-already-in-use-error.ts` | `ACCOUNT_NAME_ALREADY_IN_USE` | `Já existe uma conta com este nome` |
 | `CreditCardTermsRequiredError` | `src/domain/account/application/use-cases/errors/credit-card-terms-required-error.ts` | `CREDIT_CARD_TERMS_REQUIRED` | `A conta de cartão de crédito exige o limite, o dia de fechamento e o dia de vencimento` |
 | `IncompatibleAccountGroupTypeError` | `src/domain/account/application/use-cases/errors/incompatible-account-group-type-error.ts` | `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | `O dado informado não é compatível com o tipo do grupo da conta` |
+| `AccountWithoutBalanceError` | `src/domain/account/application/use-cases/errors/account-without-balance-error.ts` | `ACCOUNT_WITHOUT_BALANCE` | `A conta de cartão de crédito não possui saldo, e sim limite e faturas` |
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |
 | `IncompatibleCategoryNatureError` | `src/domain/category/application/use-cases/errors/incompatible-category-nature-error.ts` | `INCOMPATIBLE_CATEGORY_NATURE` | `A natureza da subcategoria deve ser igual à da categoria à qual está vinculada` |

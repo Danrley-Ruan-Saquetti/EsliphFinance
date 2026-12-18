@@ -201,4 +201,56 @@ describe('AccountController (e2e)', () => {
       expect(response.statusCode).toBe(404)
     })
   })
+
+  describe('Get account balance', () => {
+    beforeAll(resetData)
+
+    function getBalance(accountId: string, token = accessToken) {
+      return request(app.getHttpServer()).get(`/accounts/${accountId}/balance`).set('authorization', `Bearer ${token}`)
+    }
+
+    async function postTransaction(body: object): Promise<void> {
+      await request(app.getHttpServer()).post('/transactions').set('authorization', `Bearer ${accessToken}`).send(body)
+    }
+
+    it('GET /accounts/:accountId/balance responde o saldo com as "Efetivadas" e o projetado com as "Previstas" até o fim do mês', async () => {
+      const account = await postAccount({ groupId: defaultGroupId, name: 'Nubank', icon: 'bank', color: '#8a05be', initialBalance: 10000 })
+      const category = await request(app.getHttpServer())
+        .post('/categories')
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Diversos', nature: 'both', icon: 'tag', color: '#ff8800' })
+      const transaction = { accountId: account.body.account.id, categoryId: category.body.category.id }
+
+      await postTransaction({ ...transaction, type: 'income', amount: 5000, date: '2020-01-15' })
+      await postTransaction({ ...transaction, type: 'expense', amount: 1500, date: '2020-01-16' })
+      await postTransaction({ ...transaction, type: 'income', amount: 99900, date: '2099-01-01' })
+      await request(app.getHttpServer()).patch('/me').set('authorization', `Bearer ${accessToken}`).send({ createPastTransactionsAsPlanned: true })
+      await postTransaction({ ...transaction, type: 'expense', amount: 700, date: '2020-01-17' })
+
+      const response = await getBalance(account.body.account.id)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toEqual({
+        balance: { amountInCents: 13500, formatted: '135.00' },
+        projectedBalance: { amountInCents: 12800, formatted: '128.00' },
+      })
+    })
+
+    it('GET /accounts/:accountId/balance responde 422 para a conta de cartão', async () => {
+      const account = await postAccount({ groupId: creditCardGroupId, name: 'Visa', icon: 'card', color: '#000000', limit: 500000, closingDay: 1, dueDay: 10 })
+
+      const response = await getBalance(account.body.account.id)
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('ACCOUNT_WITHOUT_BALANCE')
+    })
+
+    it('GET /accounts/:accountId/balance responde 404 para a conta de outro usuário', async () => {
+      const accountId = await createAccount('Itaú')
+
+      const response = await getBalance(accountId, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
 })
