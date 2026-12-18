@@ -1,8 +1,8 @@
-# Grupos de Contas e Contas
+# Grupos de Contas, Contas e Cartões de Débito
 
-> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0085 · RN-0137 · RN-0138 · RN-0180 · RN-0183 · RN-0185 · RN-0186
+> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RF-0005 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0026 · RN-0027 · RN-0085 · RN-0137 · RN-0138 · RN-0139 · RN-0180 · RN-0183 · RN-0185 · RN-0186
 
-O _Grupo de Contas_ define a natureza operacional das _Contas_ que ficam nele: com saldo, no tipo "Padrão", ou com limite e _Faturas_, no tipo "Cartão de Crédito" (RN-0015). Este contexto guarda o grupo (nome, tipo e dono) e as _Contas_ que ficam nele.
+O _Grupo de Contas_ define a natureza operacional das _Contas_ que ficam nele: com saldo, no tipo "Padrão", ou com limite e _Faturas_, no tipo "Cartão de Crédito" (RN-0015). Este contexto guarda o grupo (nome, tipo e dono), as _Contas_ que ficam nele e os _Cartões de Débito_ vinculados a elas.
 
 ## Tipo
 
@@ -79,3 +79,35 @@ O `groupId` move a _Conta_ para outro grupo do mesmo usuário. A troca para um g
 O `AccountPresenter` não expõe o dono. `initialBalance` sai no formato do `MoneyPresenter` na _Conta_ "Padrão" e `null` na de cartão; `creditCard` sai com `limit`, `closingDay` e `dueDay` na _Conta_ de cartão e `null` na "Padrão". A _Conta_ de cartão não expõe **saldo** (RN-0022). O **saldo** calculado da "Padrão" (RN-0021) não sai aqui: ele depende das _Transações_ e tem rota própria, `GET /accounts/:accountId/balance`, descrita em [Transações](transaction.md#saldo-da-conta).
 
 Exclusão e arquivamento (RN-0024, RN-0025) não fazem parte desta entrega.
+
+## Cartões de Débito
+
+O _Cartão de Débito_ é um meio de pagamento vinculado a uma _Conta_ de grupo "Padrão", e não uma _Conta_ (RN-0026): não tem saldo, ícone nem cor, só o **nome** e a **conta vinculada** (RN-0027). O uso do cartão numa _Transação_ afeta o saldo da conta vinculada (RN-0028), e esse vínculo entra com a T24.
+
+### Modelo
+
+A entidade `DebitCard` guarda o dono, o `accountId` da conta vinculada e o nome, e lança `InvariantError` para o nome vazio. Ela fica no contexto de contas porque só existe pendurada numa _Conta_. A tabela `debit_cards` tem a chave estrangeira `account_id` para `accounts` e o índice `debit_cards_account_id_index`, que vai servir à checagem de vínculo na exclusão da _Conta_ (RN-0024, T46).
+
+### Cadastro e edição
+
+`POST /debit-cards` recebe `accountId` e `name`, obrigatórios. `PATCH /debit-cards/:debitCardId` aceita os dois, opcionais, e o ausente fica como está: a edição troca o nome, a conta vinculada ou os dois.
+
+A conta vinculada passa pela função `findLinkableAccount`, a mesma no cadastro e na edição:
+
+| Situação | Resposta |
+| -------- | -------- |
+| Conta inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Conta de grupo "Cartão de Crédito" | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0026) |
+| `accountId` que não é UUID, ou nome vazio | `422 VALIDATION_FAILED` |
+
+O tipo da conta vem de `account.groupType`, derivado dos dados que ela guarda. Ele não muda depois do cadastro, porque a _Conta_ não troca de grupo para outro tipo (RN-0186) e o grupo com _Contas_ não troca de tipo (RN-0085); por isso a conta vinculada continua de grupo "Padrão" enquanto o cartão existir.
+
+O nome é único entre os _Cartões de Débito_ do usuário, sem distinguir maiúsculas (RN-0139), e o repetido responde `409 DEBIT_CARD_NAME_ALREADY_IN_USE`. A unicidade não se cruza com as _Contas_: um cartão pode ter o nome de uma _Conta_. A comparação segue a das _Contas_: `lower()` no Drizzle, `toLowerCase()` no in-memory, e o índice único `debit_cards_owner_id_lower_name_unique` em `(owner_id, lower(name))` para os cadastros simultâneos, que nesse caso respondem 500.
+
+A edição valida tudo antes de alterar a entidade, então um erro não deixa o cartão alterado pela metade. A troca da conta vinculada é livre enquanto não existem _Transações_ com cartão; quando a T24 ligar as _Transações_ ao cartão, a troca com histórico pede uma regra.
+
+### Consulta e listagem
+
+`GET /debit-cards` lista os cartões do usuário do token por ordem de criação, com o id como desempate, e `GET /debit-cards/:debitCardId` devolve um. O cartão de outro usuário responde `404`, como o inexistente (RN-0011, ADR-0007). O `DebitCardPresenter` expõe `id`, `accountId`, `name` e `createdAt`, sem o dono.
+
+Exclusão e arquivamento (RN-0103, RN-0104, RN-0105) não fazem parte desta entrega.

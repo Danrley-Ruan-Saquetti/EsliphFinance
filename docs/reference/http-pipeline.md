@@ -23,6 +23,10 @@
 | `GET /accounts/:accountId` | `AccountController.get` | `200 { account }`; `404` para conta inexistente ou de outro usuário; `422` para id que não é UUID | não |
 | `PATCH /accounts/:accountId` | `AccountController.update` | `200 { account }`; `404` para a conta ou o grupo novo; `409 ACCOUNT_NAME_ALREADY_IN_USE`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`; `422` para corpo inválido | não |
 | `GET /accounts/:accountId/balance` | `AccountController.getBalance` | `200 { balance, projectedBalance }`; `404` para conta inexistente ou de outro usuário; `422 ACCOUNT_WITHOUT_BALANCE` para conta de cartão; `422` para id que não é UUID | não |
+| `POST /debit-cards` | `DebitCardController.create` | `201 { debitCard }`; `404` para conta inexistente ou de outro usuário; `409 DEBIT_CARD_NAME_ALREADY_IN_USE`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` para conta de grupo "Cartão de Crédito"; `422` para corpo inválido | não |
+| `GET /debit-cards` | `DebitCardController.list` | `200 { debitCards }`, só os do usuário do token, por ordem de criação | não |
+| `GET /debit-cards/:debitCardId` | `DebitCardController.get` | `200 { debitCard }`; `404` para cartão inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `PATCH /debit-cards/:debitCardId` | `DebitCardController.update` | `200 { debitCard }`; `404` para o cartão ou a conta nova; `409 DEBIT_CARD_NAME_ALREADY_IN_USE`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`; `422` para corpo inválido | não |
 | `POST /categories` | `CategoryController.create` | `201 { category }`; `404 RESOURCE_NOT_FOUND` para categoria pai inexistente ou de outro usuário; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
 | `GET /categories` | `CategoryController.list` | `200 { categories }`, em ordem de criação | não |
 | `GET /categories/:categoryId` | `CategoryController.get` | `200 { category }`; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |

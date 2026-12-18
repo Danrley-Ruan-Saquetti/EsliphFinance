@@ -4,15 +4,20 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core'
 import { Clock } from '@core/clock'
 import { AccountGroupsRepository } from '@domain/account/application/repositories/account-groups-repository'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
+import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
 import { CreateAccountGroupUseCase } from '@domain/account/application/use-cases/create-account-group'
+import { CreateDebitCardUseCase } from '@domain/account/application/use-cases/create-debit-card'
 import { DeleteAccountGroupUseCase } from '@domain/account/application/use-cases/delete-account-group'
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { GetAccountGroupUseCase } from '@domain/account/application/use-cases/get-account-group'
+import { GetDebitCardUseCase } from '@domain/account/application/use-cases/get-debit-card'
 import { ListAccountGroupsUseCase } from '@domain/account/application/use-cases/list-account-groups'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
+import { ListDebitCardsUseCase } from '@domain/account/application/use-cases/list-debit-cards'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
+import { UpdateDebitCardUseCase } from '@domain/account/application/use-cases/update-debit-card'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
@@ -53,6 +58,7 @@ import { EnvService } from '@infra/env/env.service'
 import { AccountGroupController } from '@infra/http/controllers/account-group.controller'
 import { AccountController } from '@infra/http/controllers/account.controller'
 import { CategoryController } from '@infra/http/controllers/category.controller'
+import { DebitCardController } from '@infra/http/controllers/debit-card.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { SessionController } from '@infra/http/controllers/session.controller'
 import { TagController } from '@infra/http/controllers/tag.controller'
@@ -72,6 +78,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     SessionController,
     AccountGroupController,
     AccountController,
+    DebitCardController,
     CategoryController,
     TagController,
     TransactionController,
@@ -186,6 +193,28 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       useFactory: (accountsRepository: AccountsRepository, accountGroupsRepository: AccountGroupsRepository) =>
         new UpdateAccountUseCase(accountsRepository, accountGroupsRepository),
       inject: [AccountsRepository, AccountGroupsRepository],
+    },
+    {
+      provide: CreateDebitCardUseCase,
+      useFactory: (debitCardsRepository: DebitCardsRepository, accountsRepository: AccountsRepository) =>
+        new CreateDebitCardUseCase(debitCardsRepository, accountsRepository),
+      inject: [DebitCardsRepository, AccountsRepository],
+    },
+    {
+      provide: ListDebitCardsUseCase,
+      useFactory: (debitCardsRepository: DebitCardsRepository) => new ListDebitCardsUseCase(debitCardsRepository),
+      inject: [DebitCardsRepository],
+    },
+    {
+      provide: GetDebitCardUseCase,
+      useFactory: (debitCardsRepository: DebitCardsRepository) => new GetDebitCardUseCase(debitCardsRepository),
+      inject: [DebitCardsRepository],
+    },
+    {
+      provide: UpdateDebitCardUseCase,
+      useFactory: (debitCardsRepository: DebitCardsRepository, accountsRepository: AccountsRepository) =>
+        new UpdateDebitCardUseCase(debitCardsRepository, accountsRepository),
+      inject: [DebitCardsRepository, AccountsRepository],
     },
     {
       provide: CreateCategoryUseCase,
