@@ -1,0 +1,79 @@
+import { Clock } from '@core/clock'
+import { Either, left, right } from '@core/either'
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { UseCase } from '@core/use-case'
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
+import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
+import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
+import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
+import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { UsersRepository } from '@domain/user/application/repositories/users-repository'
+
+export interface CreateTransactionRequest {
+  ownerId: string
+  accountId: string
+  categoryId: string
+  type: TransactionType.Income | TransactionType.Expense
+  amount: Money
+  description?: string
+  date: LocalDate
+}
+
+type CreateTransactionError = ResourceNotFoundError | IncompatibleCategoryNatureError
+
+export type CreateTransactionResponse = Either<CreateTransactionError, { transaction: Transaction }>
+
+export class CreateTransactionUseCase implements UseCase<CreateTransactionRequest, CreateTransactionResponse> {
+  constructor(
+    private readonly transactionsRepository: TransactionsRepository,
+    private readonly accountsRepository: AccountsRepository,
+    private readonly categoriesRepository: CategoriesRepository,
+    private readonly usersRepository: UsersRepository,
+    private readonly clock: Clock,
+  ) {}
+
+  async execute({ ownerId, accountId, categoryId, type, amount, description, date }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
+    const user = await this.usersRepository.findById(ownerId)
+
+    if (!user || user.isDeleted()) {
+      return left(new ResourceNotFoundError('Usuário não encontrado'))
+    }
+
+    const account = await this.accountsRepository.findById(accountId)
+
+    if (!account || !account.isOwnedBy(ownerId)) {
+      return left(new ResourceNotFoundError('Conta não encontrada'))
+    }
+
+    const category = await this.categoriesRepository.findById(categoryId)
+
+    if (!category || !category.isOwnedBy(ownerId)) {
+      return left(new ResourceNotFoundError('Categoria não encontrada'))
+    }
+    if (!Transaction.isCategoryNatureCompatible(type, category.nature)) {
+      return left(new IncompatibleCategoryNatureError('A natureza da categoria deve ser compatível com o tipo da transação'))
+    }
+
+    const today = this.clock.today(user.timeZone)
+    const transaction = Transaction.create({
+      ownerId: new UniqueEntityID(ownerId),
+      accountId: account.id,
+      categoryId: category.id,
+      type,
+      amount,
+      description: description ?? null,
+      date,
+      status: Transaction.statusOnCreation(date, today, user.createPastTransactionsAsPlanned),
+      origin: TransactionOrigin.Manual,
+    })
+
+    await this.transactionsRepository.create(transaction)
+
+    return right({ transaction })
+  }
+}

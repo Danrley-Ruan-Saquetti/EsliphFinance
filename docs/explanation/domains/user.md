@@ -53,7 +53,7 @@ O token vencido não é apagado do banco quando ninguém o usa. A limpeza das li
 
 O fuso horário decide o "hoje" das regras (RN-0129): `Clock.today(user.timeZone)`. Trocar o fuso muda a data atual a partir da requisição seguinte.
 
-A preferência `createPastTransactionsAsPlanned` nasce desligada. Ligada, as _Transações_ com data igual ou anterior à atual nascem "Prevista" (RN-0130). Desligada, vale a RN-0049. O contexto de _Transações_ ainda não existe, então hoje a preferência só é guardada.
+A preferência `createPastTransactionsAsPlanned` nasce desligada. Ligada, as _Transações_ com data igual ou anterior à atual nascem "Prevista" (RN-0130). Desligada, vale a RN-0049. O `CreateTransactionUseCase` lê a preferência ao decidir a situação inicial. Ver [Transações](transaction.md#situação-inicial).
 
 O e-mail não é alterável (RN-0178): o `PATCH /me` não aceita o campo `email`, e o schema descarta o que chegar.
 

@@ -1,0 +1,88 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
+import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
+import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
+import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
+import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
+import { TransactionController } from '@infra/http/controllers/transaction.controller'
+import { makeAccount } from '@tests/factories/make-account'
+import { makeCategory } from '@tests/factories/make-category'
+import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeUser } from '@tests/factories/make-user'
+import { FakeClock } from '@tests/fakes/fake-clock'
+
+const ownerA = new UniqueEntityID('owner-a')
+
+let transactionsRepository: InMemoryTransactionsRepository
+let sut: TransactionController
+
+describe('TransactionController', () => {
+  beforeEach(async () => {
+    const accountsRepository = new InMemoryAccountsRepository()
+    const categoriesRepository = new InMemoryCategoriesRepository()
+    const usersRepository = new InMemoryUsersRepository()
+    const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
+
+    transactionsRepository = new InMemoryTransactionsRepository()
+    sut = new TransactionController(
+      new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, usersRepository, clock),
+      new GetTransactionUseCase(transactionsRepository),
+    )
+
+    await usersRepository.create(makeUser({}, ownerA))
+    await accountsRepository.create(makeAccount({ ownerId: ownerA }, new UniqueEntityID('account-1')))
+    await categoriesRepository.create(makeCategory({ ownerId: ownerA, nature: CategoryNature.Expense }, new UniqueEntityID('category-1')))
+  })
+
+  describe('create', () => {
+    const body = {
+      accountId: 'account-1',
+      categoryId: 'category-1',
+      type: TransactionType.Expense,
+      amount: Money.fromCents(4590),
+      date: LocalDate.parse('2026-12-10'),
+    } as const
+
+    it('deve responder a transação criada para o usuário do token (RN-0010)', async () => {
+      const response = await sut.create(body, { id: 'owner-a' })
+
+      expect(response.transaction).toMatchObject({
+        accountId: 'account-1',
+        type: 'expense',
+        amount: { amountInCents: 4590 },
+        status: 'settled',
+        origin: 'manual',
+      })
+      expect(transactionsRepository.items[0].ownerId.toString()).toBe('owner-a')
+    })
+
+    it('deve lançar o erro do caso de uso quando a natureza da categoria é incompatível (RN-0042)', async () => {
+      await expect(sut.create({ ...body, type: TransactionType.Income }, { id: 'owner-a' })).rejects.toBeInstanceOf(IncompatibleCategoryNatureError)
+    })
+  })
+
+  describe('get', () => {
+    beforeEach(async () => {
+      await transactionsRepository.create(makeTransaction({ ownerId: ownerA }, new UniqueEntityID('transaction-1')))
+    })
+
+    it('deve responder a transação do usuário do token (RN-0011)', async () => {
+      const response = await sut.get('transaction-1', { id: 'owner-a' })
+
+      expect(response.transaction).toMatchObject({ id: 'transaction-1' })
+    })
+
+    it('deve lançar o erro do caso de uso quando a transação é de outro usuário (RN-0011)', async () => {
+      await expect(sut.get('transaction-1', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+})
