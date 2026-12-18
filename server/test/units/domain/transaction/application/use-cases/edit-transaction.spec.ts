@@ -20,7 +20,9 @@ import { TransactionType } from '@domain/transaction/enterprise/entities/transac
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeCategory } from '@tests/factories/make-category'
@@ -40,6 +42,7 @@ let accountsRepository: InMemoryAccountsRepository
 let categoriesRepository: InMemoryCategoriesRepository
 let debitCardsRepository: InMemoryDebitCardsRepository
 let usersRepository: InMemoryUsersRepository
+let invoicesRepository: InMemoryInvoicesRepository
 let clock: FakeClock
 let sut: EditTransactionUseCase
 
@@ -50,8 +53,9 @@ describe('Editar transação', () => {
     categoriesRepository = new InMemoryCategoriesRepository()
     debitCardsRepository = new InMemoryDebitCardsRepository()
     usersRepository = new InMemoryUsersRepository()
+    invoicesRepository = new InMemoryInvoicesRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
-    sut = new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock)
+    sut = new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, new InMemoryUnitOfWork())
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('account-1')))
@@ -503,5 +507,39 @@ describe('Editar transação', () => {
     if (result.isLeft()) {
       expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     }
+  })
+
+  it('deve atribuir a transação à Fatura da nova data quando a Conta é de cartão (RN-0053, RN-0093)', async () => {
+    await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card')))
+
+    const result = await sut.execute(request({ accountId: 'credit-card', date: LocalDate.parse('2026-12-04') }))
+
+    expect(result.isRight()).toBe(true)
+    expect(invoicesRepository.items).toHaveLength(1)
+    expect(invoicesRepository.items[0].accountId.toString()).toBe('credit-card')
+    expect(invoicesRepository.items[0].period.start.toString()).toBe('2026-12-04')
+    expect(invoicesRepository.items[0].period.contains(storedTransaction().date)).toBe(true)
+  })
+
+  it('não deve abrir Fatura quando a edição não muda a conta nem a data (RN-0053)', async () => {
+    await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card')))
+    await transactionsRepository.create(
+      makeTransaction(
+        { ownerId, accountId: new UniqueEntityID('credit-card'), categoryId: new UniqueEntityID('expense-category'), type: TransactionType.Expense },
+        new UniqueEntityID('card-transaction'),
+      ),
+    )
+
+    const result = await sut.execute(request({ transactionId: 'card-transaction', amount: Money.fromCents(9900) }))
+
+    expect(result.isRight()).toBe(true)
+    expect(invoicesRepository.items).toHaveLength(0)
+  })
+
+  it('não deve abrir Fatura quando a nova data é de transação em Conta de grupo "Padrão" (RN-0052)', async () => {
+    const result = await sut.execute(request({ date: LocalDate.parse('2026-12-11') }))
+
+    expect(result.isRight()).toBe(true)
+    expect(invoicesRepository.items).toHaveLength(0)
   })
 })
