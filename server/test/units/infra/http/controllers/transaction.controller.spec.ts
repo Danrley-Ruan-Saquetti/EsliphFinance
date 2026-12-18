@@ -8,6 +8,7 @@ import { IncompatibleCategoryNatureError } from '@domain/category/application/us
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
+import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
@@ -36,6 +37,7 @@ describe('TransactionController', () => {
     sut = new TransactionController(
       new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, usersRepository, clock),
       new GetTransactionUseCase(transactionsRepository),
+      new ListTransactionsUseCase(transactionsRepository, accountsRepository),
     )
 
     await usersRepository.create(makeUser({}, ownerA))
@@ -83,6 +85,25 @@ describe('TransactionController', () => {
 
     it('deve lançar o erro do caso de uso quando a transação é de outro usuário (RN-0011)', async () => {
       await expect(sut.get('transaction-1', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('list', () => {
+    const december = { from: LocalDate.parse('2026-12-01'), to: LocalDate.parse('2026-12-31') }
+
+    beforeEach(async () => {
+      await transactionsRepository.create(makeTransaction({ ownerId: ownerA, accountId: new UniqueEntityID('account-1') }, new UniqueEntityID('transaction-1')))
+      await transactionsRepository.create(makeTransaction({ ownerId: new UniqueEntityID('owner-b') }, new UniqueEntityID('transaction-2')))
+    })
+
+    it('deve responder só as transações do usuário do token no intervalo (RN-0011)', async () => {
+      const response = await sut.list(december, { id: 'owner-a' })
+
+      expect(response.transactions.map(transaction => transaction.id)).toEqual(['transaction-1'])
+    })
+
+    it('deve lançar o erro do caso de uso quando a conta do filtro é de outro usuário (RN-0011)', async () => {
+      await expect(sut.list({ ...december, accountId: 'account-1' }, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 })
