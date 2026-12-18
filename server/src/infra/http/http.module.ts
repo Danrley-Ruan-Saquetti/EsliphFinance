@@ -14,9 +14,11 @@ import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
+import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
 import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
+import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { CreateTagUseCase } from '@domain/tag/application/use-cases/create-tag'
@@ -199,6 +201,16 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     {
       provide: UpdateCategoryUseCase,
       useFactory: (categoriesRepository: CategoriesRepository) => new UpdateCategoryUseCase(categoriesRepository),
+      inject: [CategoriesRepository],
+    },
+    {
+      provide: ArchiveCategoryUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository, clock: Clock) => new ArchiveCategoryUseCase(categoriesRepository, clock),
+      inject: [CategoriesRepository, Clock],
+    },
+    {
+      provide: UnarchiveCategoryUseCase,
+      useFactory: (categoriesRepository: CategoriesRepository) => new UnarchiveCategoryUseCase(categoriesRepository),
       inject: [CategoriesRepository],
     },
     {

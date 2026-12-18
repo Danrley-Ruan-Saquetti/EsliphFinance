@@ -40,7 +40,7 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - `GET /status`;
 - o contexto de usuários, com o cadastro (`POST /users`), o login (`POST /sessions`), a renovação (`POST /sessions/refresh`) o logout (`POST /sessions/logout`) e o perfil (`GET /me`, `PATCH /me`). Ver [Usuários](domains/user.md).
 - o contexto de contas, com o _Grupo de Contas_ (cadastro, listagem, consulta, edição e exclusão em `/account-groups`) e a _Conta_ (cadastro, listagem, consulta e edição em `/accounts`). Ver [Grupos de Contas e Contas](domains/account.md).
-- o contexto de categorias, com o cadastro, a consulta, a listagem e a edição de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
+- o contexto de categorias, com o cadastro, a consulta, a listagem, a edição e o arquivamento de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
 - o contexto de tags, com o cadastro, a consulta, a listagem, a edição e a exclusão em `/tags`. Ver [Tags](domains/tag.md).
 - o contexto de transações, com a criação e a consulta de _Transações_ de "Receita" e "Despesa" em `/transactions`. Ver [Transações](domains/transaction.md).
 
