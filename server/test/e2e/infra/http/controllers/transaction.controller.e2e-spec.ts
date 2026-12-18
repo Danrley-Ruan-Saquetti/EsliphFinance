@@ -181,5 +181,15 @@ describe('TransactionController (e2e)', () => {
       expect(invertedRange.statusCode).toBe(422)
       expect(invertedRange.body.details).toEqual([{ field: 'to', message: 'A data final não pode ser anterior à data inicial' }])
     })
+
+    it('GET /transactions responde 422 para a data inexistente ou a conta que não é UUID', async () => {
+      const invalidDate = await listTransactions({ from: '2026-02-30', to: '2026-03-31' })
+      const invalidAccount = await listTransactions({ from: '2026-01-01', to: '2026-01-31', accountId: 'not-a-uuid' })
+
+      expect(invalidDate.statusCode).toBe(422)
+      expect(invalidDate.body.code).toBe('VALIDATION_FAILED')
+      expect(invalidAccount.statusCode).toBe(422)
+      expect(invalidAccount.body.code).toBe('VALIDATION_FAILED')
+    })
   })
 })

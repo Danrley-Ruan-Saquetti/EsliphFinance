@@ -72,6 +72,16 @@ describe('Listar transações', () => {
     expect(result.isRight() && result.value.transactions.map(transaction => transaction.description)).toEqual(['Conta 2'])
   })
 
+  it('deve aplicar o filtro pela conta junto com o intervalo de datas', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId: ownerA, accountId: accountA2, date: LocalDate.parse('2026-12-10'), description: 'No intervalo' }))
+    await transactionsRepository.create(makeTransaction({ ownerId: ownerA, accountId: accountA2, date: LocalDate.parse('2027-01-10'), description: 'Fora do intervalo' }))
+    await transactionsRepository.create(makeTransaction({ ownerId: ownerA, accountId: accountA1, date: LocalDate.parse('2026-12-10'), description: 'Outra conta' }))
+
+    const result = await sut.execute({ ownerId: 'owner-a', accountId: 'account-a2', ...december })
+
+    expect(result.isRight() && result.value.transactions.map(transaction => transaction.description)).toEqual(['No intervalo'])
+  })
+
   it('deve recusar com "não encontrada" o filtro pela conta de outro usuário (RN-0011)', async () => {
     await transactionsRepository.create(makeTransaction({ ownerId: ownerB, accountId: accountB1 }))
 
