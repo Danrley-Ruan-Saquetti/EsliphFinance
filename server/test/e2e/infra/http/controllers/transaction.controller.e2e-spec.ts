@@ -134,4 +134,72 @@ describe('TransactionController (e2e)', () => {
       expect(response.statusCode).toBe(422)
     })
   })
+
+  describe('Edit transaction', () => {
+    beforeAll(resetData)
+
+    function patchTransaction(transactionId: string, body: object, token = accessToken) {
+      return request(app.getHttpServer()).patch(`/transactions/${transactionId}`).set('authorization', `Bearer ${token}`).send(body)
+    }
+
+    it('PATCH /transactions/:transactionId altera a transação e ignora a origem enviada pelo cliente', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await patchTransaction(created.body.transaction.id, { amount: 9900, description: null, origin: 'open_finance' })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.transaction).toMatchObject({ amount: { amountInCents: 9900 }, description: null, origin: 'manual' })
+    })
+
+    it('PATCH /transactions/:transactionId responde 422 para o tipo "transfer"', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await patchTransaction(created.body.transaction.id, { type: 'transfer' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
+    })
+
+    it('PATCH /transactions/:transactionId responde 422 para a data futura na transação efetivada', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await patchTransaction(created.body.transaction.id, { date: '2999-01-01' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('SETTLED_TRANSACTION_WITH_FUTURE_DATE')
+    })
+
+    it('PATCH /transactions/:transactionId responde 404 para a transação de outro usuário', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await patchTransaction(created.body.transaction.id, { amount: 1 }, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+
+  describe('Delete transaction', () => {
+    beforeAll(resetData)
+
+    function deleteTransaction(transactionId: string, token = accessToken) {
+      return request(app.getHttpServer()).delete(`/transactions/${transactionId}`).set('authorization', `Bearer ${token}`)
+    }
+
+    it('DELETE /transactions/:transactionId exclui a transação definitivamente', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await deleteTransaction(created.body.transaction.id)
+
+      expect(response.statusCode).toBe(204)
+      expect((await request(app.getHttpServer()).get(`/transactions/${created.body.transaction.id}`).set('authorization', `Bearer ${accessToken}`)).statusCode).toBe(404)
+    })
+
+    it('DELETE /transactions/:transactionId responde 404 para a transação de outro usuário', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await deleteTransaction(created.body.transaction.id, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
 })
