@@ -152,6 +152,64 @@ describe('TransactionController (e2e)', () => {
     })
   })
 
+  describe('List transactions', () => {
+    beforeAll(async () => {
+      await resetData()
+
+      const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Carteiras', type: 'default' })
+      const walletId = await createResource('/accounts', 'account', { groupId, name: 'Carteira', icon: 'wallet', color: '#00aa00' })
+
+      await postTransaction({ ...expenseBody(), date: '2026-01-20', description: 'Dia 20' })
+      await postTransaction({ ...expenseBody(), accountId: walletId, date: '2026-01-05', description: 'Dia 5' })
+      await postTransaction({ ...expenseBody(), date: '2026-02-01', description: 'Fora do intervalo' })
+    })
+
+    function listTransactions(query: object, token = accessToken) {
+      return request(app.getHttpServer()).get('/transactions').query(query).set('authorization', `Bearer ${token}`)
+    }
+
+    it('GET /transactions lista as transações do intervalo, em ordem de data, sem as de outro usuário', async () => {
+      const response = await listTransactions({ from: '2026-01-01', to: '2026-01-31' })
+      const otherResponse = await listTransactions({ from: '2026-01-01', to: '2026-01-31' }, otherAccessToken)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.transactions.map((transaction: { description: string }) => transaction.description)).toEqual(['Dia 5', 'Dia 20'])
+      expect(otherResponse.body.transactions).toEqual([])
+    })
+
+    it('GET /transactions filtra pela conta informada', async () => {
+      const response = await listTransactions({ from: '2026-01-01', to: '2026-01-31', accountId })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.transactions.map((transaction: { description: string }) => transaction.description)).toEqual(['Dia 20'])
+    })
+
+    it('GET /transactions responde 404 para o filtro pela conta de outro usuário', async () => {
+      const response = await listTransactions({ from: '2026-01-01', to: '2026-01-31', accountId }, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('GET /transactions responde 422 sem o intervalo ou com a data final anterior à inicial', async () => {
+      const withoutRange = await listTransactions({})
+      const invertedRange = await listTransactions({ from: '2026-01-31', to: '2026-01-01' })
+
+      expect(withoutRange.statusCode).toBe(422)
+      expect(invertedRange.statusCode).toBe(422)
+      expect(invertedRange.body.details).toEqual([{ field: 'to', message: 'A data final não pode ser anterior à data inicial' }])
+    })
+
+    it('GET /transactions responde 422 para a data inexistente ou a conta que não é UUID', async () => {
+      const invalidDate = await listTransactions({ from: '2026-02-30', to: '2026-03-31' })
+      const invalidAccount = await listTransactions({ from: '2026-01-01', to: '2026-01-31', accountId: 'not-a-uuid' })
+
+      expect(invalidDate.statusCode).toBe(422)
+      expect(invalidDate.body.code).toBe('VALIDATION_FAILED')
+      expect(invalidAccount.statusCode).toBe(422)
+      expect(invalidAccount.body.code).toBe('VALIDATION_FAILED')
+    })
+  })
+
   describe('Edit transaction', () => {
     beforeAll(resetData)
 

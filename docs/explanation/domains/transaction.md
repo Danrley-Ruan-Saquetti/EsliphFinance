@@ -2,7 +2,7 @@
 
 > **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0008 · RNF-0004 · RN-0010 · RN-0011 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0089 · RN-0101 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0155 · RN-0156 · RN-0188 · RN-0189
 
-A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação, a consulta, a edição e a exclusão de _Transações_ de "Receita" e "Despesa". A listagem, a efetivação, a reversão e a _Transferência_ entram nas tasks seguintes do épico.
+A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação, a consulta, a listagem, a edição e a exclusão de _Transações_ de "Receita" e "Despesa". A efetivação, a reversão e a _Transferência_ entram nas tasks seguintes do épico.
 
 ## Modelo
 
@@ -67,6 +67,21 @@ A data futura nunca nasce `settled`, com ou sem a preferência (RN-0131). Por is
 ## Consulta
 
 `GET /transactions/:transactionId` devolve uma _Transação_. A de outro usuário responde `404`, como a inexistente (RN-0011, ADR-0007). O id que não é UUID responde `422` antes de chegar ao caso de uso. O `TransactionPresenter` não expõe o dono, devolve o valor como `{ amountInCents, formatted }` e a data como `AAAA-MM-DD`.
+
+## Listagem
+
+`GET /transactions?from=AAAA-MM-DD&to=AAAA-MM-DD` devolve as _Transações_ do _Usuário_ com **data** no intervalo, incluindo os dois extremos. O intervalo é obrigatório e a data final não pode ser anterior à inicial. O filtro opcional `accountId` restringe a uma _Conta_.
+
+| Situação | Resposta |
+| -------- | -------- |
+| `from` ou `to` ausente ou fora de `AAAA-MM-DD` | `422 VALIDATION_FAILED` (RN-0128) |
+| `to` anterior a `from` | `422 VALIDATION_FAILED`, no campo `to` |
+| `accountId` que não é UUID | `422 VALIDATION_FAILED` |
+| `accountId` inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+
+O dono vem do token, e o repositório filtra por ele: nenhuma _Transação_ de outro _Usuário_ entra na lista (RN-0010, RN-0011). A _Conta_ do filtro é conferida antes, para que a _Conta_ alheia responda `404` como na criação, em vez de uma lista vazia que não diferencia "sem lançamentos" de "conta errada".
+
+A ordem é a do extrato: **data** crescente, depois o instante de criação e, no empate, o id, para que a ordem seja estável entre chamadas. Não há paginação: o intervalo é o que limita o tamanho da resposta.
 
 ## Edição
 

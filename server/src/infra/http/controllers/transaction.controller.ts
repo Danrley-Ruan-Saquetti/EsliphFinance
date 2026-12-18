@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
 import { z } from 'zod'
 
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
+import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
@@ -36,11 +37,22 @@ const editTransactionBodySchema = z.object({
 type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>
 type EditTransactionBody = z.infer<typeof editTransactionBodySchema>
 
+const listTransactionsQuerySchema = z
+  .object({
+    from: localDateSchema,
+    to: localDateSchema,
+    accountId: z.uuid('A conta deve ser um identificador válido').optional(),
+  })
+  .refine(({ from, to }) => !to.isBefore(from), { message: 'A data final não pode ser anterior à data inicial', path: ['to'] })
+
+type ListTransactionsQuery = z.infer<typeof listTransactionsQuerySchema>
+
 @Controller('/transactions')
 export class TransactionController {
   constructor(
     private readonly createTransaction: CreateTransactionUseCase,
     private readonly getTransaction: GetTransactionUseCase,
+    private readonly listTransactions: ListTransactionsUseCase,
     private readonly editTransaction: EditTransactionUseCase,
     private readonly deleteTransaction: DeleteTransactionUseCase,
   ) {}
@@ -55,6 +67,17 @@ export class TransactionController {
     }
 
     return { transaction: TransactionPresenter.toHTTP(result.value.transaction) }
+  }
+
+  @Get()
+  async list(@Query(new ZodValidationPipe(listTransactionsQuerySchema)) query: ListTransactionsQuery, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.listTransactions.execute({ ...query, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { transactions: result.value.transactions.map(transaction => TransactionPresenter.toHTTP(transaction)) }
   }
 
   @Get('/:transactionId')

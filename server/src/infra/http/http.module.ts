@@ -31,6 +31,7 @@ import { CreateTransactionUseCase } from '@domain/transaction/application/use-ca
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
+import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 import { AccessTokenSigner } from '@domain/user/application/services/access-token-signer'
@@ -255,6 +256,12 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: GetTransactionUseCase,
       useFactory: (transactionsRepository: TransactionsRepository) => new GetTransactionUseCase(transactionsRepository),
       inject: [TransactionsRepository],
+    },
+    {
+      provide: ListTransactionsUseCase,
+      useFactory: (transactionsRepository: TransactionsRepository, accountsRepository: AccountsRepository) =>
+        new ListTransactionsUseCase(transactionsRepository, accountsRepository),
+      inject: [TransactionsRepository, AccountsRepository],
     },
     {
       provide: EditTransactionUseCase,

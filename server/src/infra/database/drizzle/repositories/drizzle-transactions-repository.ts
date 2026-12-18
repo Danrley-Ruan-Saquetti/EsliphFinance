@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { eq } from 'drizzle-orm'
+import { and, asc, eq, gte, lte } from 'drizzle-orm'
 
-import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { TransactionsListFilter, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleTransactionMapper } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
@@ -33,5 +33,22 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     const [record] = await this.txHost.tx.select().from(transactions).where(eq(transactions.id, id))
 
     return record ? DrizzleTransactionMapper.toDomain(record) : null
+  }
+
+  async findMany({ ownerId, from, to, accountId }: TransactionsListFilter): Promise<Transaction[]> {
+    const records = await this.txHost.tx
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.ownerId, ownerId),
+          gte(transactions.date, from.toString()),
+          lte(transactions.date, to.toString()),
+          accountId === undefined ? undefined : eq(transactions.accountId, accountId),
+        ),
+      )
+      .orderBy(asc(transactions.date), asc(transactions.createdAt), asc(transactions.id))
+
+    return records.map(record => DrizzleTransactionMapper.toDomain(record))
   }
 }
