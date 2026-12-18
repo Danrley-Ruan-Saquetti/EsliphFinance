@@ -1,34 +1,35 @@
 import { Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
 import { and, asc, eq, sql } from 'drizzle-orm'
 
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
 import { DebitCard } from '@domain/account/enterprise/entities/debit-card'
-import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
+import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleDebitCardMapper } from '@infra/database/drizzle/mappers/drizzle-debit-card-mapper'
 import { debitCards } from '@infra/database/drizzle/schemas'
 
 @Injectable()
 export class DrizzleDebitCardsRepository extends DebitCardsRepository {
-  constructor(private readonly drizzle: DrizzleService) {
+  constructor(private readonly txHost: TransactionHost<DrizzleTransactionalAdapter>) {
     super()
   }
 
   async create(debitCard: DebitCard): Promise<void> {
-    await this.drizzle.db.insert(debitCards).values(DrizzleDebitCardMapper.toPersistence(debitCard))
+    await this.txHost.tx.insert(debitCards).values(DrizzleDebitCardMapper.toPersistence(debitCard))
   }
 
   async save(debitCard: DebitCard): Promise<void> {
-    await this.drizzle.db.update(debitCards).set(DrizzleDebitCardMapper.toPersistence(debitCard)).where(eq(debitCards.id, debitCard.id.toString()))
+    await this.txHost.tx.update(debitCards).set(DrizzleDebitCardMapper.toPersistence(debitCard)).where(eq(debitCards.id, debitCard.id.toString()))
   }
 
   async findById(id: string): Promise<DebitCard | null> {
-    const [record] = await this.drizzle.db.select().from(debitCards).where(eq(debitCards.id, id))
+    const [record] = await this.txHost.tx.select().from(debitCards).where(eq(debitCards.id, id))
 
     return record ? DrizzleDebitCardMapper.toDomain(record) : null
   }
 
   async findByOwnerIdAndName(ownerId: string, name: string): Promise<DebitCard | null> {
-    const [record] = await this.drizzle.db
+    const [record] = await this.txHost.tx
       .select()
       .from(debitCards)
       .where(and(eq(debitCards.ownerId, ownerId), eq(sql`lower(${debitCards.name})`, sql`lower(${name})`)))
@@ -37,7 +38,7 @@ export class DrizzleDebitCardsRepository extends DebitCardsRepository {
   }
 
   async findManyByOwnerId(ownerId: string): Promise<DebitCard[]> {
-    const records = await this.drizzle.db
+    const records = await this.txHost.tx
       .select()
       .from(debitCards)
       .where(eq(debitCards.ownerId, ownerId))
