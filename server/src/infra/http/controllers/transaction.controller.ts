@@ -6,6 +6,8 @@ import { DeleteTransactionUseCase } from '@domain/transaction/application/use-ca
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
+import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
+import { SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
@@ -34,8 +36,15 @@ const editTransactionBodySchema = z.object({
   date: localDateSchema.optional(),
 })
 
+const settleTransactionBodySchema = z
+  .object({
+    date: localDateSchema.optional(),
+  })
+  .default({})
+
 type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>
 type EditTransactionBody = z.infer<typeof editTransactionBodySchema>
+type SettleTransactionBody = z.infer<typeof settleTransactionBodySchema>
 
 const listTransactionsQuerySchema = z
   .object({
@@ -55,6 +64,8 @@ export class TransactionController {
     private readonly listTransactions: ListTransactionsUseCase,
     private readonly editTransaction: EditTransactionUseCase,
     private readonly deleteTransaction: DeleteTransactionUseCase,
+    private readonly settleTransaction: SettleTransactionUseCase,
+    private readonly revertTransaction: RevertTransactionUseCase,
   ) {}
 
   @Post()
@@ -98,6 +109,32 @@ export class TransactionController {
     @CurrentUser() currentUser: AuthenticatedUser,
   ) {
     const result = await this.editTransaction.execute({ ...body, transactionId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { transaction: TransactionPresenter.toHTTP(result.value.transaction) }
+  }
+
+  @Patch('/:transactionId/settle')
+  async settle(
+    @Param('transactionId', new ZodValidationPipe(transactionIdParamSchema)) transactionId: string,
+    @Body(new ZodValidationPipe(settleTransactionBodySchema)) body: SettleTransactionBody,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    const result = await this.settleTransaction.execute({ ...body, transactionId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { transaction: TransactionPresenter.toHTTP(result.value.transaction) }
+  }
+
+  @Patch('/:transactionId/revert')
+  async revert(@Param('transactionId', new ZodValidationPipe(transactionIdParamSchema)) transactionId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.revertTransaction.execute({ transactionId, ownerId: currentUser.id })
 
     if (result.isLeft()) {
       throw result.value

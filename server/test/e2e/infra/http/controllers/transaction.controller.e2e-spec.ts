@@ -263,6 +263,98 @@ describe('TransactionController (e2e)', () => {
     })
   })
 
+  describe('Settle transaction', () => {
+    beforeAll(resetData)
+
+    function settleTransaction(transactionId: string, token = accessToken) {
+      return request(app.getHttpServer()).patch(`/transactions/${transactionId}/settle`).set('authorization', `Bearer ${token}`)
+    }
+
+    async function createPlannedTransaction(): Promise<string> {
+      const created = await postTransaction({ ...expenseBody(), date: '2999-01-01' })
+
+      return created.body.transaction.id
+    }
+
+    it('PATCH /transactions/:transactionId/settle efetiva a transação com a data informada', async () => {
+      const transactionId = await createPlannedTransaction()
+
+      const response = await settleTransaction(transactionId).send({ date: '2026-01-15' })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.transaction).toMatchObject({ status: 'settled', date: '2026-01-15' })
+    })
+
+    it('PATCH /transactions/:transactionId/settle responde 409 para a transação já efetivada', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await settleTransaction(created.body.transaction.id)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('TRANSACTION_STATUS_CONFLICT')
+    })
+
+    it('PATCH /transactions/:transactionId/settle responde 422 para a data futura', async () => {
+      const transactionId = await createPlannedTransaction()
+
+      const response = await settleTransaction(transactionId)
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('SETTLED_TRANSACTION_WITH_FUTURE_DATE')
+    })
+
+    it('PATCH /transactions/:transactionId/settle responde 422 para a data inexistente', async () => {
+      const transactionId = await createPlannedTransaction()
+
+      const response = await settleTransaction(transactionId).send({ date: '2026-02-30' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
+    })
+
+    it('PATCH /transactions/:transactionId/settle responde 404 para a transação de outro usuário', async () => {
+      const transactionId = await createPlannedTransaction()
+
+      const response = await settleTransaction(transactionId, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+
+  describe('Revert transaction', () => {
+    beforeAll(resetData)
+
+    function revertTransaction(transactionId: string, token = accessToken) {
+      return request(app.getHttpServer()).patch(`/transactions/${transactionId}/revert`).set('authorization', `Bearer ${token}`)
+    }
+
+    it('PATCH /transactions/:transactionId/revert reverte a transação efetivada para prevista', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await revertTransaction(created.body.transaction.id)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.transaction).toMatchObject({ status: 'planned', date: '2026-01-10' })
+    })
+
+    it('PATCH /transactions/:transactionId/revert responde 409 para a transação já prevista', async () => {
+      const created = await postTransaction({ ...expenseBody(), date: '2999-01-01' })
+
+      const response = await revertTransaction(created.body.transaction.id)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('TRANSACTION_STATUS_CONFLICT')
+    })
+
+    it('PATCH /transactions/:transactionId/revert responde 404 para a transação de outro usuário', async () => {
+      const created = await postTransaction(expenseBody())
+
+      const response = await revertTransaction(created.body.transaction.id, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+
   describe('Delete transaction', () => {
     beforeAll(resetData)
 

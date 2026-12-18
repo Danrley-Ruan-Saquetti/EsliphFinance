@@ -114,4 +114,20 @@ export class Transaction extends Entity<TransactionProps> {
 
     this.props = { ...this.props, ...props }
   }
+
+  settle(date: LocalDate): void {
+    if (this.props.status === TransactionStatus.Settled) {
+      throw new InvariantError('A transação já está efetivada')
+    }
+
+    this.props = { ...this.props, status: TransactionStatus.Settled, date }
+  }
+
+  revert(): void {
+    if (this.props.status === TransactionStatus.Planned) {
+      throw new InvariantError('A transação já está prevista')
+    }
+
+    this.props = { ...this.props, status: TransactionStatus.Planned }
+  }
 }
