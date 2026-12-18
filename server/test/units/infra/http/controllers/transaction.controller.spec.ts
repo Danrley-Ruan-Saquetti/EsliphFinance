@@ -11,6 +11,9 @@ import { DeleteTransactionUseCase } from '@domain/transaction/application/use-ca
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
+import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
+import { SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
+import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
@@ -42,6 +45,8 @@ describe('TransactionController', () => {
       new ListTransactionsUseCase(transactionsRepository, accountsRepository),
       new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, usersRepository, clock),
       new DeleteTransactionUseCase(transactionsRepository),
+      new SettleTransactionUseCase(transactionsRepository, usersRepository, clock),
+      new RevertTransactionUseCase(transactionsRepository),
     )
 
     await usersRepository.create(makeUser({}, ownerA))
@@ -126,6 +131,38 @@ describe('TransactionController', () => {
 
     it('deve lançar o erro do caso de uso quando a categoria fica incompatível com o novo tipo (RN-0042)', async () => {
       await expect(sut.edit('transaction-1', { type: TransactionType.Income }, { id: 'owner-a' })).rejects.toBeInstanceOf(IncompatibleCategoryNatureError)
+    })
+  })
+
+  describe('settle', () => {
+    beforeEach(async () => {
+      await transactionsRepository.create(makeTransaction({ ownerId: ownerA, status: TransactionStatus.Planned }, new UniqueEntityID('transaction-1')))
+    })
+
+    it('deve responder a transação efetivada com a data informada (RN-0086, RN-0088)', async () => {
+      const response = await sut.settle('transaction-1', { date: LocalDate.parse('2026-12-12') }, { id: 'owner-a' })
+
+      expect(response.transaction).toMatchObject({ id: 'transaction-1', status: 'settled', date: '2026-12-12' })
+    })
+
+    it('deve lançar o erro do caso de uso quando a transação é de outro usuário (RN-0011)', async () => {
+      await expect(sut.settle('transaction-1', {}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('revert', () => {
+    beforeEach(async () => {
+      await transactionsRepository.create(makeTransaction({ ownerId: ownerA, status: TransactionStatus.Settled }, new UniqueEntityID('transaction-1')))
+    })
+
+    it('deve responder a transação revertida para "Prevista" (RN-0087)', async () => {
+      const response = await sut.revert('transaction-1', { id: 'owner-a' })
+
+      expect(response.transaction).toMatchObject({ id: 'transaction-1', status: 'planned' })
+    })
+
+    it('deve lançar o erro do caso de uso quando a transação é de outro usuário (RN-0011)', async () => {
+      await expect(sut.revert('transaction-1', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 

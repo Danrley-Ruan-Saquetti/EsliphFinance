@@ -160,6 +160,41 @@ describe('Transaction', () => {
     })
   })
 
+  describe('settle', () => {
+    it('deve passar a transação "Prevista" a "Efetivada" com a data informada (RN-0086, RN-0088)', () => {
+      const transaction = createTransaction({ status: TransactionStatus.Planned })
+
+      transaction.settle(LocalDate.parse('2026-12-12'))
+
+      expect(transaction.status).toBe(TransactionStatus.Settled)
+      expect(transaction.date.toString()).toBe('2026-12-12')
+    })
+
+    it('deve lançar InvariantError quando a transação já está "Efetivada" (RN-0086)', () => {
+      const transaction = createTransaction({ status: TransactionStatus.Settled })
+
+      expect(() => transaction.settle(LocalDate.parse('2026-12-12'))).toThrow(InvariantError)
+      expect(transaction.date.toString()).toBe('2026-12-10')
+    })
+  })
+
+  describe('revert', () => {
+    it('deve passar a transação "Efetivada" a "Prevista", mantendo a data (RN-0087)', () => {
+      const transaction = createTransaction({ status: TransactionStatus.Settled })
+
+      transaction.revert()
+
+      expect(transaction.status).toBe(TransactionStatus.Planned)
+      expect(transaction.date.toString()).toBe('2026-12-10')
+    })
+
+    it('deve lançar InvariantError quando a transação já está "Prevista" (RN-0087)', () => {
+      const transaction = createTransaction({ status: TransactionStatus.Planned })
+
+      expect(() => transaction.revert()).toThrow(InvariantError)
+    })
+  })
+
   describe('canChangeTypeTo', () => {
     it.each([
       [TransactionType.Expense, TransactionType.Income, true],

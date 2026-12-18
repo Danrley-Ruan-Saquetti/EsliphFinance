@@ -1,8 +1,8 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RNF-0004 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0050 · RN-0089 · RN-0101 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0205
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RNF-0004 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0050 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0101 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0205
 
-A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação, a consulta, a listagem, a edição e a exclusão de _Transações_ de "Receita" e "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas. A efetivação, a reversão e a _Transferência_ entram nas tasks seguintes do épico.
+A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita" e "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas. A _Transferência_ entra nas tasks seguintes do épico.
 
 ## Modelo
 
@@ -24,7 +24,7 @@ O valor é sempre positivo, em centavos (`Money`, RNF-0004), e o sinal vem do ti
 
 `Transaction.edit` recebe só os dados editáveis (`TransactionEditableProps`: conta, categoria, tipo, valor, descrição e data) e repete as mesmas verificações de `create`, antes de alterar qualquer campo. Ele também lança `InvariantError` quando o tipo muda de ou para "Transferência" (RN-0089), o que `canChangeTypeTo` responde sem lançar.
 
-A entidade não tem método que altere a origem, a situação ou o dono: a origem é fixada na criação (RN-0156), e a situação muda só pela efetivação e pela reversão, que são de outra task.
+A entidade não tem método que altere a origem ou o dono: a origem é fixada na criação (RN-0156). A situação muda só por `settle(date)` e `revert()`, que lançam `InvariantError` quando a transação já está na situação de destino (RN-0086, RN-0087); os casos de uso conferem isso antes e respondem `left`, então a exceção só protege a invariante.
 
 ## Criação
 
@@ -104,6 +104,26 @@ A recusa da categoria arquivada só vale quando a requisição troca a categoria
 
 A data atual da RN-0131 é a do fuso do _Usuário_ (RN-0129), e o caso de uso só lê o _Usuário_ quando a requisição traz `date` e a transação está `settled`. A transação `planned` aceita data futura e continua `planned`: a edição não recalcula a situação, que é decidida na criação (RN-0049) e muda pela efetivação e pela reversão.
 
+## Efetivação e reversão
+
+`PATCH /transactions/:transactionId/settle` passa a transação de `planned` a `settled`, e `PATCH /transactions/:transactionId/revert` faz o caminho de volta. As duas respondem `200 { transaction }`.
+
+A efetivação aceita, opcionalmente, `date`: a data em que a transação de fato ocorreu, que substitui a **data** dela (RN-0088). Sem `date`, a data fica como está. O corpo pode ser omitido.
+
+| Situação | Resposta |
+| -------- | -------- |
+| Efetivar a transação já `settled` | `409 TRANSACTION_STATUS_CONFLICT` (RN-0086) |
+| Reverter a transação já `planned` | `409 TRANSACTION_STATUS_CONFLICT` (RN-0087) |
+| Efetivar com data futura, informada ou a atual da transação | `422 SETTLED_TRANSACTION_WITH_FUTURE_DATE` (RN-0131) |
+| `date` fora de `AAAA-MM-DD` ou inexistente | `422 VALIDATION_FAILED` (RN-0128) |
+| Transação inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+
+A RN-0131 vale para a data que a transação terá depois da efetivação: a informada, ou a atual quando nenhuma vem. Por isso a "Prevista" com data futura só é efetivada quando a requisição traz uma data de hoje ou anterior. A data atual é a do fuso do _Usuário_ (RN-0129), e a conferência da situação vem antes da leitura do _Usuário_, então efetivar a transação já `settled` responde `409` sem consultá-lo.
+
+A reversão não mexe na data: a transação volta a `planned` com a data que tinha, inclusive a passada. Ela não é desfeita por nada automático: a efetivação automática do cartão (RN-0187) ainda não existe, e o que fazer com a "Prevista" do cartão cuja data já passou está em aberto na DA-0010.
+
+O conflito de situação responde `409`, e não `422`, porque o pedido é válido e só colide com o estado atual do registro: repetir a efetivação que já aconteceu é o caso típico.
+
 ## Exclusão
 
 `DELETE /transactions/:transactionId` apaga a linha da tabela e responde `204` (RN-0101). A de outro usuário responde `404`, como a inexistente.
@@ -140,5 +160,6 @@ A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo
 - A atribuição do lançamento em _Conta_ de cartão à _Fatura_, que entra na T28.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
 - No saldo (RN-0021): os _Estornos_ (T27), os **pagamentos** de _Fatura_ (T30), os **ajustes de saldo** (T42) e a _Transferência_ (T23).
+- A recusa da reversão da transação que tem _Estornos_ (RN-0190), que entra com eles na T27.
 - A remoção dos _Estornos_ e **anexos** na exclusão (RN-0101), que entra com eles na T27 e na T54, e as restrições de edição de quem tem _Estornos_ (RN-0191, RN-0192).
 - A exceção da RN-0101 para a origem "Open Finance": a _Transação_ importada excluída fica ignorada (RN-0167), e a importação é de outro épico. Hoje toda _Transação_ nasce "Manual", e a exclusão é sempre definitiva.

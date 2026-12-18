@@ -71,9 +71,9 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase`, no `UpdateCategoryUseCase`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
 | `ARCHIVED_CATEGORY` | 422 | `ArchivedCategoryError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
 | `TAG_NAME_ALREADY_IN_USE` | 409 | `TagNameAlreadyInUseError`, no `CreateTagUseCase` e no `EditTagUseCase` |
-| `TRANSACTION_STATUS_CONFLICT` | 409 | Nenhum código nesta versão |
+| `TRANSACTION_STATUS_CONFLICT` | 409 | `TransactionStatusConflictError`, no `SettleTransactionUseCase` e no `RevertTransactionUseCase` |
 | `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | 422 | `TransactionTypeChangeNotAllowedError`, no `EditTransactionUseCase` |
-| `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | 422 | `SettledTransactionWithFutureDateError`, no `EditTransactionUseCase` |
+| `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | 422 | `SettledTransactionWithFutureDateError`, no `EditTransactionUseCase` e no `SettleTransactionUseCase` |
 
 ## Classes de erro
 
@@ -101,5 +101,6 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `ArchivedCategoryError` | `src/domain/category/application/use-cases/errors/archived-category-error.ts` | `ARCHIVED_CATEGORY` | `A categoria arquivada não pode ser usada na transação` |
 | `TagNameAlreadyInUseError` | `src/domain/tag/application/use-cases/errors/tag-name-already-in-use-error.ts` | `TAG_NAME_ALREADY_IN_USE` | `Já existe uma tag com este nome` |
 | `TransactionTypeChangeNotAllowedError` | `src/domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error.ts` | `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | `O tipo da transação não pode ser alterado de ou para transferência; exclua a transação e crie um novo lançamento` |
+| `TransactionStatusConflictError` | `src/domain/transaction/application/use-cases/errors/transaction-status-conflict-error.ts` | `TRANSACTION_STATUS_CONFLICT` | `A situação atual da transação não permite esta operação`; os casos de uso informam `A transação já está efetivada` ou `A transação já está prevista` |
 | `SettledTransactionWithFutureDateError` | `src/domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error.ts` | `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | `A transação efetivada não pode ter data futura` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |

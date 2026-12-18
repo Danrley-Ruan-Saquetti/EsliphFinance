@@ -38,6 +38,8 @@ import { EditTransactionUseCase } from '@domain/transaction/application/use-case
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
+import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
+import { SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 import { AccessTokenSigner } from '@domain/user/application/services/access-token-signer'
@@ -307,6 +309,17 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     {
       provide: DeleteTransactionUseCase,
       useFactory: (transactionsRepository: TransactionsRepository) => new DeleteTransactionUseCase(transactionsRepository),
+      inject: [TransactionsRepository],
+    },
+    {
+      provide: SettleTransactionUseCase,
+      useFactory: (transactionsRepository: TransactionsRepository, usersRepository: UsersRepository, clock: Clock) =>
+        new SettleTransactionUseCase(transactionsRepository, usersRepository, clock),
+      inject: [TransactionsRepository, UsersRepository, Clock],
+    },
+    {
+      provide: RevertTransactionUseCase,
+      useFactory: (transactionsRepository: TransactionsRepository) => new RevertTransactionUseCase(transactionsRepository),
       inject: [TransactionsRepository],
     },
     {
