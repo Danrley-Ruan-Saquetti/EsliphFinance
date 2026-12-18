@@ -1,6 +1,6 @@
 # Blocos de `core/`
 
-> **Cobre** `server/src/core` · **Requisitos** RNF-0004 · RN-0065 · RN-0001 · RN-0128 · RN-0129
+> **Cobre** `server/src/core` · **Requisitos** RNF-0004 · RNF-0008 · RN-0065 · RN-0001 · RN-0128 · RN-0129
 
 Importados por `@core/<caminho>`. Nada em `core/` importa NestJS, Drizzle ou Zod.
 
@@ -60,6 +60,19 @@ Interface: `occurredAt: Date` e `getAggregateId(): UniqueEntityID`.
 ### `UseCase<Request, Response>` — `use-case.ts`
 
 Interface com um método: `execute(request: Request): Promise<Response>`.
+
+### `UnitOfWork` — `unit-of-work.ts`
+
+Classe abstrata, porta da operação atômica entre repositórios (RNF-0008, ADR-0011). O caso de uso que grava em mais de uma tabela a recebe pelo construtor.
+
+| Membro | Comportamento |
+| ------ | ------------- |
+| `run(work)` | Abstrato. Executa `work: () => Promise<Either<L, R>>` numa transação e devolve o mesmo `Either`: `right` confirma; `left` desfaz e é devolvido; exceção desfaz e é relançada. Um `run` dentro de outro reaproveita a transação externa, e o `left` do interno não desfaz nada sozinho |
+
+| Implementação | Arquivo | Uso |
+| ------------- | ------- | --- |
+| `DrizzleUnitOfWork` | `src/infra/database/drizzle/drizzle-unit-of-work.ts` | Produção: transação do `@nestjs-cls/transactional`. Ligado à porta no `DatabaseModule` |
+| `InMemoryUnitOfWork` | `src/infra/database/in-memory/in-memory-unit-of-work.ts` | Testes unitários: só executa `work()`, sem desfazer nada; não é registrado em módulo |
 
 ## Erros
 

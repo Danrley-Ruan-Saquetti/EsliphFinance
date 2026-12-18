@@ -36,11 +36,11 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - `core/` completo;
 - o pipeline HTTP: middlewares de transporte, filtro global de erros e pipe de validação;
 - configuração validada no bootstrap;
-- conexão com o PostgreSQL;
+- conexão com o PostgreSQL, e a porta `UnitOfWork` para gravar em mais de uma tabela de forma atômica (RNF-0008). Ver [Persistência](persistence.md#transação-entre-repositórios);
 - `GET /status`;
 - o contexto de usuários, com o cadastro (`POST /users`), o login (`POST /sessions`), a renovação (`POST /sessions/refresh`) o logout (`POST /sessions/logout`) e o perfil (`GET /me`, `PATCH /me`). Ver [Usuários](domains/user.md).
 - o contexto de contas, com o _Grupo de Contas_ (cadastro, listagem, consulta, edição e exclusão em `/account-groups`) e a _Conta_ (cadastro, listagem, consulta e edição em `/accounts`). Ver [Grupos de Contas e Contas](domains/account.md).
-- o contexto de categorias, com o cadastro, a consulta, a listagem e a edição de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
+- o contexto de categorias, com o cadastro, a consulta, a listagem, a edição e o arquivamento de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
 - o contexto de tags, com o cadastro, a consulta, a listagem, a edição e a exclusão em `/tags`. Ver [Tags](domains/tag.md).
 - o contexto de transações, com a criação e a consulta de _Transações_ de "Receita" e "Despesa" em `/transactions`, e o saldo da _Conta_ em `/accounts/:accountId/balance`. Ver [Transações](domains/transaction.md).
 
@@ -50,7 +50,6 @@ Os outros contextos (faturas, orçamentos…) vão ser construídos a partir dos
 | ---------------- | ------------ |
 | Contextos de domínio além de usuários, contas, categorias, tags e transações | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `categories`, `tags` e `transactions` |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
-| Transação atravessando repositórios | Não há unidade de trabalho; RNF-0008 ainda não tem mecanismo |
 | Log de acesso | Só o erro 5xx é logado (TDR-0003) |
 | Cache, fila, job agendado | Repetições e notificações previstas nos requisitos ainda não têm onde rodar |
 | Versionamento e OpenAPI | Rotas sem prefixo de versão; o contrato só existe no código e em [`reference/`](../reference/http-pipeline.md) |

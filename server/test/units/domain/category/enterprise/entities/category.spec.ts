@@ -120,4 +120,47 @@ describe('Category', () => {
     expect(() => category.changeIcon('')).toThrow(InvariantError)
     expect(() => category.changeColor('  ')).toThrow(InvariantError)
   })
+
+  it('deve nascer desarquivada', () => {
+    const category = Category.create(validProps)
+
+    expect(category.archivedAt).toBeUndefined()
+    expect(category.isArchived()).toBe(false)
+  })
+
+  it('deve ser arquivada no instante informado (RN-0035)', () => {
+    const category = Category.create(validProps)
+    const archivedAt = new Date('2026-12-17T12:00:00Z')
+
+    category.archive(archivedAt)
+
+    expect(category.isArchived()).toBe(true)
+    expect(category.archivedAt).toEqual(archivedAt)
+  })
+
+  it('deve manter o instante do primeiro arquivamento quando é arquivada de novo (RN-0035)', () => {
+    const firstArchivedAt = new Date('2026-12-17T12:00:00Z')
+    const category = Category.create({ ...validProps, archivedAt: firstArchivedAt })
+
+    category.archive(new Date('2026-12-18T12:00:00Z'))
+
+    expect(category.archivedAt).toEqual(firstArchivedAt)
+  })
+
+  it('deve ser desarquivada (RN-0083)', () => {
+    const category = Category.create({ ...validProps, archivedAt: new Date('2026-12-17T12:00:00Z') })
+
+    category.unarchive()
+
+    expect(category.isArchived()).toBe(false)
+    expect(category.archivedAt).toBeUndefined()
+  })
+
+  it('deve continuar desarquivada quando é desarquivada sem estar arquivada (RN-0083)', () => {
+    const category = Category.create(validProps)
+
+    category.unarchive()
+
+    expect(category.isArchived()).toBe(false)
+  })
 })

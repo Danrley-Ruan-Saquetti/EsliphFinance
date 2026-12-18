@@ -11,6 +11,7 @@ export interface CategoryProps {
   icon: string
   color: string
   parentId?: UniqueEntityID
+  archivedAt?: Date
   createdAt: Date
 }
 
@@ -61,6 +62,10 @@ export class Category extends Entity<CategoryProps> {
     return this.props.createdAt
   }
 
+  get archivedAt(): Date | undefined {
+    return this.props.archivedAt
+  }
+
   isOwnedBy(userId: string): boolean {
     return this.props.ownerId.toString() === userId
   }
@@ -97,5 +102,17 @@ export class Category extends Entity<CategoryProps> {
 
   moveTo(parentId: UniqueEntityID | undefined): void {
     this.props.parentId = parentId
+  }
+
+  isArchived(): boolean {
+    return this.props.archivedAt !== undefined
+  }
+
+  archive(at: Date): void {
+    this.props.archivedAt ??= at
+  }
+
+  unarchive(): void {
+    this.props.archivedAt = undefined
   }
 }
