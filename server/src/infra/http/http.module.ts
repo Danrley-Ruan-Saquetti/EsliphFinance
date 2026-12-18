@@ -28,6 +28,8 @@ import { GetTagUseCase } from '@domain/tag/application/use-cases/get-tag'
 import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
+import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
+import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
@@ -252,6 +254,22 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     {
       provide: GetTransactionUseCase,
       useFactory: (transactionsRepository: TransactionsRepository) => new GetTransactionUseCase(transactionsRepository),
+      inject: [TransactionsRepository],
+    },
+    {
+      provide: EditTransactionUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        accountsRepository: AccountsRepository,
+        categoriesRepository: CategoriesRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+      ) => new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, usersRepository, clock),
+      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, UsersRepository, Clock],
+    },
+    {
+      provide: DeleteTransactionUseCase,
+      useFactory: (transactionsRepository: TransactionsRepository) => new DeleteTransactionUseCase(transactionsRepository),
       inject: [TransactionsRepository],
     },
   ],

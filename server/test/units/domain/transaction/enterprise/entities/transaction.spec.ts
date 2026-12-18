@@ -5,7 +5,7 @@ import { InvariantError } from '@core/errors/invariant-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
-import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
+import { Transaction, TransactionEditableProps } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -79,6 +79,102 @@ describe('Transaction', () => {
 
     expect(transaction.isOwnedBy('owner-a')).toBe(true)
     expect(transaction.isOwnedBy('owner-b')).toBe(false)
+  })
+
+  describe('edit', () => {
+    function editableProps(transaction: Transaction): TransactionEditableProps {
+      return {
+        accountId: transaction.accountId,
+        categoryId: transaction.categoryId,
+        type: transaction.type,
+        amount: transaction.amount,
+        description: transaction.description,
+        date: transaction.date,
+      }
+    }
+
+    it('deve alterar a conta, a categoria, o tipo, o valor, a descrição e a data (RN-0040)', () => {
+      const transaction = createTransaction()
+
+      transaction.edit({
+        accountId: new UniqueEntityID('account-2'),
+        categoryId: new UniqueEntityID('category-2'),
+        type: TransactionType.Income,
+        amount: Money.fromCents(100),
+        description: null,
+        date: LocalDate.parse('2026-12-01'),
+      })
+
+      expect(transaction.accountId.toString()).toBe('account-2')
+      expect(transaction.categoryId?.toString()).toBe('category-2')
+      expect(transaction.type).toBe(TransactionType.Income)
+      expect(transaction.amount.amountInCents).toBe(100)
+      expect(transaction.description).toBeNull()
+      expect(transaction.date.toString()).toBe('2026-12-01')
+    })
+
+    it('deve manter o dono, a situação, a origem e a data de criação (RN-0156)', () => {
+      const transaction = createTransaction({ origin: TransactionOrigin.Assistant })
+      const createdAt = transaction.createdAt
+
+      transaction.edit({ ...editableProps(transaction), type: TransactionType.Income })
+
+      expect(transaction.ownerId.toString()).toBe('owner-a')
+      expect(transaction.status).toBe(TransactionStatus.Settled)
+      expect(transaction.origin).toBe(TransactionOrigin.Assistant)
+      expect(transaction.createdAt).toBe(createdAt)
+    })
+
+    it.each([
+      ['zero', 0],
+      ['negativo', -1],
+    ])('deve lançar InvariantError sem alterar a transação quando o valor é %s (RN-0041)', (_, amountInCents) => {
+      const transaction = createTransaction()
+
+      expect(() => transaction.edit({ ...editableProps(transaction), amount: Money.fromCents(amountInCents) })).toThrow(InvariantError)
+      expect(transaction.amount.amountInCents).toBe(4590)
+    })
+
+    it('deve lançar InvariantError quando a descrição informada é vazia', () => {
+      const transaction = createTransaction()
+
+      expect(() => transaction.edit({ ...editableProps(transaction), description: ' ' })).toThrow(InvariantError)
+    })
+
+    it('deve lançar InvariantError quando a receita ou a despesa fica sem categoria (RN-0042)', () => {
+      const transaction = createTransaction()
+
+      expect(() => transaction.edit({ ...editableProps(transaction), categoryId: null })).toThrow(InvariantError)
+    })
+
+    it.each([
+      ['para', TransactionType.Expense, TransactionType.Transfer],
+      ['de', TransactionType.Transfer, TransactionType.Expense],
+    ])('deve lançar InvariantError quando o tipo muda %s "Transferência" (RN-0089)', (_, from, to) => {
+      const transaction = createTransaction({ type: from, categoryId: from === TransactionType.Transfer ? null : new UniqueEntityID('category-1') })
+
+      expect(() =>
+        transaction.edit({ ...editableProps(transaction), type: to, categoryId: to === TransactionType.Transfer ? null : new UniqueEntityID('category-1') }),
+      ).toThrow(InvariantError)
+      expect(transaction.type).toBe(from)
+    })
+  })
+
+  describe('canChangeTypeTo', () => {
+    it.each([
+      [TransactionType.Expense, TransactionType.Income, true],
+      [TransactionType.Income, TransactionType.Expense, true],
+      [TransactionType.Expense, TransactionType.Expense, true],
+      [TransactionType.Transfer, TransactionType.Transfer, true],
+      [TransactionType.Expense, TransactionType.Transfer, false],
+      [TransactionType.Income, TransactionType.Transfer, false],
+      [TransactionType.Transfer, TransactionType.Income, false],
+      [TransactionType.Transfer, TransactionType.Expense, false],
+    ])('deve responder se o tipo "%s" pode passar a "%s" (RN-0089)', (from, to, allowed) => {
+      const transaction = createTransaction({ type: from, categoryId: from === TransactionType.Transfer ? null : new UniqueEntityID('category-1') })
+
+      expect(transaction.canChangeTypeTo(to)).toBe(allowed)
+    })
   })
 
   describe('isCategoryNatureCompatible', () => {

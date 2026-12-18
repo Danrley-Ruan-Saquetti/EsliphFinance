@@ -35,6 +35,8 @@
 | `DELETE /tags/:tagId` | `TagController.delete` | `204`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
 | `POST /transactions` | `TransactionController.create` | `201 { transaction }`; `404` para conta ou categoria inexistente ou de outro usuário; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422 INVARIANT_VIOLATION` para valor zero ou negativo; `422` para corpo inválido ou tipo fora de `income` e `expense` | não |
 | `GET /transactions/:transactionId` | `TransactionController.get` | `200 { transaction }`; `404` para transação inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `PATCH /transactions/:transactionId` | `TransactionController.edit` | `200 { transaction }`; `404` para transação, conta ou categoria inexistente ou de outro usuário; `422 TRANSACTION_TYPE_CHANGE_NOT_ALLOWED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422 SETTLED_TRANSACTION_WITH_FUTURE_DATE`; `422 INVARIANT_VIOLATION` para valor zero ou negativo; `422` para corpo inválido, tipo fora de `income` e `expense` ou id que não é UUID | não |
+| `DELETE /transactions/:transactionId` | `TransactionController.delete` | `204`; `404` para transação inexistente ou de outro usuário; `422` para id que não é UUID | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 
