@@ -26,6 +26,8 @@
 | `GET /categories` | `CategoryController.list` | `200 { categories }`, em ordem de criação | não |
 | `GET /categories/:categoryId` | `CategoryController.get` | `200 { category }`; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |
 | `PATCH /categories/:categoryId` | `CategoryController.update` | `200 { category }`; `404 RESOURCE_NOT_FOUND` para a categoria ou a categoria pai; `409 CATEGORY_NAME_ALREADY_IN_USE`; `422 CATEGORY_DEPTH_EXCEEDED`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido | não |
+| `PATCH /categories/:categoryId/archive` | `CategoryController.archive` | `200 { category }`, com `archivedAt` preenchido; arquivar de novo mantém o instante original; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |
+| `PATCH /categories/:categoryId/unarchive` | `CategoryController.unarchive` | `200 { category }`, com `archivedAt` nulo, também quando ela não estava arquivada; `404 RESOURCE_NOT_FOUND`, também para categoria de outro usuário; `422` para identificador inválido | não |
 | `POST /tags` | `TagController.create` | `201 { tag }`; `409 TAG_NAME_ALREADY_IN_USE`; `422` para nome vazio | não |
 | `GET /tags` | `TagController.list` | `200 { tags }`, só as do usuário do token, da mais antiga para a mais nova | não |
 | `GET /tags/:tagId` | `TagController.get` | `200 { tag }`; `404` para tag inexistente ou de outro usuário; `422` para `tagId` que não é UUID | não |
