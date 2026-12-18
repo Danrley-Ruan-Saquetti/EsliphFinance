@@ -226,26 +226,27 @@ E o repositório em `server/src/infra/database/drizzle/repositories/drizzle-acco
 
 ```ts
 import { Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
 import { eq } from 'drizzle-orm'
 
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { Account } from '@domain/account/enterprise/entities/account'
-import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
+import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleAccountMapper } from '@infra/database/drizzle/mappers/drizzle-account-mapper'
 import { accounts } from '@infra/database/drizzle/schemas'
 
 @Injectable()
 export class DrizzleAccountsRepository extends AccountsRepository {
-  constructor(private readonly drizzle: DrizzleService) {
+  constructor(private readonly txHost: TransactionHost<DrizzleTransactionalAdapter>) {
     super()
   }
 
   async create(account: Account): Promise<void> {
-    await this.drizzle.db.insert(accounts).values(DrizzleAccountMapper.toPersistence(account))
+    await this.txHost.tx.insert(accounts).values(DrizzleAccountMapper.toPersistence(account))
   }
 
   async findById(id: string): Promise<Account | null> {
-    const [record] = await this.drizzle.db.select().from(accounts).where(eq(accounts.id, id))
+    const [record] = await this.txHost.tx.select().from(accounts).where(eq(accounts.id, id))
 
     return record ? DrizzleAccountMapper.toDomain(record) : null
   }
@@ -253,6 +254,8 @@ export class DrizzleAccountsRepository extends AccountsRepository {
 ```
 
 Ordenação e filtros de uma consulta precisam se comportar igual nas duas implementações.
+
+O repositório consulta por `this.txHost.tx`, nunca pelo `db` do `DrizzleService`: é o que o faz participar da transação de uma `UnitOfWork` (passo 8). Importar o `DrizzleService` num repositório reprova no lint.
 
 ## 7. Ligue a porta à implementação
 
@@ -274,7 +277,40 @@ import { EnvModule } from '@infra/env/env.module'
 export class DatabaseModule {}
 ```
 
-## 8. Exponha a rota
+O trecho mostra só a linha que entra; o módulo real também provê o `DRIZZLE_CLIENT`, a `UnitOfWork` e as outras portas.
+
+## 8. Quando o caso de uso grava em mais de uma tabela
+
+Se a operação grava em dois repositórios (ou duas vezes no mesmo), ela precisa ser atômica (RNF-0008): receba a porta `UnitOfWork` no construtor e envolva a operação inteira num `run`.
+
+```ts
+export class TransferBetweenAccountsUseCase implements UseCase<TransferBetweenAccountsRequest, TransferBetweenAccountsResponse> {
+  constructor(
+    private readonly accountsRepository: AccountsRepository,
+    private readonly transactionsRepository: TransactionsRepository,
+    private readonly unitOfWork: UnitOfWork,
+  ) {}
+
+  execute(request: TransferBetweenAccountsRequest): Promise<TransferBetweenAccountsResponse> {
+    return this.unitOfWork.run(async () => {
+      const origin = await this.accountsRepository.findById(request.originAccountId)
+      if (!origin || !origin.isOwnedBy(request.ownerId)) return left(new ResourceNotFoundError('Conta não encontrada'))
+
+      const transaction = Transaction.create({ ownerId: origin.ownerId, amount: request.amount })
+
+      await this.transactionsRepository.create(transaction)
+      await this.accountsRepository.save(origin)
+
+      return right(null)
+    })
+  }
+}
+```
+
+`right` confirma, `left` desfaz e é devolvido, exceção desfaz e é relançada. No `http.module.ts`, a `UnitOfWork` entra no `inject` como qualquer porta; no teste unitário, passe um `InMemoryUnitOfWork`, que só executa o trabalho. Que o `left` desfaz as escritas, só o e2e prova. Ver [Persistência](../explanation/persistence.md#transação-entre-repositórios).
+
+O caso de uso que grava uma tabela só não precisa da porta.
+## 9. Exponha a rota
 
 O presenter, em `server/src/infra/http/presenters/account-presenter.ts`:
 
@@ -374,7 +410,7 @@ A ordem de `inject` precisa ser a ordem dos parâmetros da fábrica.
 
 O `JwtAuthGuard` global exige o token de acesso em toda rota sem `@Public()`. No e2e, cadastre um usuário, faça login em `POST /sessions` e envie `Authorization: Bearer <accessToken>`. Ver [Segurança](../explanation/security.md).
 
-## 9. Confira
+## 10. Confira
 
 ```sh
 ./spur -C server check

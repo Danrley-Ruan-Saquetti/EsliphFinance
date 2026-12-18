@@ -1,34 +1,35 @@
 import { Injectable } from '@nestjs/common'
+import { TransactionHost } from '@nestjs-cls/transactional'
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { Category } from '@domain/category/enterprise/entities/category'
-import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
+import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleCategoryMapper } from '@infra/database/drizzle/mappers/drizzle-category-mapper'
 import { categories } from '@infra/database/drizzle/schemas'
 
 @Injectable()
 export class DrizzleCategoriesRepository extends CategoriesRepository {
-  constructor(private readonly drizzle: DrizzleService) {
+  constructor(private readonly txHost: TransactionHost<DrizzleTransactionalAdapter>) {
     super()
   }
 
   async create(category: Category): Promise<void> {
-    await this.drizzle.db.insert(categories).values(DrizzleCategoryMapper.toPersistence(category))
+    await this.txHost.tx.insert(categories).values(DrizzleCategoryMapper.toPersistence(category))
   }
 
   async save(category: Category): Promise<void> {
-    await this.drizzle.db.update(categories).set(DrizzleCategoryMapper.toPersistence(category)).where(eq(categories.id, category.id.toString()))
+    await this.txHost.tx.update(categories).set(DrizzleCategoryMapper.toPersistence(category)).where(eq(categories.id, category.id.toString()))
   }
 
   async findById(id: string): Promise<Category | null> {
-    const [record] = await this.drizzle.db.select().from(categories).where(eq(categories.id, id))
+    const [record] = await this.txHost.tx.select().from(categories).where(eq(categories.id, id))
 
     return record ? DrizzleCategoryMapper.toDomain(record) : null
   }
 
   async findManyByOwnerId(ownerId: string): Promise<Category[]> {
-    const records = await this.drizzle.db
+    const records = await this.txHost.tx
       .select()
       .from(categories)
       .where(eq(categories.ownerId, ownerId))
@@ -38,7 +39,7 @@ export class DrizzleCategoriesRepository extends CategoriesRepository {
   }
 
   async findManyByParentId(parentId: string): Promise<Category[]> {
-    const records = await this.drizzle.db
+    const records = await this.txHost.tx
       .select()
       .from(categories)
       .where(eq(categories.parentId, parentId))
@@ -48,7 +49,7 @@ export class DrizzleCategoriesRepository extends CategoriesRepository {
   }
 
   async findByNameAmongSiblings(ownerId: string, parentId: string | null, name: string): Promise<Category | null> {
-    const [record] = await this.drizzle.db
+    const [record] = await this.txHost.tx
       .select()
       .from(categories)
       .where(

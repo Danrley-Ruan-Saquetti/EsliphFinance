@@ -1,12 +1,12 @@
 # Persistência
 
-> **Cobre** `server/src/infra/database`, `server/drizzle.config.ts` · **Requisitos** RNF-0003 · RNF-0004
+> **Cobre** `server/src/infra/database`, `server/drizzle.config.ts` · **Requisitos** RNF-0003 · RNF-0004 · RNF-0008
 
 Como o banco é acessado e como uma entidade atravessa a fronteira do armazenamento. O primeiro contexto a seguir esta forma é o de usuários: tabela `users`, `DrizzleUserMapper`, `DrizzleUsersRepository` e `InMemoryUsersRepository`.
 
 ## Um dono só para a conexão
 
-`DrizzleService` é o único lugar que cria o `Pool` do `pg` e chama `drizzle()`. Repositório nenhum abre conexão: todos recebem o serviço e usam `drizzleService.db`. Com um dono só, o tamanho do pool (`DATABASE_POOL_MAX`), o SSL e o ciclo de vida (abrir no start, fechar no shutdown) são decididos em um lugar.
+`DrizzleService` é o único lugar que cria o `Pool` do `pg` e chama `drizzle()`. Repositório nenhum abre conexão: todos consultam pelo `TransactionHost`, que devolve a transação da [Unit of Work](#transação-entre-repositórios) ou, fora dela, o cliente do serviço. Com um dono só, o tamanho do pool (`DATABASE_POOL_MAX`), o SSL e o ciclo de vida (abrir no start, fechar no shutdown) são decididos em um lugar.
 
 Com `DATABASE_SSL=true`, a conexão exige certificado válido (`rejectUnauthorized: true`). É o modo esperado de uma instância gerenciada em nuvem (RNF-0003). Aceitar qualquer certificado deixaria a conexão cifrada, mas sem garantia de com quem.
 
@@ -38,10 +38,31 @@ A in-memory não é um detalhe do teste. Ela é o segundo implementador da porta
 
 As duas estendem a classe abstrata (`extends`, não `implements`), e assim o compilador cobra a assinatura completa nas duas.
 
+## Transação entre repositórios
+
+No Postgres a transação pertence à conexão, e cada consulta pelo pool pega uma conexão qualquer: duas escritas do mesmo caso de uso não são atômicas entre si sem algo que as amarre. O RNF-0008 exige essa atomicidade, e a peça que a dá é a porta `UnitOfWork` de `core/` (ADR-0011).
+
+O caso de uso que grava em mais de uma tabela recebe a porta pelo `inject` do `useFactory` e envolve a operação inteira num `run`. O contrato do `run`:
+
+- **`right` confirma** a transação e é devolvido;
+- **`left` desfaz** e é devolvido. Nenhuma biblioteca de transação desfaz por um valor devolvido, então o `DrizzleUnitOfWork` converte o `left` num lançamento interno, que a biblioteca entende como rollback, e o engole antes de devolver o `left`;
+- **exceção desfaz** e é relançada;
+- **um `run` dentro de outro reaproveita a transação externa.** O `left` do interno não desfaz nada sozinho: quem decide é o que o externo devolver.
+
+O caso de uso que grava uma tabela só não precisa da porta.
+
+Por baixo, o `DrizzleUnitOfWork` usa o `TransactionHost` do `@nestjs-cls/transactional`, com o adaptador do Drizzle registrado no `AppModule` (`ClsModule.forRoot` com o `ClsPluginTransactional`). O `withTransaction` guarda a transação aberta no contexto assíncrono da chamada, e o `txHost.tx` de qualquer repositório chamado dentro dela devolve essa transação. Não há middleware de CLS: o `withTransaction` cria o contexto quando não há um, o que faz a porta funcionar também fora do HTTP. O adaptador pede o cliente por token, e o `DatabaseModule` o expõe em `DRIZZLE_CLIENT`; o alias `DrizzleTransactionalAdapter` faz repositórios e adaptador tiparem o `tx` igual.
+
+**Todo repositório Drizzle consulta por `this.txHost.tx`, nunca pelo `db` do `DrizzleService`.** Uma escrita pelo `db` sai por outra conexão, fora da transação, sem erro nenhum, e o teste unitário não vê. Por isso a regra é uma barreira do ESLint (`no-restricted-imports` do `drizzle.service` em `src/infra/database/drizzle/repositories/**`), e não só revisão. O helper de teste `cleanDatabase` continua usando o `DrizzleService`: está fora da regra.
+
+O `InMemoryUnitOfWork` só executa o trabalho e não desfaz nada. Os unitários provam a regra de negócio; que `left` e exceção desfazem as escritas, só o e2e contra o Postgres prova (`test/e2e/infra/database/drizzle/drizzle-unit-of-work.e2e-spec.ts`).
+
+Atomicidade não é isolamento: duas operações simultâneas ainda podem ler o mesmo saldo e uma sobrescrever a outra. Isso se decide com o contexto de _Contas_.
+
 ## O que ainda não existe
 
 | Ausente | Consequência |
 | ------- | ------------ |
-| Transação atravessando repositórios | Operação que escreve em duas tabelas não é atômica; RNF-0008 ainda não tem mecanismo |
+| Isolamento entre operações simultâneas | Duas operações que leem o mesmo saldo podem sobrescrever uma à outra; decide-se com o contexto de _Contas_ |
 | Paginação nas portas de listagem | — |
 | Exclusão lógica padronizada | Cada contexto vai seguir a RN de exclusão que o rege |

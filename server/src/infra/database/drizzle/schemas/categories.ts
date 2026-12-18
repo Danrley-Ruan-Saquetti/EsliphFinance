@@ -18,6 +18,7 @@ export const categories = pgTable(
     icon: text('icon').notNull(),
     color: text('color').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
   },
   table => [
     index('categories_owner_id_index').on(table.ownerId),
