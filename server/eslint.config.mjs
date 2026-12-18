@@ -73,5 +73,21 @@ export default defineConfig(
         { blankLine: 'always', prev: 'directive', next: '*' },
       ]
     }
+  },
+  {
+    files: ['src/infra/database/drizzle/repositories/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@infra/database/drizzle/drizzle.service',
+              message: 'Repositório consulta por TransactionHost.tx: o db do DrizzleService grava fora da UnitOfWork sem erro nenhum (ADR-0011).',
+            },
+          ],
+        },
+      ],
+    },
   }
 );
