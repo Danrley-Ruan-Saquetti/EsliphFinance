@@ -213,7 +213,7 @@ describe('AccountController (e2e)', () => {
       await request(app.getHttpServer()).post('/transactions').set('authorization', `Bearer ${accessToken}`).send(body)
     }
 
-    it('GET /accounts/:accountId/balance responde o saldo com as "Efetivadas" e o projetado com as "Previstas" até o fim do mês', async () => {
+    it('GET /accounts/:accountId/balance responde o saldo com as "Efetivadas" e o projetado com as "Previstas" até o fim do mês, sem as de outra conta', async () => {
       const account = await postAccount({ groupId: defaultGroupId, name: 'Nubank', icon: 'bank', color: '#8a05be', initialBalance: 10000 })
       const category = await request(app.getHttpServer())
         .post('/categories')
@@ -224,6 +224,7 @@ describe('AccountController (e2e)', () => {
       await postTransaction({ ...transaction, type: 'income', amount: 5000, date: '2020-01-15' })
       await postTransaction({ ...transaction, type: 'expense', amount: 1500, date: '2020-01-16' })
       await postTransaction({ ...transaction, type: 'income', amount: 99900, date: '2099-01-01' })
+      await postTransaction({ ...transaction, accountId: await createAccount('Inter'), type: 'income', amount: 777, date: '2020-01-15' })
       await request(app.getHttpServer()).patch('/me').set('authorization', `Bearer ${accessToken}`).send({ createPastTransactionsAsPlanned: true })
       await postTransaction({ ...transaction, type: 'expense', amount: 700, date: '2020-01-17' })
 

@@ -83,6 +83,15 @@ describe('Consultar saldo da conta', () => {
     expect(result).toEqual({ balance: 120000, projectedBalance: 120000 + 50000 - 7000 })
   })
 
+  it('deve deixar a "Transferência" fora do saldo e do saldo projetado', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId, type: TransactionType.Transfer, categoryId: null, amount: Money.fromCents(30000), status: TransactionStatus.Settled }))
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId, type: TransactionType.Transfer, categoryId: null, amount: Money.fromCents(5000), status: TransactionStatus.Planned }))
+
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: 100000, projectedBalance: 100000 })
+  })
+
   it('deve considerar no saldo projetado as "Previstas" com data até o fim do mês corrente (RN-0205)', async () => {
     await addTransaction(TransactionType.Expense, 1000, TransactionStatus.Planned, '2026-11-05')
     await addTransaction(TransactionType.Expense, 2000, TransactionStatus.Planned, '2026-12-31')
