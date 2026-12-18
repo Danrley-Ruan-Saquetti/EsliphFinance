@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
-import { AccountTransactionTotals, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { AccountTransactionTotals, TransactionsListFilter, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleTransactionMapper } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
@@ -22,10 +22,38 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     await this.txHost.tx.insert(transactions).values(DrizzleTransactionMapper.toPersistence(transaction))
   }
 
+  async save(transaction: Transaction): Promise<void> {
+    await this.txHost.tx
+      .update(transactions)
+      .set(DrizzleTransactionMapper.toPersistence(transaction))
+      .where(eq(transactions.id, transaction.id.toString()))
+  }
+
+  async delete(transaction: Transaction): Promise<void> {
+    await this.txHost.tx.delete(transactions).where(eq(transactions.id, transaction.id.toString()))
+  }
+
   async findById(id: string): Promise<Transaction | null> {
     const [record] = await this.txHost.tx.select().from(transactions).where(eq(transactions.id, id))
 
     return record ? DrizzleTransactionMapper.toDomain(record) : null
+  }
+
+  async findMany({ ownerId, from, to, accountId }: TransactionsListFilter): Promise<Transaction[]> {
+    const records = await this.txHost.tx
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.ownerId, ownerId),
+          gte(transactions.date, from.toString()),
+          lte(transactions.date, to.toString()),
+          accountId === undefined ? undefined : eq(transactions.accountId, accountId),
+        ),
+      )
+      .orderBy(asc(transactions.date), asc(transactions.createdAt), asc(transactions.id))
+
+    return records.map(record => DrizzleTransactionMapper.toDomain(record))
   }
 
   async sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {

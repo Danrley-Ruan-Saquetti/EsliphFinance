@@ -56,4 +56,4 @@ O estado é o instante `archivedAt`, como no glossário: nulo quando a _Categori
 
 Arquivar não apaga nem altera mais nada: a consulta e a listagem continuam devolvendo a _Categoria_ arquivada, marcada pelo `archivedAt`, com a mesma posição na hierarquia. As subcategorias não são arquivadas junto com a categoria pai, porque a RN-0084 trata a subcategoria de uma arquivada como uma que não está arquivada.
 
-A omissão da arquivada na seleção de novos lançamentos (RN-0035, RN-0084) e a recusa de _Transação_ com ela (RN-0188, RN-0189) dependem do contexto de _Transações_ e ainda não existem.
+A _Transação_ não pode ser criada com a _Categoria_ arquivada, nem com a subcategoria de uma arquivada, nem passar a usá-las na edição (RN-0188, RN-0189): quem decide é `isCategorySelectable`, e a recusa responde `422 ARCHIVED_CATEGORY`. A omissão da arquivada na seleção de novos lançamentos (RN-0035, RN-0084) é da tela de lançamento e ainda não existe.

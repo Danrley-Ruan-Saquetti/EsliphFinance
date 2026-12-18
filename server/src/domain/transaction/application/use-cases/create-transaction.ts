@@ -7,7 +7,9 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
+import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
+import { isCategorySelectable } from '@domain/category/application/use-cases/is-category-selectable'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
@@ -24,7 +26,7 @@ export interface CreateTransactionRequest {
   date: LocalDate
 }
 
-type CreateTransactionError = ResourceNotFoundError | IncompatibleCategoryNatureError
+type CreateTransactionError = ResourceNotFoundError | IncompatibleCategoryNatureError | ArchivedCategoryError
 
 export type CreateTransactionResponse = Either<CreateTransactionError, { transaction: Transaction }>
 
@@ -57,6 +59,9 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
     }
     if (!Transaction.isCategoryNatureCompatible(type, category.nature)) {
       return left(new IncompatibleCategoryNatureError('A natureza da categoria deve ser compatível com o tipo da transação'))
+    }
+    if (!(await isCategorySelectable(this.categoriesRepository, category))) {
+      return left(new ArchivedCategoryError())
     }
 
     const today = this.clock.today(user.timeZone)
