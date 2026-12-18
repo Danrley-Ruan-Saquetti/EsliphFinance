@@ -6,5 +6,5 @@ const INVALID_LOCAL_DATE_MESSAGE = 'A data deve existir no calendário e estar n
 
 export const localDateSchema = z
   .string(INVALID_LOCAL_DATE_MESSAGE)
-  .refine(LocalDate.isValid, INVALID_LOCAL_DATE_MESSAGE)
+  .refine(LocalDate.isValid, { error: INVALID_LOCAL_DATE_MESSAGE, abort: true })
   .transform(text => LocalDate.parse(text))
