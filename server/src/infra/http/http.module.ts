@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD } from '@nestjs/core'
 
 import { Clock } from '@core/clock'
+import { UnitOfWork } from '@core/unit-of-work'
 import { AccountGroupsRepository } from '@domain/account/application/repositories/account-groups-repository'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
@@ -25,6 +26,7 @@ import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-c
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
+import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { CreateTagUseCase } from '@domain/tag/application/use-cases/create-tag'
 import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
@@ -282,8 +284,10 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         debitCardsRepository: DebitCardsRepository,
         usersRepository: UsersRepository,
         clock: Clock,
-      ) => new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock),
-      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, DebitCardsRepository, UsersRepository, Clock],
+        invoicesRepository: InvoicesRepository,
+        unitOfWork: UnitOfWork,
+      ) => new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork),
+      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, DebitCardsRepository, UsersRepository, Clock, InvoicesRepository, UnitOfWork],
     },
     {
       provide: GetTransactionUseCase,
@@ -305,8 +309,10 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         debitCardsRepository: DebitCardsRepository,
         usersRepository: UsersRepository,
         clock: Clock,
-      ) => new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock),
-      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, DebitCardsRepository, UsersRepository, Clock],
+        invoicesRepository: InvoicesRepository,
+        unitOfWork: UnitOfWork,
+      ) => new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork),
+      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, DebitCardsRepository, UsersRepository, Clock, InvoicesRepository, UnitOfWork],
     },
     {
       provide: DeleteTransactionUseCase,

@@ -85,6 +85,13 @@
       "when": 1797602697500,
       "tag": "0011_add_debit_card_id_to_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797605918991,
+      "tag": "0012_create_invoices",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RNF-0004 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0050 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0101 · RN-0102 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0205
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RNF-0004 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0101 · RN-0102 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0205
 
 A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita" e "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas. A _Transferência_ entra nas tasks seguintes do épico.
 
@@ -76,6 +76,10 @@ A "Despesa" com cartão de débito não exige nada do resto do lançamento: a ca
 
 A data futura nunca nasce `settled`, com ou sem a preferência (RN-0131). Por isso o caso de uso lê o _Usuário_: ele dá o fuso e a preferência.
 
+### Fatura
+
+A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo período contém a **data**, gravando a _Fatura_ se ela ainda não existir (RN-0052, RN-0053). A _Fatura_ e a _Transação_ são gravadas na mesma `UnitOfWork`. A _Transação_ não guarda referência para a _Fatura_: a atribuição sai da **data** (ADR-0013). Ver [Faturas](invoice.md#atribuição-do-lançamento).
+
 ## Consulta
 
 `GET /transactions/:transactionId` devolve uma _Transação_. A de outro usuário responde `404`, como a inexistente (RN-0011, ADR-0007). O id que não é UUID responde `422` antes de chegar ao caso de uso. O `TransactionPresenter` não expõe o dono, devolve o valor como `{ amountInCents, formatted }` e a data como `AAAA-MM-DD`.
@@ -117,6 +121,8 @@ Trocar "Receita" por "Despesa", e o contrário, é aceito. A compatibilidade da 
 A recusa da categoria arquivada só vale quando a requisição troca a categoria. A _Transação_ que já usa uma categoria arquivada continua editável nos demais campos, e reenviar o mesmo `categoryId` não é troca (RN-0188).
 
 O cartão de débito é conferido contra o tipo, a _Conta_ e o cartão resultantes sempre que um dos três vem na requisição. A edição não remove o cartão sozinha: trocar a _Conta_ ou passar a "Despesa" para "Receita" com o cartão mantido responde `422`, e a requisição precisa trazer o cartão da nova _Conta_ ou `debitCardId: null`. Alterar só o valor, a descrição ou a data não confere o cartão de novo.
+
+Quando a edição traz `accountId` ou `date` e a _Conta_ resultante é de cartão, a _Transação_ passa à _Fatura_ da nova **data**, que é aberta se ainda não existir (RN-0053, RN-0093). A gravação é atômica com a da _Transação_.
 
 A data atual da RN-0131 é a do fuso do _Usuário_ (RN-0129), e o caso de uso só lê o _Usuário_ quando a requisição traz `date` e a transação está `settled`. A transação `planned` aceita data futura e continua `planned`: a edição não recalcula a situação, que é decidida na criação (RN-0049) e muda pela efetivação e pela reversão.
 
@@ -175,7 +181,6 @@ A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo
 - As _Tags_ (RN-0037) e os **anexos** (RN-0051).
 - A recusa de _Cartão de Débito_ arquivado (RN-0188): o arquivamento do cartão entra na T25.
 - A troca da **conta vinculada** de um _Cartão de Débito_ que já tem _Transações_ não tem regra (DA-0011): a edição do cartão continua livre, e a _Transação_ pode ficar com um cartão vinculado a outra _Conta_ até a decisão.
-- A atribuição do lançamento em _Conta_ de cartão à _Fatura_, que entra na T28.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
 - No saldo (RN-0021): os _Estornos_ (T27), os **pagamentos** de _Fatura_ (T30), os **ajustes de saldo** (T42) e a _Transferência_ (T23).
 - A recusa da reversão da transação que tem _Estornos_ (RN-0190), que entra com eles na T27.

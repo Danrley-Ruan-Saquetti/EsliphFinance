@@ -18,7 +18,9 @@ import { TransactionType } from '@domain/transaction/enterprise/entities/transac
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { TransactionController } from '@infra/http/controllers/transaction.controller'
 import { makeAccount } from '@tests/factories/make-account'
@@ -39,13 +41,15 @@ describe('TransactionController', () => {
     const debitCardsRepository = new InMemoryDebitCardsRepository()
     const usersRepository = new InMemoryUsersRepository()
     const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
+    const invoicesRepository = new InMemoryInvoicesRepository()
+    const unitOfWork = new InMemoryUnitOfWork()
 
     transactionsRepository = new InMemoryTransactionsRepository()
     sut = new TransactionController(
-      new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock),
+      new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork),
       new GetTransactionUseCase(transactionsRepository),
       new ListTransactionsUseCase(transactionsRepository, accountsRepository),
-      new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock),
+      new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork),
       new DeleteTransactionUseCase(transactionsRepository),
       new SettleTransactionUseCase(transactionsRepository, usersRepository, clock),
       new RevertTransactionUseCase(transactionsRepository),

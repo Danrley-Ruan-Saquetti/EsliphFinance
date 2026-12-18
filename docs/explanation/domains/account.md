@@ -47,7 +47,7 @@ A _Conta_ é onde o dinheiro está. O tipo do seu grupo decide o que ela guarda 
 
 A entidade `Account` guarda `initialBalance` (`Money`) ou `creditCardTerms` (`CreditCardTerms`), nunca os dois e nunca nenhum: `Account.create` lança `InvariantError` nos dois casos. O tipo da _Conta_ (`account.groupType`) é derivado de qual dos dois ela tem, e não de uma consulta ao grupo. Isso vale porque o grupo com _Contas_ não troca de tipo (RN-0085).
 
-O value object `CreditCardTerms` junta o limite e os dois dias e lança `InvariantError` quando o limite não é maior que zero (RN-0183) ou quando um dia não é inteiro de 1 a 31 (RN-0020). O ajuste ao último dia do mês, para os meses sem o dia informado, é da _Fatura_ e fica para a T28.
+O value object `CreditCardTerms` junta o limite e os dois dias e lança `InvariantError` quando o limite não é maior que zero (RN-0183) ou quando um dia não é inteiro de 1 a 31 (RN-0020). O ajuste ao último dia do mês, para os meses sem o dia informado, é da _Fatura_: ver [Faturas](invoice.md#período).
 
 Na tabela `accounts`, as colunas do outro tipo ficam nulas: `initial_balance` na _Conta_ de cartão, e `credit_limit`, `closing_day` e `due_day` na _Conta_ "Padrão". Os valores em dinheiro são `moneyAmount`, inteiros em centavos (RNF-0004).
 

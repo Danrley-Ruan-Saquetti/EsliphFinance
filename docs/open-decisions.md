@@ -200,3 +200,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. Ela preserva o histórico e o **saldo** das duas _Contas_ e segue o mesmo raciocínio da RN-0103. A alternativa 2 deixa _Transações_ que a RN-0102 recusaria na criação, e a 3 reescreve o **saldo** passado de duas _Contas_ sem o _Usuário_ editar nenhum lançamento.
 
 **Situação**: Aguardando a decisão do responsável pelo produto.
+
+## DA-0012 — Período da Fatura aberta depois da alteração do dia de fechamento
+
+- **status:** open
+
+**Contexto**: A RN-0182 faz a alteração do **dia de fechamento** valer a partir da _Fatura_ seguinte à "Aberta", preservando o **período** da "Aberta" e das fechadas. Ela não diz qual é o **período** da primeira _Fatura_ com o dia novo. Com fechamento no dia 10 alterado para o dia 20, a "Aberta" vai de 11/11 a 10/12, e o **período** de 21/11 a 20/12, que o dia novo daria, invade o dela. Também não diz o **período** de uma _Fatura_ anterior que ainda não existia quando o dia mudou, como a de uma compra antiga lançada depois da alteração: a regra não guarda o dia que valia na época.
+
+**Impacto**: RN-0020, RN-0053, RN-0181, RN-0182.
+
+**Alternativas**:
+
+1. A primeira _Fatura_ com o dia novo começa no dia seguinte ao fechamento da "Aberta" e fecha na primeira ocorrência do dia novo depois disso, ainda que o **período** fique mais curto ou mais longo que um mês (11/12 a 20/12 no exemplo). A _Fatura_ anterior a uma já existente fecha no dia anterior ao início dela.
+2. A primeira _Fatura_ com o dia novo fecha na primeira ocorrência do dia novo que deixe o **período** com pelo menos um mês, juntando os dias que sobrarem (11/12 a 20/01 no exemplo).
+3. Guardar o histórico do **dia de fechamento** na _Conta_ e calcular o **período** das _Faturas_ passadas com o dia que valia na época.
+
+**Recomendação do analista**: Alternativa 1, que é o que a RN-0053 já indica: o lançamento com **data** posterior ao fechamento vai para a _Fatura_ seguinte, e a seguinte fecha no primeiro **dia de fechamento** que vier. A alternativa 2 adia o fechamento além do que o _Usuário_ configurou, e a 3 cobre um caso raro com um histórico que nenhuma outra regra pede.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, `findOrOpenInvoice` recorta o **período** calculado com o dia atual para não invadir a _Fatura_ gravada vizinha, o que coincide com a alternativa 1 (ADR-0013).

@@ -2,6 +2,7 @@ import { Clock } from '@core/clock'
 import { Either, left, right } from '@core/either'
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { UnitOfWork } from '@core/unit-of-work'
 import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
@@ -11,6 +12,8 @@ import { CategoriesRepository } from '@domain/category/application/repositories/
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { isCategorySelectable } from '@domain/category/application/use-cases/is-category-selectable'
+import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
+import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { validateDebitCard, ValidateDebitCardError } from '@domain/transaction/application/use-cases/validate-debit-card'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
@@ -41,6 +44,8 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
     private readonly debitCardsRepository: DebitCardsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
+    private readonly invoicesRepository: InvoicesRepository,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async execute({ ownerId, accountId, categoryId, debitCardId, type, amount, description, date }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
@@ -90,8 +95,11 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
       origin: TransactionOrigin.Manual,
     })
 
-    await this.transactionsRepository.create(transaction)
+    return this.unitOfWork.run(async () => {
+      await findOrOpenInvoice(this.invoicesRepository, account, date)
+      await this.transactionsRepository.create(transaction)
 
-    return right({ transaction })
+      return right({ transaction })
+    })
   }
 }

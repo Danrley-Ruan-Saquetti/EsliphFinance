@@ -2,6 +2,7 @@ import { Clock } from '@core/clock'
 import { Either, left, right } from '@core/either'
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { UnitOfWork } from '@core/unit-of-work'
 import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
@@ -11,6 +12,8 @@ import { CategoriesRepository } from '@domain/category/application/repositories/
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { isCategorySelectable } from '@domain/category/application/use-cases/is-category-selectable'
+import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
+import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
@@ -50,6 +53,8 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     private readonly debitCardsRepository: DebitCardsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
+    private readonly invoicesRepository: InvoicesRepository,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async execute({ transactionId, ownerId, accountId, categoryId, debitCardId, type, amount, description, date }: EditTransactionRequest): Promise<EditTransactionResponse> {
@@ -88,9 +93,23 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
       date: date ?? transaction.date,
     })
 
-    await this.transactionsRepository.save(transaction)
+    return this.unitOfWork.run(async () => {
+      if (accountId !== undefined || date !== undefined) {
+        await this.attributeToInvoice(transaction)
+      }
 
-    return right({ transaction })
+      await this.transactionsRepository.save(transaction)
+
+      return right({ transaction })
+    })
+  }
+
+  private async attributeToInvoice(transaction: Transaction): Promise<void> {
+    const account = await this.accountsRepository.findById(transaction.accountId.toString())
+
+    if (account) {
+      await findOrOpenInvoice(this.invoicesRepository, account, transaction.date)
+    }
   }
 
   private validateType(transaction: Transaction, targetType: TransactionType): EditTransactionError | null {

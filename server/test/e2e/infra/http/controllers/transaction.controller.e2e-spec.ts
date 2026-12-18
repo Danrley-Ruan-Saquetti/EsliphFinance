@@ -5,6 +5,8 @@ import { App } from 'supertest/types'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '@app.module'
+import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
+import { invoices } from '@infra/database/drizzle/schemas'
 import { cleanDatabase } from '@tests/database/clean-database'
 
 describe('TransactionController (e2e)', () => {
@@ -141,6 +143,23 @@ describe('TransactionController (e2e)', () => {
 
       expect(response.statusCode).toBe(422)
       expect(response.body.code).toBe('INCOMPATIBLE_DEBIT_CARD')
+    })
+
+    it('POST /transactions grava a Fatura do lançamento em Conta de cartão e reaproveita a do mesmo período', async () => {
+      const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Cartões', type: 'credit_card' })
+      const cardId = await createResource('/accounts', 'account', { groupId, name: 'Visa', icon: 'card', color: '#000000', limit: 500000, closingDay: 3, dueDay: 10 })
+
+      await postTransaction({ ...expenseBody(), accountId: cardId, date: '2026-01-03' })
+      await postTransaction({ ...expenseBody(), accountId: cardId, date: '2026-01-02' })
+
+      const response = await postTransaction({ ...expenseBody(), accountId: cardId, date: '2026-01-04' })
+      const records = await app.get(DrizzleService).db.select().from(invoices).orderBy(invoices.closingDate)
+
+      expect(response.statusCode).toBe(201)
+      expect(records).toMatchObject([
+        { accountId: cardId, periodStart: '2025-12-04', closingDate: '2026-01-03', dueDate: '2026-01-10' },
+        { accountId: cardId, periodStart: '2026-01-04', closingDate: '2026-02-03', dueDate: '2026-02-10' },
+      ])
     })
   })
 
