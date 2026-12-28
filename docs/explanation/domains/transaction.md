@@ -1,6 +1,6 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0205
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0205 · RN-0215
 
 A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita" e "Despesa", o registro de _Estornos_ da "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas. A _Transferência_ entra nas tasks seguintes do épico.
 
@@ -168,13 +168,14 @@ As restrições de quem tem _Estornos_ só leem a soma deles quando a requisiç�
 | Transação inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
 | Transação que não é "Despesa" | `422 TRANSACTION_NOT_REFUNDABLE` (RN-0095) |
 | "Despesa" `planned` | `409 TRANSACTION_STATUS_CONFLICT` (RN-0097) |
+| `date` anterior à da despesa ou posterior à data atual | `422 REFUND_DATE_OUT_OF_RANGE` (RN-0215) |
 | Soma dos _Estornos_ com o novo maior que o valor da despesa | `422 REFUNDS_EXCEED_TRANSACTION_AMOUNT` (RN-0098) |
 | `amount` zero ou negativo | `422 INVARIANT_VIOLATION` |
 | `amount` não inteiro, `date` fora de `AAAA-MM-DD` ou inexistente | `422 VALIDATION_FAILED` (RN-0128) |
 
-A soma pode chegar exatamente ao valor da despesa, no estorno total, e o centavo a mais é recusado. A conferência da RN-0098 lê a soma gravada antes de gravar o novo, sem trava de linha: dois registros simultâneos na mesma despesa podem passar juntos. A chance é a do mesmo _Usuário_ registrar dois _Estornos_ da mesma despesa ao mesmo tempo.
+A soma pode chegar exatamente ao valor da despesa, no estorno total, e o centavo a mais é recusado. O registro inteiro roda numa `UnitOfWork`, e a primeira leitura é `TransactionsRepository.findByIdForUpdate`, que no Drizzle faz `SELECT ... FOR UPDATE` na linha da despesa. O segundo registro simultâneo na mesma despesa espera o primeiro confirmar e só então soma os _Estornos_ gravados, então dois registros ao mesmo tempo não ultrapassam o valor juntos (RN-0098). A trava vale só para a mesma despesa: registros em despesas diferentes não esperam um pelo outro. No in-memory a leitura é a mesma do `findById`, porque os testes unitários não exercitam concorrência; quem prova a trava é o e2e, com dez registros simultâneos.
 
-A data do _Estorno_ não tem restrição: ela pode ser futura ou anterior à da despesa, e o _Estorno_ entra no saldo com qualquer data. As duas perguntas estão em aberto na DA-0013. A edição e a exclusão do _Estorno_ (RN-0193) e a listagem não têm rota ainda.
+A **data** do _Estorno_ vai da **data** da despesa até a data atual, com os dois extremos aceitos (RN-0215). A data atual é a do fuso do _Usuário_ (RN-0129), lido só depois de a data passar pela conferência com a da despesa. Como o _Estorno_ não tem data futura, todo _Estorno_ gravado entra no saldo. A edição e a exclusão do _Estorno_ (RN-0193) e a listagem não têm rota ainda.
 
 ## Saldo da Conta
 
@@ -214,5 +215,4 @@ A tabela `refunds` tem `amount` em `moneyAmount`, `date` do tipo `date` e chaves
 - A remoção dos **anexos** na exclusão (RN-0101), que entra com eles na T54.
 - A edição e a exclusão do _Estorno_ (RN-0193), e a listagem dos _Estornos_ de uma _Transação_.
 - O abatimento do _Estorno_ na despesa da categoria e no orçamento (RN-0099, RN-0100): os relatórios e os orçamentos são de outros épicos.
-- A regra da data do _Estorno_ (DA-0013).
 - A exceção da RN-0101 para a origem "Open Finance": a _Transação_ importada excluída fica ignorada (RN-0167), e a importação é de outro épico. Hoje toda _Transação_ nasce "Manual", e a exclusão é sempre definitiva.

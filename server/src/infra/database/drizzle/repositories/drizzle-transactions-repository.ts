@@ -39,6 +39,12 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     return record ? DrizzleTransactionMapper.toDomain(record) : null
   }
 
+  async findByIdForUpdate(id: string): Promise<Transaction | null> {
+    const [record] = await this.txHost.tx.select().from(transactions).where(eq(transactions.id, id)).for('update')
+
+    return record ? DrizzleTransactionMapper.toDomain(record) : null
+  }
+
   async findMany({ ownerId, from, to, accountId }: TransactionsListFilter): Promise<Transaction[]> {
     const records = await this.txHost.tx
       .select()

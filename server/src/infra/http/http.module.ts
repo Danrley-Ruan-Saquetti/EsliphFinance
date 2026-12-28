@@ -380,9 +380,14 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: RegisterRefundUseCase,
-      useFactory: (transactionsRepository: TransactionsRepository, refundsRepository: RefundsRepository) =>
-        new RegisterRefundUseCase(transactionsRepository, refundsRepository),
-      inject: [TransactionsRepository, RefundsRepository],
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+      ) => new RegisterRefundUseCase(transactionsRepository, refundsRepository, usersRepository, clock, unitOfWork),
+      inject: [TransactionsRepository, RefundsRepository, UsersRepository, Clock, UnitOfWork],
     },
   ],
 })

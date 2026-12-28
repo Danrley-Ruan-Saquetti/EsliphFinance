@@ -78,6 +78,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | 422 | `SettledTransactionWithFutureDateError`, no `EditTransactionUseCase` e no `SettleTransactionUseCase` |
 | `INCOMPATIBLE_DEBIT_CARD` | 422 | `IncompatibleDebitCardError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase`, pelo cartão de débito numa "Receita" ou vinculado a outra conta |
 | `TRANSACTION_NOT_REFUNDABLE` | 422 | `TransactionNotRefundableError`, no `RegisterRefundUseCase`, para a transação que não é "Despesa" |
+| `REFUND_DATE_OUT_OF_RANGE` | 422 | `RefundDateOutOfRangeError`, no `RegisterRefundUseCase`, para a data do estorno anterior à da despesa ou posterior à data atual |
 | `REFUNDS_EXCEED_TRANSACTION_AMOUNT` | 422 | `RefundsExceedTransactionAmountError`, no `RegisterRefundUseCase`, quando a soma dos estornos passaria do valor da despesa, e no `EditTransactionUseCase`, quando o valor ficaria abaixo dela |
 
 ## Classes de erro
@@ -112,5 +113,6 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `SettledTransactionWithFutureDateError` | `src/domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error.ts` | `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | `A transação efetivada não pode ter data futura` |
 | `IncompatibleDebitCardError` | `src/domain/transaction/application/use-cases/errors/incompatible-debit-card-error.ts` | `INCOMPATIBLE_DEBIT_CARD` | `O cartão de débito não é compatível com a transação` |
 | `TransactionNotRefundableError` | `src/domain/transaction/application/use-cases/errors/transaction-not-refundable-error.ts` | `TRANSACTION_NOT_REFUNDABLE` | `Somente a despesa pode ser estornada` |
+| `RefundDateOutOfRangeError` | `src/domain/transaction/application/use-cases/errors/refund-date-out-of-range-error.ts` | `REFUND_DATE_OUT_OF_RANGE` | `A data do estorno deve estar entre a data da transação e a data atual`; o caso de uso informa `A data do estorno não pode ser anterior à data da transação` ou `A data do estorno não pode ser futura` |
 | `RefundsExceedTransactionAmountError` | `src/domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error.ts` | `REFUNDS_EXCEED_TRANSACTION_AMOUNT` | `A soma dos estornos não pode ultrapassar o valor da transação`; a edição informa `O valor da transação não pode ser menor que a soma dos seus estornos` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |

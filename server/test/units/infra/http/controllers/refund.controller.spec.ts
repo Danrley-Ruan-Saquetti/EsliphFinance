@@ -8,8 +8,12 @@ import { RefundsExceedTransactionAmountError } from '@domain/transaction/applica
 import { RegisterRefundUseCase } from '@domain/transaction/application/use-cases/register-refund'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
+import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { RefundController } from '@infra/http/controllers/refund.controller'
 import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeUser } from '@tests/factories/make-user'
+import { FakeClock } from '@tests/fakes/fake-clock'
 
 const body = { amount: Money.fromCents(6000), date: LocalDate.parse('2026-12-12') }
 
@@ -19,10 +23,13 @@ let sut: RefundController
 describe('RefundController', () => {
   beforeEach(async () => {
     const transactionsRepository = new InMemoryTransactionsRepository()
+    const usersRepository = new InMemoryUsersRepository()
+    const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
 
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
-    sut = new RefundController(new RegisterRefundUseCase(transactionsRepository, refundsRepository))
+    sut = new RefundController(new RegisterRefundUseCase(transactionsRepository, refundsRepository, usersRepository, clock, new InMemoryUnitOfWork()))
 
+    await usersRepository.create(makeUser({}, new UniqueEntityID('owner-a')))
     await transactionsRepository.create(
       makeTransaction({ ownerId: new UniqueEntityID('owner-a'), amount: Money.fromCents(10000) }, new UniqueEntityID('transaction-1')),
     )

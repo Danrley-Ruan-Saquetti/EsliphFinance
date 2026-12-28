@@ -85,6 +85,25 @@ describe('RefundController (e2e)', () => {
       expect(response.body.code).toBe('REFUNDS_EXCEED_TRANSACTION_AMOUNT')
     })
 
+    it('POST /transactions/:transactionId/refunds aceita só os estornos simultâneos que cabem no valor da despesa (RN-0098)', async () => {
+      const transactionId = await createTransaction()
+
+      const responses = await Promise.all(Array.from({ length: 10 }, () => postRefund(transactionId, { amount: 2000, date: '2026-01-12' })))
+
+      const created = responses.filter(response => response.statusCode === 201)
+
+      expect(created).toHaveLength(5)
+    })
+
+    it('POST /transactions/:transactionId/refunds responde 422 para a data anterior à da despesa (RN-0215)', async () => {
+      const transactionId = await createTransaction()
+
+      const response = await postRefund(transactionId, { amount: 100, date: '2026-01-09' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('REFUND_DATE_OUT_OF_RANGE')
+    })
+
     it('POST /transactions/:transactionId/refunds responde 422 para a receita', async () => {
       const transactionId = await createTransaction({ type: 'income' })
 

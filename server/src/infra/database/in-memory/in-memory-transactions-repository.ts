@@ -34,6 +34,10 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve(this.items.find(transaction => transaction.id.toString() === id) ?? null)
   }
 
+  findByIdForUpdate(id: string): Promise<Transaction | null> {
+    return this.findById(id)
+  }
+
   findMany({ ownerId, from, to, accountId }: TransactionsListFilter): Promise<Transaction[]> {
     const matches = this.items.filter(
       transaction =>

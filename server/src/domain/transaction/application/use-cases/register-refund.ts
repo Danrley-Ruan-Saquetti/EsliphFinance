@@ -1,16 +1,20 @@
+import { Clock } from '@core/clock'
 import { Either, left, right } from '@core/either'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { UnitOfWork } from '@core/unit-of-work'
 import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { RefundDateOutOfRangeError } from '@domain/transaction/application/use-cases/errors/refund-date-out-of-range-error'
 import { RefundsExceedTransactionAmountError } from '@domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error'
 import { TransactionNotRefundableError } from '@domain/transaction/application/use-cases/errors/transaction-not-refundable-error'
 import { TransactionStatusConflictError } from '@domain/transaction/application/use-cases/errors/transaction-status-conflict-error'
 import { Refund } from '@domain/transaction/enterprise/entities/refund'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 
 export interface RegisterRefundRequest {
   transactionId: string
@@ -19,7 +23,12 @@ export interface RegisterRefundRequest {
   date: LocalDate
 }
 
-type RegisterRefundError = ResourceNotFoundError | TransactionNotRefundableError | TransactionStatusConflictError | RefundsExceedTransactionAmountError
+type RegisterRefundError =
+  | ResourceNotFoundError
+  | TransactionNotRefundableError
+  | TransactionStatusConflictError
+  | RefundDateOutOfRangeError
+  | RefundsExceedTransactionAmountError
 
 export type RegisterRefundResponse = Either<RegisterRefundError, { refund: Refund }>
 
@@ -27,33 +36,52 @@ export class RegisterRefundUseCase implements UseCase<RegisterRefundRequest, Reg
   constructor(
     private readonly transactionsRepository: TransactionsRepository,
     private readonly refundsRepository: RefundsRepository,
+    private readonly usersRepository: UsersRepository,
+    private readonly clock: Clock,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  async execute({ transactionId, ownerId, amount, date }: RegisterRefundRequest): Promise<RegisterRefundResponse> {
-    const transaction = await this.transactionsRepository.findById(transactionId)
+  execute({ transactionId, ownerId, amount, date }: RegisterRefundRequest): Promise<RegisterRefundResponse> {
+    return this.unitOfWork.run(async () => {
+      const transaction = await this.transactionsRepository.findByIdForUpdate(transactionId)
 
-    if (!transaction || !transaction.isOwnedBy(ownerId)) {
-      return left(new ResourceNotFoundError('Transação não encontrada'))
-    }
+      if (!transaction || !transaction.isOwnedBy(ownerId)) {
+        return left(new ResourceNotFoundError('Transação não encontrada'))
+      }
 
-    if (transaction.type !== TransactionType.Expense) {
-      return left(new TransactionNotRefundableError())
-    }
+      if (transaction.type !== TransactionType.Expense) {
+        return left(new TransactionNotRefundableError())
+      }
 
-    if (transaction.status !== TransactionStatus.Settled) {
-      return left(new TransactionStatusConflictError('O estorno só pode ser registrado para uma transação efetivada'))
-    }
+      if (transaction.status !== TransactionStatus.Settled) {
+        return left(new TransactionStatusConflictError('O estorno só pode ser registrado para uma transação efetivada'))
+      }
 
-    const refund = Refund.create({ ownerId: transaction.ownerId, transactionId: transaction.id, amount, date })
+      if (date.isBefore(transaction.date)) {
+        return left(new RefundDateOutOfRangeError('A data do estorno não pode ser anterior à data da transação'))
+      }
 
-    const refunded = await this.refundsRepository.sumAmountsByTransactionId(transactionId)
+      const user = await this.usersRepository.findById(ownerId)
 
-    if (refunded.add(amount).amountInCents > transaction.amount.amountInCents) {
-      return left(new RefundsExceedTransactionAmountError())
-    }
+      if (!user || user.isDeleted()) {
+        return left(new ResourceNotFoundError('Usuário não encontrado'))
+      }
 
-    await this.refundsRepository.create(refund)
+      if (date.isAfter(this.clock.today(user.timeZone))) {
+        return left(new RefundDateOutOfRangeError('A data do estorno não pode ser futura'))
+      }
 
-    return right({ refund })
+      const refund = Refund.create({ ownerId: transaction.ownerId, transactionId: transaction.id, amount, date })
+
+      const refunded = await this.refundsRepository.sumAmountsByTransactionId(transactionId)
+
+      if (refunded.add(amount).amountInCents > transaction.amount.amountInCents) {
+        return left(new RefundsExceedTransactionAmountError())
+      }
+
+      await this.refundsRepository.create(refund)
+
+      return right({ refund })
+    })
   }
 }

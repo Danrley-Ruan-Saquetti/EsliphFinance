@@ -5,6 +5,8 @@ import { InvariantError } from '@core/errors/invariant-error'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
+import { TimeZone } from '@core/value-objects/time-zone'
+import { RefundDateOutOfRangeError } from '@domain/transaction/application/use-cases/errors/refund-date-out-of-range-error'
 import { RefundsExceedTransactionAmountError } from '@domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error'
 import { TransactionNotRefundableError } from '@domain/transaction/application/use-cases/errors/transaction-not-refundable-error'
 import { TransactionStatusConflictError } from '@domain/transaction/application/use-cases/errors/transaction-status-conflict-error'
@@ -13,30 +15,40 @@ import { TransactionStatus } from '@domain/transaction/enterprise/entities/trans
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
+import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeUser } from '@tests/factories/make-user'
+import { FakeClock } from '@tests/fakes/fake-clock'
 
 const ownerId = new UniqueEntityID('owner-a')
+const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
 let refundsRepository: InMemoryRefundsRepository
+let usersRepository: InMemoryUsersRepository
+let clock: FakeClock
 let sut: RegisterRefundUseCase
 
 describe('Registrar estorno', () => {
   beforeEach(async () => {
     transactionsRepository = new InMemoryTransactionsRepository()
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
-    sut = new RegisterRefundUseCase(transactionsRepository, refundsRepository)
+    usersRepository = new InMemoryUsersRepository()
+    clock = new FakeClock(SAO_PAULO_NOON)
+    sut = new RegisterRefundUseCase(transactionsRepository, refundsRepository, usersRepository, clock, new InMemoryUnitOfWork())
 
+    await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await transactionsRepository.create(
       makeTransaction(
-        { ownerId, type: TransactionType.Expense, amount: Money.fromCents(10000), status: TransactionStatus.Settled },
+        { ownerId, type: TransactionType.Expense, amount: Money.fromCents(10000), date: LocalDate.parse('2026-12-10'), status: TransactionStatus.Settled },
         new UniqueEntityID('expense-1'),
       ),
     )
   })
 
-  function registerRefund(amountInCents: number, transactionId = 'expense-1', userId = 'owner-a') {
-    return sut.execute({ transactionId, ownerId: userId, amount: Money.fromCents(amountInCents), date: LocalDate.parse('2026-12-12') })
+  function registerRefund(amountInCents: number, transactionId = 'expense-1', userId = 'owner-a', date = '2026-12-12') {
+    return sut.execute({ transactionId, ownerId: userId, amount: Money.fromCents(amountInCents), date: LocalDate.parse(date) })
   }
 
   it('deve registrar o estorno com a data, o valor e a transação estornada, do dono da transação (RN-0095, RN-0096, RN-0128)', async () => {
@@ -146,5 +158,59 @@ describe('Registrar estorno', () => {
       expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     }
     expect(refundsRepository.items).toHaveLength(0)
+  })
+
+  it('deve aceitar o estorno com a mesma data da despesa (RN-0215)', async () => {
+    const result = await registerRefund(100, 'expense-1', 'owner-a', '2026-12-10')
+
+    expect(result.isRight()).toBe(true)
+  })
+
+  it('deve recusar o estorno com data um dia anterior à da despesa, sem registrá-lo (RN-0215)', async () => {
+    const result = await registerRefund(100, 'expense-1', 'owner-a', '2026-12-09')
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(RefundDateOutOfRangeError)
+    }
+    expect(refundsRepository.items).toHaveLength(0)
+  })
+
+  it('deve aceitar o estorno com a data atual do fuso do usuário (RN-0215, RN-0129)', async () => {
+    const result = await registerRefund(100, 'expense-1', 'owner-a', '2026-12-17')
+
+    expect(result.isRight()).toBe(true)
+  })
+
+  it('deve recusar o estorno com data futura, sem registrá-lo (RN-0215)', async () => {
+    const result = await registerRefund(100, 'expense-1', 'owner-a', '2026-12-18')
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(RefundDateOutOfRangeError)
+    }
+    expect(refundsRepository.items).toHaveLength(0)
+  })
+
+  it('deve recusar a data do dia seguinte quando já é esse dia em UTC, mas não no fuso do usuário (RN-0215, RN-0129)', async () => {
+    clock.setNow(new Date('2026-12-18T01:30:00Z'))
+
+    const result = await registerRefund(100, 'expense-1', 'owner-a', '2026-12-18')
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(RefundDateOutOfRangeError)
+    }
+  })
+
+  it('deve responder ResourceNotFoundError quando o usuário não existe ao validar a data', async () => {
+    usersRepository.items.length = 0
+
+    const result = await registerRefund(100)
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
   })
 })

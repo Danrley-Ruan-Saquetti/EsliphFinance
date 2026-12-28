@@ -223,7 +223,8 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 ## DA-0013 — Data do Estorno futura ou anterior à da Transação estornada
 
-- **status:** open
+- **status:** resolved
+- **Fechada por:** RN-0215 (2026-12-28)
 
 **Contexto**: A RN-0096 exige a **data** do _Estorno_, e a RN-0099 e a RN-0100 o fazem valer no período dessa **data**, que pode ser outro mês que o da _Transação_ estornada. Nenhuma regra diz se a **data** do _Estorno_ pode ser anterior à da _Transação_ estornada, nem se pode ser futura. A _Transação_ tem situação, e só a "Efetivada" compõe o saldo (RN-0050), mas o _Estorno_ não tem: um _Estorno_ com **data** futura entraria no saldo antes de acontecer.
 
@@ -237,4 +238,4 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 **Recomendação do analista**: Alternativa 2. O estorno é a devolução de um valor já pago, então ele acontece depois da despesa e não pode ser agendado, como a despesa "Efetivada" não pode ter **data** futura (RN-0131). A alternativa 3 dá ao _Estorno_ a situação que ele não tem.
 
-**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o `RegisterRefundUseCase` aceita qualquer **data** válida, e o saldo soma todos os _Estornos_, o que coincide com a alternativa 1.
+**Situação**: O responsável pelo produto escolheu a alternativa 2 em 2026-12-28, registrada na RN-0215.
