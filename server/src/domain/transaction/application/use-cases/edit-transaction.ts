@@ -16,10 +16,12 @@ import { InvoicesRepository } from '@domain/invoice/application/repositories/inv
 import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { IncompatibleTransactionFieldError } from '@domain/transaction/application/use-cases/errors/incompatible-transaction-field-error'
 import { RefundsExceedTransactionAmountError } from '@domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error'
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
 import { validateDebitCard, ValidateDebitCardError } from '@domain/transaction/application/use-cases/validate-debit-card'
+import { validateTransferAccounts, ValidateTransferAccountsError } from '@domain/transaction/application/use-cases/validate-transfer-accounts'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -29,6 +31,7 @@ export interface EditTransactionRequest {
   transactionId: string
   ownerId: string
   accountId?: string
+  destinationAccountId?: string
   categoryId?: string
   debitCardId?: string | null
   type?: TransactionType
@@ -40,11 +43,13 @@ export interface EditTransactionRequest {
 type EditTransactionError =
   | ResourceNotFoundError
   | TransactionTypeChangeNotAllowedError
+  | IncompatibleTransactionFieldError
   | IncompatibleCategoryNatureError
   | ArchivedCategoryError
   | SettledTransactionWithFutureDateError
   | ValidateDebitCardError
   | RefundsExceedTransactionAmountError
+  | ValidateTransferAccountsError
 
 export type EditTransactionResponse = Either<EditTransactionError, { transaction: Transaction }>
 
@@ -61,7 +66,8 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     private readonly refundsRepository: RefundsRepository,
   ) {}
 
-  async execute({ transactionId, ownerId, accountId, categoryId, debitCardId, type, amount, description, date }: EditTransactionRequest): Promise<EditTransactionResponse> {
+  async execute(request: EditTransactionRequest): Promise<EditTransactionResponse> {
+    const { transactionId, ownerId, accountId, destinationAccountId, categoryId, debitCardId, type, amount, description, date } = request
     const transaction = await this.transactionsRepository.findById(transactionId)
 
     if (!transaction || !transaction.isOwnedBy(ownerId)) {
@@ -73,14 +79,18 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     const categorizationChanged = categoryId !== undefined || type !== undefined
     const categoryReplaced = categoryId !== undefined && categoryId !== transaction.categoryId?.toString()
     const targetAccountId = accountId ?? transaction.accountId.toString()
+    const targetDestinationAccountId = destinationAccountId ?? transaction.destinationAccountId?.toString() ?? null
+    const transferAccountsChanged = accountId !== undefined || destinationAccountId !== undefined
     const targetDebitCardId = debitCardId === undefined ? (transaction.debitCardId?.toString() ?? null) : debitCardId
     const debitCardUsageChanged = debitCardId !== undefined || accountId !== undefined || type !== undefined
     const debitCardReplaced = targetDebitCardId !== null && targetDebitCardId !== transaction.debitCardId?.toString()
 
     const error =
       this.validateType(transaction, targetType) ??
+      this.validateFieldsForType(targetType, categoryId, destinationAccountId) ??
       (await this.validateRefunds(transaction, targetType, amount)) ??
       (await this.validateAccount(ownerId, accountId)) ??
+      (await this.validateTransferAccounts(ownerId, targetAccountId, targetDestinationAccountId, transferAccountsChanged)) ??
       (await this.validateCategory(ownerId, targetType, targetCategoryId, categorizationChanged, categoryReplaced)) ??
       (await this.validateDate(transaction, date)) ??
       (await this.validateDebitCard(ownerId, targetType, targetAccountId, targetDebitCardId, debitCardUsageChanged, debitCardReplaced))
@@ -91,6 +101,7 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
 
     transaction.edit({
       accountId: accountId === undefined ? transaction.accountId : new UniqueEntityID(accountId),
+      destinationAccountId: targetDestinationAccountId === null ? null : new UniqueEntityID(targetDestinationAccountId),
       categoryId: targetCategoryId === null ? null : new UniqueEntityID(targetCategoryId),
       debitCardId: targetDebitCardId === null ? null : new UniqueEntityID(targetDebitCardId),
       type: targetType,
@@ -140,6 +151,36 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     return amount !== undefined && amount.amountInCents < refunded.amountInCents
       ? new RefundsExceedTransactionAmountError('O valor da transação não pode ser menor que a soma dos seus estornos')
       : null
+  }
+
+  private validateFieldsForType(
+    targetType: TransactionType,
+    categoryId: string | undefined,
+    destinationAccountId: string | undefined,
+  ): EditTransactionError | null {
+    const isTransfer = targetType === TransactionType.Transfer
+
+    if (isTransfer && categoryId !== undefined) {
+      return new IncompatibleTransactionFieldError('A transferência não possui categoria')
+    }
+    if (!isTransfer && destinationAccountId !== undefined) {
+      return new IncompatibleTransactionFieldError('Somente a transferência possui a conta de destino')
+    }
+
+    return null
+  }
+
+  private async validateTransferAccounts(
+    ownerId: string,
+    targetAccountId: string,
+    targetDestinationAccountId: string | null,
+    transferAccountsChanged: boolean,
+  ): Promise<EditTransactionError | null> {
+    if (!transferAccountsChanged || targetDestinationAccountId === null) {
+      return null
+    }
+
+    return validateTransferAccounts(this.accountsRepository, { ownerId, accountId: targetAccountId, destinationAccountId: targetDestinationAccountId })
   }
 
   private async validateAccount(ownerId: string, accountId: string | undefined): Promise<EditTransactionError | null> {

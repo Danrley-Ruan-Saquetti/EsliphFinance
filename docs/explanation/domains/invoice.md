@@ -73,4 +73,3 @@ Dois lançamentos simultâneos num período sem _Fatura_ tentam gravar a mesma _
 
 - A consulta e a listagem de _Faturas_, o **valor total** e a **situação** (RN-0054, RN-0055, RN-0090, RN-0093, RN-0196, RN-0058), que entram na T29.
 - O **pagamento**, o **saldo devedor** e o **saldo anterior** (T30, T31).
-- A _Transferência_ com ponta em _Conta_ de cartão, que entra com a T23.

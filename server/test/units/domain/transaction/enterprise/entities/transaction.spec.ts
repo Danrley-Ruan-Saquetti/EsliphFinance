@@ -5,17 +5,29 @@ import { InvariantError } from '@core/errors/invariant-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
-import { Transaction, TransactionEditableProps } from '@domain/transaction/enterprise/entities/transaction'
+import { Transaction, TransactionEditableProps, TransactionProps } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 
 const today = LocalDate.parse('2026-12-17')
 
+type TypeFields = Pick<TransactionProps, 'type' | 'categoryId' | 'destinationAccountId'>
+
+const expenseFields: TypeFields = { type: TransactionType.Expense, categoryId: new UniqueEntityID('category-1'), destinationAccountId: null }
+const transferFields: TypeFields = { type: TransactionType.Transfer, categoryId: null, destinationAccountId: new UniqueEntityID('account-2') }
+
+const fieldsByType: Record<TransactionType, TypeFields> = {
+  [TransactionType.Income]: { ...expenseFields, type: TransactionType.Income },
+  [TransactionType.Expense]: expenseFields,
+  [TransactionType.Transfer]: transferFields,
+}
+
 function createTransaction(override: Partial<Parameters<typeof Transaction.create>[0]> = {}): Transaction {
   return Transaction.create({
     ownerId: new UniqueEntityID('owner-a'),
     accountId: new UniqueEntityID('account-1'),
+    destinationAccountId: null,
     categoryId: new UniqueEntityID('category-1'),
     debitCardId: null,
     type: TransactionType.Expense,
@@ -72,7 +84,7 @@ describe('Transaction', () => {
   })
 
   it('deve lançar InvariantError quando a transferência tem categoria (RN-0043)', () => {
-    expect(() => createTransaction({ type: TransactionType.Transfer })).toThrow(InvariantError)
+    expect(() => createTransaction({ type: TransactionType.Transfer, destinationAccountId: new UniqueEntityID('account-2') })).toThrow(InvariantError)
   })
 
   it('deve aceitar o cartão de débito na despesa (RN-0102)', () => {
@@ -86,7 +98,31 @@ describe('Transaction', () => {
   })
 
   it('deve lançar InvariantError quando a transferência tem cartão de débito (RN-0102)', () => {
-    expect(() => createTransaction({ type: TransactionType.Transfer, categoryId: null, debitCardId: new UniqueEntityID('debit-card-1') })).toThrow(InvariantError)
+    expect(() => createTransaction({ ...transferFields, debitCardId: new UniqueEntityID('debit-card-1') })).toThrow(InvariantError)
+  })
+
+  it('deve criar a transferência com a conta de origem e a conta de destino, sem categoria (RN-0043, RN-0044)', () => {
+    const transaction = createTransaction(transferFields)
+
+    expect(transaction.type).toBe(TransactionType.Transfer)
+    expect(transaction.accountId.toString()).toBe('account-1')
+    expect(transaction.destinationAccountId?.toString()).toBe('account-2')
+    expect(transaction.categoryId).toBeNull()
+  })
+
+  it('deve lançar InvariantError quando a transferência não tem conta de destino (RN-0044)', () => {
+    expect(() => createTransaction({ ...transferFields, destinationAccountId: null })).toThrow(InvariantError)
+  })
+
+  it.each([TransactionType.Income, TransactionType.Expense])(
+    'deve lançar InvariantError quando a transação do tipo "%s" tem conta de destino (RN-0044)',
+    type => {
+      expect(() => createTransaction({ type, destinationAccountId: new UniqueEntityID('account-2') })).toThrow(InvariantError)
+    },
+  )
+
+  it('deve lançar InvariantError quando a conta de destino é a conta de origem (RN-0046)', () => {
+    expect(() => createTransaction({ ...transferFields, destinationAccountId: new UniqueEntityID('account-1') })).toThrow(InvariantError)
   })
 
   it('deve responder se pertence ao usuário (RN-0010)', () => {
@@ -100,6 +136,7 @@ describe('Transaction', () => {
     function editableProps(transaction: Transaction): TransactionEditableProps {
       return {
         accountId: transaction.accountId,
+        destinationAccountId: transaction.destinationAccountId,
         categoryId: transaction.categoryId,
         debitCardId: transaction.debitCardId,
         type: transaction.type,
@@ -114,6 +151,7 @@ describe('Transaction', () => {
 
       transaction.edit({
         accountId: new UniqueEntityID('account-2'),
+        destinationAccountId: null,
         categoryId: new UniqueEntityID('category-2'),
         debitCardId: null,
         type: TransactionType.Income,
@@ -180,15 +218,28 @@ describe('Transaction', () => {
     })
 
     it.each([
-      ['para', TransactionType.Expense, TransactionType.Transfer],
-      ['de', TransactionType.Transfer, TransactionType.Expense],
+      ['para', expenseFields, transferFields],
+      ['de', transferFields, expenseFields],
     ])('deve lançar InvariantError quando o tipo muda %s "Transferência" (RN-0089)', (_, from, to) => {
-      const transaction = createTransaction({ type: from, categoryId: from === TransactionType.Transfer ? null : new UniqueEntityID('category-1') })
+      const transaction = createTransaction(from)
 
-      expect(() =>
-        transaction.edit({ ...editableProps(transaction), type: to, categoryId: to === TransactionType.Transfer ? null : new UniqueEntityID('category-1') }),
-      ).toThrow(InvariantError)
-      expect(transaction.type).toBe(from)
+      expect(() => transaction.edit({ ...editableProps(transaction), ...to })).toThrow(InvariantError)
+      expect(transaction.type).toBe(from.type)
+    })
+
+    it('deve trocar a conta de destino da transferência (RN-0044)', () => {
+      const transaction = createTransaction(transferFields)
+
+      transaction.edit({ ...editableProps(transaction), destinationAccountId: new UniqueEntityID('account-3') })
+
+      expect(transaction.destinationAccountId?.toString()).toBe('account-3')
+    })
+
+    it('deve lançar InvariantError sem alterar a transferência quando a conta de destino passa a ser a de origem (RN-0046)', () => {
+      const transaction = createTransaction(transferFields)
+
+      expect(() => transaction.edit({ ...editableProps(transaction), destinationAccountId: new UniqueEntityID('account-1') })).toThrow(InvariantError)
+      expect(transaction.destinationAccountId?.toString()).toBe('account-2')
     })
   })
 
@@ -227,6 +278,30 @@ describe('Transaction', () => {
     })
   })
 
+  describe('signedAmountFor', () => {
+    const origin = new UniqueEntityID('account-1')
+    const destination = new UniqueEntityID('account-2')
+
+    it('deve ser positivo na receita e negativo na despesa (RN-0041)', () => {
+      const income = createTransaction({ type: TransactionType.Income })
+      const expense = createTransaction()
+
+      expect(income.signedAmountFor(origin).amountInCents).toBe(4590)
+      expect(expense.signedAmountFor(origin).amountInCents).toBe(-4590)
+    })
+
+    it('deve debitar a origem e creditar o destino pelo mesmo valor na transferência (RN-0041, RN-0044)', () => {
+      const transfer = createTransaction(transferFields)
+
+      const debited = transfer.signedAmountFor(origin)
+      const credited = transfer.signedAmountFor(destination)
+
+      expect(debited.amountInCents).toBe(-4590)
+      expect(credited.amountInCents).toBe(4590)
+      expect(debited.add(credited).amountInCents).toBe(0)
+    })
+  })
+
   describe('canChangeTypeTo', () => {
     it.each([
       [TransactionType.Expense, TransactionType.Income, true],
@@ -238,7 +313,7 @@ describe('Transaction', () => {
       [TransactionType.Transfer, TransactionType.Income, false],
       [TransactionType.Transfer, TransactionType.Expense, false],
     ])('deve responder se o tipo "%s" pode passar a "%s" (RN-0089)', (from, to, allowed) => {
-      const transaction = createTransaction({ type: from, categoryId: from === TransactionType.Transfer ? null : new UniqueEntityID('category-1') })
+      const transaction = createTransaction(fieldsByType[from])
 
       expect(transaction.canChangeTypeTo(to)).toBe(allowed)
     })

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, lte, or, SQL, sql } from 'drizzle-orm'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
@@ -10,7 +10,13 @@ import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-tra
 import { DrizzleTransactionMapper } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
 import { transactions } from '@infra/database/drizzle/schemas'
 
-const signedAmount = sql`case when ${transactions.type} = 'income' then ${transactions.amount} else -${transactions.amount} end`
+function involvesAccount(accountId: string): SQL | undefined {
+  return or(eq(transactions.accountId, accountId), eq(transactions.destinationAccountId, accountId))
+}
+
+function signedAmountFor(accountId: string): SQL {
+  return sql`case when ${transactions.type} = 'income' or ${transactions.destinationAccountId} = ${accountId} then ${transactions.amount} else -${transactions.amount} end`
+}
 
 @Injectable()
 export class DrizzleTransactionsRepository extends TransactionsRepository {
@@ -54,7 +60,7 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
           eq(transactions.ownerId, ownerId),
           gte(transactions.date, from.toString()),
           lte(transactions.date, to.toString()),
-          accountId === undefined ? undefined : eq(transactions.accountId, accountId),
+          accountId === undefined ? undefined : involvesAccount(accountId),
         ),
       )
       .orderBy(asc(transactions.date), asc(transactions.createdAt), asc(transactions.id))
@@ -69,13 +75,15 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
   }
 
   async sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {
+    const signedAmount = signedAmountFor(accountId)
+
     const [totals] = await this.txHost.tx
       .select({
         settled: sql<number>`coalesce(sum(${signedAmount}) filter (where ${transactions.status} = 'settled'), 0)::bigint`.mapWith(Number),
         plannedUntil: sql<number>`coalesce(sum(${signedAmount}) filter (where ${transactions.status} = 'planned' and ${transactions.date} <= ${plannedUntil.toString()}), 0)::bigint`.mapWith(Number),
       })
       .from(transactions)
-      .where(and(eq(transactions.accountId, accountId), inArray(transactions.type, ['income', 'expense'])))
+      .where(involvesAccount(accountId))
 
     return { settled: Money.fromCents(totals.settled), plannedUntil: Money.fromCents(totals.plannedUntil) }
   }

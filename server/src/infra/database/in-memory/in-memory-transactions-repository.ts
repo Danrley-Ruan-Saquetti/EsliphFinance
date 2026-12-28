@@ -1,9 +1,9 @@
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountTransactionTotals, TransactionsListFilter, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
-import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 
 export class InMemoryTransactionsRepository extends TransactionsRepository {
   readonly items: Transaction[] = []
@@ -44,7 +44,7 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
         transaction.isOwnedBy(ownerId) &&
         !transaction.date.isBefore(from) &&
         !transaction.date.isAfter(to) &&
-        (accountId === undefined || transaction.accountId.toString() === accountId),
+        (accountId === undefined || involvesAccount(transaction, accountId)),
     )
 
     return Promise.resolve(matches.sort(compareByDateThenCreationThenId))
@@ -56,13 +56,14 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
 
   sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {
     const totals = { settled: Money.zero(), plannedUntil: Money.zero() }
+    const accountEntityId = new UniqueEntityID(accountId)
 
     for (const transaction of this.items) {
-      if (transaction.accountId.toString() !== accountId || transaction.type === TransactionType.Transfer) {
+      if (!involvesAccount(transaction, accountId)) {
         continue
       }
 
-      const signedAmount = transaction.type === TransactionType.Income ? transaction.amount : Money.zero().subtract(transaction.amount)
+      const signedAmount = transaction.signedAmountFor(accountEntityId)
 
       if (transaction.status === TransactionStatus.Settled) {
         totals.settled = totals.settled.add(signedAmount)
@@ -73,6 +74,10 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
 
     return Promise.resolve(totals)
   }
+}
+
+function involvesAccount(transaction: Transaction, accountId: string): boolean {
+  return transaction.accountId.toString() === accountId || transaction.destinationAccountId?.toString() === accountId
 }
 
 function compareByDateThenCreationThenId(a: Transaction, b: Transaction): number {

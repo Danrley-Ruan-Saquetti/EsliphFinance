@@ -6,7 +6,7 @@ import { Money } from '@core/value-objects/money'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { TransactionPresenter } from '@infra/http/presenters/transaction-presenter'
-import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 
 const CREATED_AT = new Date('2026-12-01T12:00:00Z')
 
@@ -32,6 +32,7 @@ describe('TransactionPresenter', () => {
     expect(body).toEqual({
       id: 'transaction-1',
       accountId: 'account-1',
+      destinationAccountId: null,
       categoryId: 'category-1',
       debitCardId: 'debit-card-1',
       type: 'expense',
@@ -58,5 +59,13 @@ describe('TransactionPresenter', () => {
     const body = TransactionPresenter.toHTTP(transaction)
 
     expect(body.debitCardId).toBeNull()
+  })
+
+  it('deve expor a conta de origem e a conta de destino da transferência, sem categoria (RN-0043, RN-0044)', () => {
+    const transaction = makeTransfer({ accountId: new UniqueEntityID('account-1'), destinationAccountId: new UniqueEntityID('account-2') })
+
+    const body = TransactionPresenter.toHTTP(transaction)
+
+    expect(body).toMatchObject({ type: 'transfer', accountId: 'account-1', destinationAccountId: 'account-2', categoryId: null })
   })
 })

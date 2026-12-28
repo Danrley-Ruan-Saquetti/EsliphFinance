@@ -178,6 +178,69 @@ describe('TransactionController (e2e)', () => {
     })
   })
 
+  describe('Create transfer', () => {
+    let destinationAccountId: string
+
+    beforeAll(async () => {
+      await resetData()
+
+      const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Investimentos', type: 'default' })
+
+      destinationAccountId = await createResource('/accounts', 'account', { groupId, name: 'Poupança', icon: 'piggy-bank', color: '#00aa00' })
+    })
+
+    function postTransfer(body: object, token = accessToken) {
+      return request(app.getHttpServer()).post('/transactions/transfers').set('authorization', `Bearer ${token}`).send(body)
+    }
+
+    function getBalance(id: string) {
+      return request(app.getHttpServer()).get(`/accounts/${id}/balance`).set('authorization', `Bearer ${accessToken}`)
+    }
+
+    it('POST /transactions/transfers cria a transferência e move o valor da origem para o destino', async () => {
+      const response = await postTransfer({ accountId, destinationAccountId, amount: 30000, date: '2026-01-10' })
+
+      const origin = await getBalance(accountId)
+      const destination = await getBalance(destinationAccountId)
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body.transaction).toMatchObject({
+        accountId,
+        destinationAccountId,
+        categoryId: null,
+        debitCardId: null,
+        type: 'transfer',
+        amount: { amountInCents: 30000 },
+        description: null,
+        date: '2026-01-10',
+        status: 'settled',
+        origin: 'manual',
+      })
+      expect(origin.body.balance.amountInCents).toBe(-30000)
+      expect(destination.body.balance.amountInCents).toBe(30000)
+    })
+
+    it('POST /transactions/transfers responde 422 para a categoria informada', async () => {
+      const response = await postTransfer({ accountId, destinationAccountId, categoryId: expenseCategoryId, amount: 100, date: '2026-01-10' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
+    })
+
+    it('POST /transactions/transfers responde 422 quando a origem é o destino', async () => {
+      const response = await postTransfer({ accountId, destinationAccountId: accountId, amount: 100, date: '2026-01-10' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('TRANSFER_SAME_ACCOUNT')
+    })
+
+    it('POST /transactions/transfers responde 404 para a conta de outro usuário', async () => {
+      const response = await postTransfer({ accountId, destinationAccountId, amount: 100, date: '2026-01-10' }, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+
   describe('Get transaction', () => {
     beforeAll(resetData)
 
@@ -279,13 +342,13 @@ describe('TransactionController (e2e)', () => {
       expect(response.body.transaction).toMatchObject({ amount: { amountInCents: 9900 }, description: null, origin: 'manual' })
     })
 
-    it('PATCH /transactions/:transactionId responde 422 para o tipo "transfer"', async () => {
+    it('PATCH /transactions/:transactionId responde 422 para a troca do tipo para "transfer"', async () => {
       const created = await postTransaction(expenseBody())
 
       const response = await patchTransaction(created.body.transaction.id, { type: 'transfer' })
 
       expect(response.statusCode).toBe(422)
-      expect(response.body.code).toBe('VALIDATION_FAILED')
+      expect(response.body.code).toBe('TRANSACTION_TYPE_CHANGE_NOT_ALLOWED')
     })
 
     it('PATCH /transactions/:transactionId responde 422 para a data futura na transação efetivada', async () => {

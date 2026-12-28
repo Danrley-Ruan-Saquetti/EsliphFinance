@@ -15,7 +15,7 @@ import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-mem
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeRefund } from '@tests/factories/make-refund'
-import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
 
@@ -23,6 +23,7 @@ const OWNER_ID = 'owner-a'
 const ACCOUNT_ID = 'account-1'
 const ownerId = new UniqueEntityID(OWNER_ID)
 const accountId = new UniqueEntityID(ACCOUNT_ID)
+const savingsId = new UniqueEntityID('account-2')
 const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
@@ -43,6 +44,7 @@ describe('Consultar saldo da conta', () => {
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId, initialBalance: Money.fromCents(100000) }, accountId))
+    await accountsRepository.create(makeAccount({ ownerId, name: 'Poupança', initialBalance: Money.fromCents(50000) }, savingsId))
   })
 
   async function addTransaction(type: TransactionType, amountInCents: number, status: TransactionStatus, date = '2026-12-10'): Promise<void> {
@@ -51,8 +53,8 @@ describe('Consultar saldo da conta', () => {
     )
   }
 
-  async function balanceInCents(): Promise<{ balance: number; projectedBalance: number }> {
-    const result = await sut.execute({ accountId: ACCOUNT_ID, ownerId: OWNER_ID })
+  async function balanceInCents(ofAccountId = ACCOUNT_ID): Promise<{ balance: number; projectedBalance: number }> {
+    const result = await sut.execute({ accountId: ofAccountId, ownerId: OWNER_ID })
 
     if (result.isLeft()) {
       throw result.value
@@ -120,13 +122,27 @@ describe('Consultar saldo da conta', () => {
     expect(result).toEqual({ balance: 120000, projectedBalance: 120000 + 50000 - 7000 })
   })
 
-  it('deve deixar a "Transferência" fora do saldo e do saldo projetado', async () => {
-    await transactionsRepository.create(makeTransaction({ ownerId, accountId, type: TransactionType.Transfer, categoryId: null, amount: Money.fromCents(30000), status: TransactionStatus.Settled }))
-    await transactionsRepository.create(makeTransaction({ ownerId, accountId, type: TransactionType.Transfer, categoryId: null, amount: Money.fromCents(5000), status: TransactionStatus.Planned }))
+  it('deve debitar a origem e creditar o destino pela "Transferência" "Efetivada", sem mudar a soma dos saldos (RN-0021, RN-0044)', async () => {
+    await transactionsRepository.create(makeTransfer({ ownerId, accountId, destinationAccountId: savingsId, amount: Money.fromCents(30000) }))
 
-    const result = await balanceInCents()
+    const origin = await balanceInCents()
+    const destination = await balanceInCents('account-2')
 
-    expect(result).toEqual({ balance: 100000, projectedBalance: 100000 })
+    expect(origin.balance).toBe(100000 - 30000)
+    expect(destination.balance).toBe(50000 + 30000)
+    expect(origin.balance + destination.balance).toBe(100000 + 50000)
+  })
+
+  it('deve levar a "Transferência" "Prevista" só ao saldo projetado das duas contas (RN-0050)', async () => {
+    await transactionsRepository.create(
+      makeTransfer({ ownerId, accountId, destinationAccountId: savingsId, amount: Money.fromCents(5000), status: TransactionStatus.Planned }),
+    )
+
+    const origin = await balanceInCents()
+    const destination = await balanceInCents('account-2')
+
+    expect(origin).toEqual({ balance: 100000, projectedBalance: 100000 - 5000 })
+    expect(destination).toEqual({ balance: 50000, projectedBalance: 50000 + 5000 })
   })
 
   it('deve considerar no saldo projetado as "Previstas" com data até o fim do mês corrente (RN-0205)', async () => {

@@ -20,6 +20,7 @@ export const transactions = pgTable(
     accountId: uuid('account_id')
       .notNull()
       .references(() => accounts.id),
+    destinationAccountId: uuid('destination_account_id').references(() => accounts.id),
     categoryId: uuid('category_id').references(() => categories.id),
     debitCardId: uuid('debit_card_id').references(() => debitCards.id),
     type: transactionType('type').notNull(),
@@ -30,5 +31,9 @@ export const transactions = pgTable(
     origin: transactionOrigin('origin').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
-  table => [index('transactions_account_id_index').on(table.accountId), index('transactions_debit_card_id_index').on(table.debitCardId)],
+  table => [
+    index('transactions_account_id_index').on(table.accountId),
+    index('transactions_destination_account_id_index').on(table.destinationAccountId),
+    index('transactions_debit_card_id_index').on(table.debitCardId),
+  ],
 )

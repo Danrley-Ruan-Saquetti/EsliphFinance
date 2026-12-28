@@ -39,6 +39,7 @@ import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
+import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
@@ -311,6 +312,17 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         unitOfWork: UnitOfWork,
       ) => new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork),
       inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, DebitCardsRepository, UsersRepository, Clock, InvoicesRepository, UnitOfWork],
+    },
+    {
+      provide: CreateTransferUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        accountsRepository: AccountsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+      ) => new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork),
+      inject: [TransactionsRepository, AccountsRepository, UsersRepository, Clock, UnitOfWork],
     },
     {
       provide: GetTransactionUseCase,

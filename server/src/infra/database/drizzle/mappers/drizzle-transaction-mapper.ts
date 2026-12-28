@@ -15,6 +15,7 @@ export class DrizzleTransactionMapper {
       {
         ownerId: new UniqueEntityID(record.ownerId),
         accountId: new UniqueEntityID(record.accountId),
+        destinationAccountId: record.destinationAccountId === null ? null : new UniqueEntityID(record.destinationAccountId),
         categoryId: record.categoryId === null ? null : new UniqueEntityID(record.categoryId),
         debitCardId: record.debitCardId === null ? null : new UniqueEntityID(record.debitCardId),
         type: record.type as TransactionType,
@@ -34,6 +35,7 @@ export class DrizzleTransactionMapper {
       id: transaction.id.toString(),
       ownerId: transaction.ownerId.toString(),
       accountId: transaction.accountId.toString(),
+      destinationAccountId: transaction.destinationAccountId?.toString() ?? null,
       categoryId: transaction.categoryId?.toString() ?? null,
       debitCardId: transaction.debitCardId?.toString() ?? null,
       type: transaction.type,
