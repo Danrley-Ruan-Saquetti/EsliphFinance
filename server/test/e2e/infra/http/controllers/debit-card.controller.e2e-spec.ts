@@ -75,6 +75,18 @@ describe('DebitCardController (e2e)', () => {
     return response.body.debitCard.id
   }
 
+  async function createExpenseWith(debitCardId: string): Promise<void> {
+    const category = await request(app.getHttpServer())
+      .post('/categories')
+      .set('authorization', `Bearer ${accessToken}`)
+      .send({ name: `Categoria ${debitCardId}`, nature: 'expense', icon: 'utensils', color: '#ff8800' })
+
+    await request(app.getHttpServer())
+      .post('/transactions')
+      .set('authorization', `Bearer ${accessToken}`)
+      .send({ accountId: defaultAccountId, categoryId: category.body.category.id, debitCardId, type: 'expense', amount: 4590, date: '2026-01-10' })
+  }
+
   describe('Create debit card', () => {
     beforeAll(resetData)
 
@@ -193,6 +205,85 @@ describe('DebitCardController (e2e)', () => {
         .patch(`/debit-cards/${debitCardId}`)
         .set('authorization', `Bearer ${otherAccessToken}`)
         .send({ name: 'Debito Meu' })
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('PATCH /debit-cards/:debitCardId responde 409 ao trocar a conta vinculada do cartão com transações', async () => {
+      const debitCardId = await createDebitCard('Debito Usado')
+
+      await createExpenseWith(debitCardId)
+
+      const response = await request(app.getHttpServer())
+        .patch(`/debit-cards/${debitCardId}`)
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ accountId: otherDefaultAccountId })
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('DEBIT_CARD_HAS_TRANSACTIONS')
+    })
+  })
+
+  describe('Archive and unarchive debit card', () => {
+    beforeAll(resetData)
+
+    it('PATCH /debit-cards/:debitCardId/archive arquiva o cartão de débito', async () => {
+      const debitCardId = await createDebitCard('Debito Arquivar')
+
+      const response = await request(app.getHttpServer()).patch(`/debit-cards/${debitCardId}/archive`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.debitCard).toMatchObject({ id: debitCardId, archivedAt: expect.any(String) })
+    })
+
+    it('PATCH /debit-cards/:debitCardId/unarchive desarquiva o cartão de débito', async () => {
+      const debitCardId = await createDebitCard('Debito Desarquivar')
+
+      await request(app.getHttpServer()).patch(`/debit-cards/${debitCardId}/archive`).set('authorization', `Bearer ${accessToken}`)
+
+      const response = await request(app.getHttpServer()).patch(`/debit-cards/${debitCardId}/unarchive`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.debitCard).toMatchObject({ id: debitCardId, archivedAt: null })
+    })
+
+    it('PATCH /debit-cards/:debitCardId/archive responde 404 para o cartão de débito de outro usuário', async () => {
+      const debitCardId = await createDebitCard('Debito Alheio')
+
+      const response = await request(app.getHttpServer()).patch(`/debit-cards/${debitCardId}/archive`).set('authorization', `Bearer ${otherAccessToken}`)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+
+  describe('Delete debit card', () => {
+    beforeAll(resetData)
+
+    it('DELETE /debit-cards/:debitCardId exclui o cartão de débito sem transações', async () => {
+      const debitCardId = await createDebitCard('Debito Excluir')
+
+      const response = await request(app.getHttpServer()).delete(`/debit-cards/${debitCardId}`).set('authorization', `Bearer ${accessToken}`)
+      const lookup = await request(app.getHttpServer()).get(`/debit-cards/${debitCardId}`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(204)
+      expect(lookup.statusCode).toBe(404)
+    })
+
+    it('DELETE /debit-cards/:debitCardId responde 409 para o cartão de débito com transações', async () => {
+      const debitCardId = await createDebitCard('Debito Com Transacao')
+
+      await createExpenseWith(debitCardId)
+
+      const response = await request(app.getHttpServer()).delete(`/debit-cards/${debitCardId}`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('DEBIT_CARD_HAS_TRANSACTIONS')
+    })
+
+    it('DELETE /debit-cards/:debitCardId responde 404 para o cartão de débito de outro usuário', async () => {
+      const debitCardId = await createDebitCard('Debito Alheio')
+
+      const response = await request(app.getHttpServer()).delete(`/debit-cards/${debitCardId}`).set('authorization', `Bearer ${otherAccessToken}`)
 
       expect(response.statusCode).toBe(404)
     })

@@ -71,13 +71,14 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     const targetAccountId = accountId ?? transaction.accountId.toString()
     const targetDebitCardId = debitCardId === undefined ? (transaction.debitCardId?.toString() ?? null) : debitCardId
     const debitCardUsageChanged = debitCardId !== undefined || accountId !== undefined || type !== undefined
+    const debitCardReplaced = targetDebitCardId !== null && targetDebitCardId !== transaction.debitCardId?.toString()
 
     const error =
       this.validateType(transaction, targetType) ??
       (await this.validateAccount(ownerId, accountId)) ??
       (await this.validateCategory(ownerId, targetType, targetCategoryId, categorizationChanged, categoryReplaced)) ??
       (await this.validateDate(transaction, date)) ??
-      (await this.validateDebitCard(ownerId, targetType, targetAccountId, targetDebitCardId, debitCardUsageChanged))
+      (await this.validateDebitCard(ownerId, targetType, targetAccountId, targetDebitCardId, debitCardUsageChanged, debitCardReplaced))
 
     if (error) {
       return left(error)
@@ -173,6 +174,7 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     targetAccountId: string,
     targetDebitCardId: string | null,
     debitCardUsageChanged: boolean,
+    debitCardReplaced: boolean,
   ): Promise<EditTransactionError | null> {
     if (!debitCardUsageChanged || targetDebitCardId === null) {
       return null
@@ -184,6 +186,12 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
       return new ResourceNotFoundError('Conta não encontrada')
     }
 
-    return validateDebitCard(this.debitCardsRepository, { ownerId, debitCardId: targetDebitCardId, type: targetType, account })
+    return validateDebitCard(this.debitCardsRepository, {
+      ownerId,
+      debitCardId: targetDebitCardId,
+      type: targetType,
+      account,
+      rejectArchived: debitCardReplaced,
+    })
   }
 }

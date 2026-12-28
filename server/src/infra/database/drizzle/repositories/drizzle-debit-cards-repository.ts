@@ -22,6 +22,10 @@ export class DrizzleDebitCardsRepository extends DebitCardsRepository {
     await this.txHost.tx.update(debitCards).set(DrizzleDebitCardMapper.toPersistence(debitCard)).where(eq(debitCards.id, debitCard.id.toString()))
   }
 
+  async delete(debitCard: DebitCard): Promise<void> {
+    await this.txHost.tx.delete(debitCards).where(eq(debitCards.id, debitCard.id.toString()))
+  }
+
   async findById(id: string): Promise<DebitCard | null> {
     const [record] = await this.txHost.tx.select().from(debitCards).where(eq(debitCards.id, id))
 

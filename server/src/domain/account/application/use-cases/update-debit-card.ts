@@ -4,10 +4,12 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { UseCase } from '@core/use-case'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
+import { DebitCardHasTransactionsError } from '@domain/account/application/use-cases/errors/debit-card-has-transactions-error'
 import { DebitCardNameAlreadyInUseError } from '@domain/account/application/use-cases/errors/debit-card-name-already-in-use-error'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { findLinkableAccount } from '@domain/account/application/use-cases/find-linkable-account'
 import { DebitCard } from '@domain/account/enterprise/entities/debit-card'
+import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 
 export interface UpdateDebitCardRequest {
   debitCardId: string
@@ -16,7 +18,7 @@ export interface UpdateDebitCardRequest {
   name?: string
 }
 
-type UpdateDebitCardError = ResourceNotFoundError | IncompatibleAccountGroupTypeError | DebitCardNameAlreadyInUseError
+type UpdateDebitCardError = ResourceNotFoundError | IncompatibleAccountGroupTypeError | DebitCardNameAlreadyInUseError | DebitCardHasTransactionsError
 
 export type UpdateDebitCardResponse = Either<UpdateDebitCardError, { debitCard: DebitCard }>
 
@@ -24,6 +26,7 @@ export class UpdateDebitCardUseCase implements UseCase<UpdateDebitCardRequest, U
   constructor(
     private readonly debitCardsRepository: DebitCardsRepository,
     private readonly accountsRepository: AccountsRepository,
+    private readonly transactionsRepository: TransactionsRepository,
   ) {}
 
   async execute({ debitCardId, ownerId, accountId, name }: UpdateDebitCardRequest): Promise<UpdateDebitCardResponse> {
@@ -58,8 +61,8 @@ export class UpdateDebitCardUseCase implements UseCase<UpdateDebitCardRequest, U
   private async resolveTargetAccountId(
     debitCard: DebitCard,
     accountId: string | undefined,
-  ): Promise<Either<ResourceNotFoundError | IncompatibleAccountGroupTypeError, UniqueEntityID>> {
-    if (accountId === undefined) {
+  ): Promise<Either<ResourceNotFoundError | IncompatibleAccountGroupTypeError | DebitCardHasTransactionsError, UniqueEntityID>> {
+    if (accountId === undefined || accountId === debitCard.accountId.toString()) {
       return right(debitCard.accountId)
     }
 
@@ -67,6 +70,12 @@ export class UpdateDebitCardUseCase implements UseCase<UpdateDebitCardRequest, U
 
     if (accountResult.isLeft()) {
       return left(accountResult.value)
+    }
+
+    const hasTransactions = await this.transactionsRepository.existsByDebitCardId(debitCard.id.toString())
+
+    if (hasTransactions) {
+      return left(new DebitCardHasTransactionsError('A conta vinculada do cartão de débito não pode ser alterada porque ele possui transações vinculadas'))
     }
 
     return right(accountResult.value.id)

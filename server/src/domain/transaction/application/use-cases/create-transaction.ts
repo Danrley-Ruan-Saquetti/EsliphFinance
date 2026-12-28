@@ -74,7 +74,7 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
     }
 
     if (debitCardId !== undefined) {
-      const debitCardError = await validateDebitCard(this.debitCardsRepository, { ownerId, debitCardId, type, account })
+      const debitCardError = await validateDebitCard(this.debitCardsRepository, { ownerId, debitCardId, type, account, rejectArchived: true })
 
       if (debitCardError) {
         return left(debitCardError)

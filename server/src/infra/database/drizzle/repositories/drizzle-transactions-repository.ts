@@ -56,6 +56,12 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     return records.map(record => DrizzleTransactionMapper.toDomain(record))
   }
 
+  async existsByDebitCardId(debitCardId: string): Promise<boolean> {
+    const records = await this.txHost.tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.debitCardId, debitCardId)).limit(1)
+
+    return records.length > 0
+  }
+
   async sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {
     const [totals] = await this.txHost.tx
       .select({

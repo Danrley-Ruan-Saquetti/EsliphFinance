@@ -135,6 +135,17 @@ describe('TransactionController (e2e)', () => {
       expect(response.body.transaction.debitCardId).toBe(debitCardId)
     })
 
+    it('POST /transactions responde 422 para o cartão de débito arquivado', async () => {
+      const debitCardId = await createResource('/debit-cards', 'debitCard', { accountId, name: 'Débito Arquivado' })
+
+      await request(app.getHttpServer()).patch(`/debit-cards/${debitCardId}/archive`).set('authorization', `Bearer ${accessToken}`)
+
+      const response = await postTransaction({ ...expenseBody(), debitCardId })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('ARCHIVED_DEBIT_CARD')
+    })
+
     it('POST /transactions responde 422 para o cartão de débito na receita', async () => {
       const incomeCategoryId = await createResource('/categories', 'category', { name: 'Salário', nature: 'income', icon: 'wallet', color: '#00aa00' })
       const debitCardId = await createResource('/debit-cards', 'debitCard', { accountId, name: 'Débito Receita' })

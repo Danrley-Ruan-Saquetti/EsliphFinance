@@ -18,6 +18,14 @@ describe('DebitCardPresenter', () => {
 
     const body = DebitCardPresenter.toHTTP(debitCard)
 
-    expect(body).toEqual({ id: 'card-1', accountId: 'account-1', name: 'Débito Nubank', createdAt: '2026-12-01T12:00:00.000Z' })
+    expect(body).toEqual({ id: 'card-1', accountId: 'account-1', name: 'Débito Nubank', archivedAt: null, createdAt: '2026-12-01T12:00:00.000Z' })
+  })
+
+  it('deve expor o instante do arquivamento do cartão arquivado (RN-0104)', () => {
+    const debitCard = makeDebitCard({ archivedAt: new Date('2026-12-28T12:00:00Z') })
+
+    const body = DebitCardPresenter.toHTTP(debitCard)
+
+    expect(body.archivedAt).toBe('2026-12-28T12:00:00.000Z')
   })
 })

@@ -46,6 +46,10 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve(matches.sort(compareByDateThenCreationThenId))
   }
 
+  existsByDebitCardId(debitCardId: string): Promise<boolean> {
+    return Promise.resolve(this.items.some(transaction => transaction.debitCardId?.toString() === debitCardId))
+  }
+
   sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {
     const totals = { settled: Money.zero(), plannedUntil: Money.zero() }
 

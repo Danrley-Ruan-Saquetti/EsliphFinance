@@ -79,4 +79,44 @@ describe('DebitCard', () => {
     expect(sameName).toBe(true)
     expect(otherName).toBe(false)
   })
+
+  it('deve nascer não arquivado', () => {
+    const debitCard = DebitCard.create({ ownerId: new UniqueEntityID(), accountId: new UniqueEntityID(), name: 'Débito Nubank' })
+
+    expect(debitCard.isArchived()).toBe(false)
+    expect(debitCard.archivedAt).toBeUndefined()
+  })
+
+  it('deve guardar o instante do arquivamento ao arquivar (RN-0103, RN-0104)', () => {
+    const archivedAt = new Date('2026-12-28T12:00:00Z')
+    const debitCard = DebitCard.create({ ownerId: new UniqueEntityID(), accountId: new UniqueEntityID(), name: 'Débito Nubank' })
+
+    debitCard.archive(archivedAt)
+
+    expect(debitCard.isArchived()).toBe(true)
+    expect(debitCard.archivedAt).toEqual(archivedAt)
+  })
+
+  it('deve manter o instante original ao arquivar o cartão já arquivado (RN-0104)', () => {
+    const archivedAt = new Date('2026-12-01T12:00:00Z')
+    const debitCard = DebitCard.create({ ownerId: new UniqueEntityID(), accountId: new UniqueEntityID(), name: 'Débito Nubank', archivedAt })
+
+    debitCard.archive(new Date('2026-12-28T12:00:00Z'))
+
+    expect(debitCard.archivedAt).toEqual(archivedAt)
+  })
+
+  it('deve deixar de estar arquivado ao desarquivar (RN-0105)', () => {
+    const debitCard = DebitCard.create({
+      ownerId: new UniqueEntityID(),
+      accountId: new UniqueEntityID(),
+      name: 'Débito Nubank',
+      archivedAt: new Date('2026-12-01T12:00:00Z'),
+    })
+
+    debitCard.unarchive()
+
+    expect(debitCard.isArchived()).toBe(false)
+    expect(debitCard.archivedAt).toBeUndefined()
+  })
 })

@@ -1,0 +1,1 @@
+ALTER TABLE "debit_cards" ADD COLUMN "archived_at" timestamp with time zone;

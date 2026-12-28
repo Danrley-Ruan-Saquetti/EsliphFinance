@@ -6,6 +6,7 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
+import { ArchivedDebitCardError } from '@domain/account/application/use-cases/errors/archived-debit-card-error'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
@@ -285,6 +286,32 @@ describe('Criar transação', () => {
       expect(result.value).toBeInstanceOf(IncompatibleAccountGroupTypeError)
     }
     expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  it('deve recusar o cartão de débito arquivado, sem criar a transação (RN-0104, RN-0188)', async () => {
+    const archivedDebitCard = makeDebitCard({ ownerId, accountId: new UniqueEntityID('account-1'), name: 'Débito Antigo', archivedAt: ARCHIVED_AT })
+
+    await debitCardsRepository.create(archivedDebitCard)
+
+    const result = await sut.execute(request({ debitCardId: archivedDebitCard.id.toString() }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedDebitCardError)
+    }
+    expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  it('deve aceitar o cartão de débito desarquivado (RN-0105)', async () => {
+    const debitCard = makeDebitCard({ ownerId, accountId: new UniqueEntityID('account-1'), name: 'Débito Antigo', archivedAt: ARCHIVED_AT })
+
+    debitCard.unarchive()
+    await debitCardsRepository.create(debitCard)
+
+    const result = await sut.execute(request({ debitCardId: debitCard.id.toString() }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[0].debitCardId).toEqual(debitCard.id)
   })
 
   it('deve responder ResourceNotFoundError quando o cartão de débito não existe', async () => {

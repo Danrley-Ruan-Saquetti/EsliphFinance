@@ -3,26 +3,31 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { InvariantError } from '@core/errors/invariant-error'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { DebitCardHasTransactionsError } from '@domain/account/application/use-cases/errors/debit-card-has-transactions-error'
 import { DebitCardNameAlreadyInUseError } from '@domain/account/application/use-cases/errors/debit-card-name-already-in-use-error'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { UpdateDebitCardUseCase } from '@domain/account/application/use-cases/update-debit-card'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
+import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeDebitCard } from '@tests/factories/make-debit-card'
+import { makeTransaction } from '@tests/factories/make-transaction'
 
 const OWNER_ID = 'owner-a'
 const ownerId = new UniqueEntityID(OWNER_ID)
 
 let debitCardsRepository: InMemoryDebitCardsRepository
 let accountsRepository: InMemoryAccountsRepository
+let transactionsRepository: InMemoryTransactionsRepository
 let sut: UpdateDebitCardUseCase
 
 describe('Editar cartão de débito', () => {
   beforeEach(async () => {
     debitCardsRepository = new InMemoryDebitCardsRepository()
     accountsRepository = new InMemoryAccountsRepository()
-    sut = new UpdateDebitCardUseCase(debitCardsRepository, accountsRepository)
+    transactionsRepository = new InMemoryTransactionsRepository()
+    sut = new UpdateDebitCardUseCase(debitCardsRepository, accountsRepository, transactionsRepository)
 
     await accountsRepository.create(makeAccount({ ownerId, name: 'Nubank' }, new UniqueEntityID('account-1')))
     await accountsRepository.create(makeAccount({ ownerId, name: 'Inter' }, new UniqueEntityID('account-2')))
@@ -46,6 +51,45 @@ describe('Editar cartão de débito', () => {
     expect(result.isRight()).toBe(true)
     expect(debitCardsRepository.items[0].accountId.toString()).toBe('account-2')
     expect(debitCardsRepository.items[0].name).toBe('Débito Nubank')
+  })
+
+  it('deve recusar a troca da conta vinculada do cartão de débito com transações, sem alterar o cartão (RN-0212)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId: new UniqueEntityID('account-1'), debitCardId: new UniqueEntityID('card-1') }))
+
+    const result = await sut.execute({ debitCardId: 'card-1', ownerId: OWNER_ID, accountId: 'account-2', name: 'Débito Roxo' })
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(DebitCardHasTransactionsError)
+    expect(debitCardsRepository.items[0].accountId.toString()).toBe('account-1')
+    expect(debitCardsRepository.items[0].name).toBe('Débito Nubank')
+  })
+
+  it('deve aceitar a troca da conta vinculada quando só outro cartão de débito tem transações (RN-0212)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId: new UniqueEntityID('account-1'), debitCardId: new UniqueEntityID('card-2') }))
+
+    const result = await sut.execute({ debitCardId: 'card-1', ownerId: OWNER_ID, accountId: 'account-2' })
+
+    expect(result.isRight()).toBe(true)
+    expect(debitCardsRepository.items[0].accountId.toString()).toBe('account-2')
+  })
+
+  it('deve aceitar informar a própria conta vinculada do cartão de débito com transações, que não é troca (RN-0212)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId: new UniqueEntityID('account-1'), debitCardId: new UniqueEntityID('card-1') }))
+
+    const result = await sut.execute({ debitCardId: 'card-1', ownerId: OWNER_ID, accountId: 'account-1', name: 'Débito Roxo' })
+
+    expect(result.isRight()).toBe(true)
+    expect(debitCardsRepository.items[0].accountId.toString()).toBe('account-1')
+    expect(debitCardsRepository.items[0].name).toBe('Débito Roxo')
+  })
+
+  it('deve renomear o cartão de débito com transações quando a conta vinculada não é informada (RN-0212)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId: new UniqueEntityID('account-1'), debitCardId: new UniqueEntityID('card-1') }))
+
+    const result = await sut.execute({ debitCardId: 'card-1', ownerId: OWNER_ID, name: 'Débito Roxo' })
+
+    expect(result.isRight()).toBe(true)
+    expect(debitCardsRepository.items[0].name).toBe('Débito Roxo')
   })
 
   it('deve responder IncompatibleAccountGroupTypeError ao vincular uma conta de grupo "Cartão de Crédito" e não alterar o cartão (RN-0026)', async () => {
