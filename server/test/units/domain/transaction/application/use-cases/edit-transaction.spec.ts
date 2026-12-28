@@ -6,6 +6,7 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
+import { ArchivedDebitCardError } from '@domain/account/application/use-cases/errors/archived-debit-card-error'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
@@ -424,6 +425,39 @@ describe('Editar transação', () => {
       expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     }
     expect(storedTransaction().debitCardId).toBeNull()
+  })
+
+  it('deve recusar a troca para um cartão de débito arquivado, sem alterar a transação (RN-0104, RN-0188)', async () => {
+    debitCardsRepository.items[0].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request({ debitCardId: 'debit-card-1' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedDebitCardError)
+    }
+    expect(storedTransaction().debitCardId).toBeNull()
+  })
+
+  it('deve permitir alterar os demais dados da transação que já usa o cartão de débito arquivado (RN-0104, RN-0188)', async () => {
+    await sut.execute(request({ debitCardId: 'debit-card-1' }))
+    debitCardsRepository.items[0].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request({ amount: Money.fromCents(100), description: 'Jantar' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().amount.amountInCents).toBe(100)
+    expect(storedTransaction().debitCardId?.toString()).toBe('debit-card-1')
+  })
+
+  it('deve aceitar informar de novo o cartão de débito arquivado que a transação já usa (RN-0188)', async () => {
+    await sut.execute(request({ debitCardId: 'debit-card-1' }))
+    debitCardsRepository.items[0].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request({ debitCardId: 'debit-card-1', description: 'Jantar' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().debitCardId?.toString()).toBe('debit-card-1')
   })
 
   it('deve responder ResourceNotFoundError quando a conta da transação não existe ao validar o cartão de débito', async () => {

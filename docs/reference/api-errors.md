@@ -65,6 +65,8 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `CREDIT_CARD_TERMS_REQUIRED` | 422 | `CreditCardTermsRequiredError`, no `CreateAccountUseCase` |
 | `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase`, e no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` pela conta vinculada de grupo "Cartão de Crédito", e no `CreateTransactionUseCase` e no `EditTransactionUseCase` pelo cartão de débito numa conta de grupo "Cartão de Crédito" |
 | `DEBIT_CARD_NAME_ALREADY_IN_USE` | 409 | `DebitCardNameAlreadyInUseError`, no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` |
+| `DEBIT_CARD_HAS_TRANSACTIONS` | 409 | `DebitCardHasTransactionsError`, no `DeleteDebitCardUseCase` e no `UpdateDebitCardUseCase` pela troca da conta vinculada |
+| `ARCHIVED_DEBIT_CARD` | 422 | `ArchivedDebitCardError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
 | `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
@@ -95,6 +97,8 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `CreditCardTermsRequiredError` | `src/domain/account/application/use-cases/errors/credit-card-terms-required-error.ts` | `CREDIT_CARD_TERMS_REQUIRED` | `A conta de cartão de crédito exige o limite, o dia de fechamento e o dia de vencimento` |
 | `IncompatibleAccountGroupTypeError` | `src/domain/account/application/use-cases/errors/incompatible-account-group-type-error.ts` | `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | `O dado informado não é compatível com o tipo do grupo da conta` |
 | `DebitCardNameAlreadyInUseError` | `src/domain/account/application/use-cases/errors/debit-card-name-already-in-use-error.ts` | `DEBIT_CARD_NAME_ALREADY_IN_USE` | `Já existe um cartão de débito com este nome` |
+| `DebitCardHasTransactionsError` | `src/domain/account/application/use-cases/errors/debit-card-has-transactions-error.ts` | `DEBIT_CARD_HAS_TRANSACTIONS` | `O cartão de débito possui transações vinculadas`; os casos de uso informam `O cartão de débito não pode ser excluído porque possui transações vinculadas; ele pode ser arquivado` ou `A conta vinculada do cartão de débito não pode ser alterada porque ele possui transações vinculadas` |
+| `ArchivedDebitCardError` | `src/domain/account/application/use-cases/errors/archived-debit-card-error.ts` | `ARCHIVED_DEBIT_CARD` | `O cartão de débito arquivado não pode ser usado na transação` |
 | `AccountWithoutBalanceError` | `src/domain/account/application/use-cases/errors/account-without-balance-error.ts` | `ACCOUNT_WITHOUT_BALANCE` | `A conta de cartão de crédito não possui saldo, e sim limite e faturas` |
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |

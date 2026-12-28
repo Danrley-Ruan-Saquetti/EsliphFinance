@@ -6,16 +6,19 @@ import { UnitOfWork } from '@core/unit-of-work'
 import { AccountGroupsRepository } from '@domain/account/application/repositories/account-groups-repository'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
+import { ArchiveDebitCardUseCase } from '@domain/account/application/use-cases/archive-debit-card'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
 import { CreateAccountGroupUseCase } from '@domain/account/application/use-cases/create-account-group'
 import { CreateDebitCardUseCase } from '@domain/account/application/use-cases/create-debit-card'
 import { DeleteAccountGroupUseCase } from '@domain/account/application/use-cases/delete-account-group'
+import { DeleteDebitCardUseCase } from '@domain/account/application/use-cases/delete-debit-card'
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { GetAccountGroupUseCase } from '@domain/account/application/use-cases/get-account-group'
 import { GetDebitCardUseCase } from '@domain/account/application/use-cases/get-debit-card'
 import { ListAccountGroupsUseCase } from '@domain/account/application/use-cases/list-account-groups'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
 import { ListDebitCardsUseCase } from '@domain/account/application/use-cases/list-debit-cards'
+import { UnarchiveDebitCardUseCase } from '@domain/account/application/use-cases/unarchive-debit-card'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
 import { UpdateDebitCardUseCase } from '@domain/account/application/use-cases/update-debit-card'
@@ -216,9 +219,25 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: UpdateDebitCardUseCase,
-      useFactory: (debitCardsRepository: DebitCardsRepository, accountsRepository: AccountsRepository) =>
-        new UpdateDebitCardUseCase(debitCardsRepository, accountsRepository),
-      inject: [DebitCardsRepository, AccountsRepository],
+      useFactory: (debitCardsRepository: DebitCardsRepository, accountsRepository: AccountsRepository, transactionsRepository: TransactionsRepository) =>
+        new UpdateDebitCardUseCase(debitCardsRepository, accountsRepository, transactionsRepository),
+      inject: [DebitCardsRepository, AccountsRepository, TransactionsRepository],
+    },
+    {
+      provide: ArchiveDebitCardUseCase,
+      useFactory: (debitCardsRepository: DebitCardsRepository, clock: Clock) => new ArchiveDebitCardUseCase(debitCardsRepository, clock),
+      inject: [DebitCardsRepository, Clock],
+    },
+    {
+      provide: UnarchiveDebitCardUseCase,
+      useFactory: (debitCardsRepository: DebitCardsRepository) => new UnarchiveDebitCardUseCase(debitCardsRepository),
+      inject: [DebitCardsRepository],
+    },
+    {
+      provide: DeleteDebitCardUseCase,
+      useFactory: (debitCardsRepository: DebitCardsRepository, transactionsRepository: TransactionsRepository) =>
+        new DeleteDebitCardUseCase(debitCardsRepository, transactionsRepository),
+      inject: [DebitCardsRepository, TransactionsRepository],
     },
     {
       provide: CreateCategoryUseCase,

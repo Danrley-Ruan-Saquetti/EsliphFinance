@@ -9,6 +9,7 @@ export class DrizzleDebitCardMapper {
         ownerId: new UniqueEntityID(record.ownerId),
         accountId: new UniqueEntityID(record.accountId),
         name: record.name,
+        archivedAt: record.archivedAt ?? undefined,
         createdAt: record.createdAt,
       },
       new UniqueEntityID(record.id),
@@ -21,6 +22,7 @@ export class DrizzleDebitCardMapper {
       ownerId: debitCard.ownerId.toString(),
       accountId: debitCard.accountId.toString(),
       name: debitCard.name,
+      archivedAt: debitCard.archivedAt ?? null,
       createdAt: debitCard.createdAt,
     }
   }

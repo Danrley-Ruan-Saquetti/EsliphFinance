@@ -7,6 +7,7 @@ export interface DebitCardProps {
   ownerId: UniqueEntityID
   accountId: UniqueEntityID
   name: string
+  archivedAt?: Date
   createdAt: Date
 }
 
@@ -39,6 +40,10 @@ export class DebitCard extends Entity<DebitCardProps> {
     return this.props.createdAt
   }
 
+  get archivedAt(): Date | undefined {
+    return this.props.archivedAt
+  }
+
   isOwnedBy(userId: string): boolean {
     return this.props.ownerId.toString() === userId
   }
@@ -55,5 +60,17 @@ export class DebitCard extends Entity<DebitCardProps> {
 
   linkTo(accountId: UniqueEntityID): void {
     this.props.accountId = accountId
+  }
+
+  isArchived(): boolean {
+    return this.props.archivedAt !== undefined
+  }
+
+  archive(at: Date): void {
+    this.props.archivedAt ??= at
+  }
+
+  unarchive(): void {
+    this.props.archivedAt = undefined
   }
 }

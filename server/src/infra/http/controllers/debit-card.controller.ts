@@ -1,9 +1,12 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common'
 import { z } from 'zod'
 
+import { ArchiveDebitCardUseCase } from '@domain/account/application/use-cases/archive-debit-card'
 import { CreateDebitCardUseCase } from '@domain/account/application/use-cases/create-debit-card'
+import { DeleteDebitCardUseCase } from '@domain/account/application/use-cases/delete-debit-card'
 import { GetDebitCardUseCase } from '@domain/account/application/use-cases/get-debit-card'
 import { ListDebitCardsUseCase } from '@domain/account/application/use-cases/list-debit-cards'
+import { UnarchiveDebitCardUseCase } from '@domain/account/application/use-cases/unarchive-debit-card'
 import { UpdateDebitCardUseCase } from '@domain/account/application/use-cases/update-debit-card'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
@@ -29,6 +32,9 @@ export class DebitCardController {
     private readonly listDebitCards: ListDebitCardsUseCase,
     private readonly getDebitCard: GetDebitCardUseCase,
     private readonly updateDebitCard: UpdateDebitCardUseCase,
+    private readonly archiveDebitCard: ArchiveDebitCardUseCase,
+    private readonly unarchiveDebitCard: UnarchiveDebitCardUseCase,
+    private readonly deleteDebitCard: DeleteDebitCardUseCase,
   ) {}
 
   @Post()
@@ -74,5 +80,40 @@ export class DebitCardController {
     }
 
     return { debitCard: DebitCardPresenter.toHTTP(result.value.debitCard) }
+  }
+
+  @Patch('/:debitCardId/archive')
+  async archive(@Param('debitCardId', new ZodValidationPipe(debitCardIdParamSchema)) debitCardId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.archiveDebitCard.execute({ debitCardId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { debitCard: DebitCardPresenter.toHTTP(result.value.debitCard) }
+  }
+
+  @Patch('/:debitCardId/unarchive')
+  async unarchive(@Param('debitCardId', new ZodValidationPipe(debitCardIdParamSchema)) debitCardId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.unarchiveDebitCard.execute({ debitCardId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { debitCard: DebitCardPresenter.toHTTP(result.value.debitCard) }
+  }
+
+  @Delete('/:debitCardId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async delete(
+    @Param('debitCardId', new ZodValidationPipe(debitCardIdParamSchema)) debitCardId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<void> {
+    const result = await this.deleteDebitCard.execute({ debitCardId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
   }
 }

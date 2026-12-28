@@ -39,7 +39,7 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - conexão com o PostgreSQL, e a porta `UnitOfWork` para gravar em mais de uma tabela de forma atômica (RNF-0008). Ver [Persistência](persistence.md#transação-entre-repositórios);
 - `GET /status`;
 - o contexto de usuários, com o cadastro (`POST /users`), o login (`POST /sessions`), a renovação (`POST /sessions/refresh`) o logout (`POST /sessions/logout`) e o perfil (`GET /me`, `PATCH /me`). Ver [Usuários](domains/user.md).
-- o contexto de contas, com o _Grupo de Contas_ (cadastro, listagem, consulta, edição e exclusão em `/account-groups`), a _Conta_ (cadastro, listagem, consulta e edição em `/accounts`) e o _Cartão de Débito_ (cadastro, listagem, consulta e edição em `/debit-cards`). Ver [Grupos de Contas, Contas e Cartões de Débito](domains/account.md).
+- o contexto de contas, com o _Grupo de Contas_ (cadastro, listagem, consulta, edição e exclusão em `/account-groups`), a _Conta_ (cadastro, listagem, consulta e edição em `/accounts`) e o _Cartão de Débito_ (cadastro, listagem, consulta, edição, arquivamento e exclusão em `/debit-cards`). Ver [Grupos de Contas, Contas e Cartões de Débito](domains/account.md).
 - o contexto de categorias, com o cadastro, a consulta, a listagem, a edição e o arquivamento de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
 - o contexto de tags, com o cadastro, a consulta, a listagem, a edição e a exclusão em `/tags`. Ver [Tags](domains/tag.md).
 - o contexto de transações, com a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita" e "Despesa" em `/transactions`, e o saldo da _Conta_ em `/accounts/:accountId/balance`. Ver [Transações](domains/transaction.md).

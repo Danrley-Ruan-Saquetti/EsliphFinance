@@ -92,6 +92,13 @@
       "when": 1797605918991,
       "tag": "0012_create_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798464840589,
+      "tag": "0013_add_archived_at_to_debit_cards",
+      "breakpoints": true
     }
   ]
 }

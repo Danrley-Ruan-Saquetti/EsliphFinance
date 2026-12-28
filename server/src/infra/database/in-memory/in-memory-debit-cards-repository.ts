@@ -18,6 +18,14 @@ export class InMemoryDebitCardsRepository extends DebitCardsRepository {
     return Promise.resolve()
   }
 
+  delete(debitCard: DebitCard): Promise<void> {
+    const index = this.items.findIndex(item => item.equals(debitCard))
+
+    this.items.splice(index, 1)
+
+    return Promise.resolve()
+  }
+
   findById(id: string): Promise<DebitCard | null> {
     return Promise.resolve(this.items.find(debitCard => debitCard.id.toString() === id) ?? null)
   }

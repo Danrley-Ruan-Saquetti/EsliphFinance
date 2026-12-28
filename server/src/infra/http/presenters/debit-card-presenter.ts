@@ -6,6 +6,7 @@ export class DebitCardPresenter {
       id: debitCard.id.toString(),
       accountId: debitCard.accountId.toString(),
       name: debitCard.name,
+      archivedAt: debitCard.archivedAt?.toISOString() ?? null,
       createdAt: debitCard.createdAt.toISOString(),
     }
   }
