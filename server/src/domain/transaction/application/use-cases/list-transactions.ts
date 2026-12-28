@@ -38,4 +38,3 @@ export class ListTransactionsUseCase implements UseCase<ListTransactionsRequest,
     return right({ entries })
   }
 }
-

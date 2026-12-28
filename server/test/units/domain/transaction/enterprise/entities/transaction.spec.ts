@@ -9,6 +9,7 @@ import { Transaction, TransactionEditableProps, TransactionProps } from '@domain
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { Installment } from '@domain/transaction/enterprise/value-objects/installment'
 
 const today = LocalDate.parse('2026-12-17')
 
@@ -349,6 +350,30 @@ describe('Transaction', () => {
       ['passada', '2026-12-16'],
     ])('deve ser "Prevista" quando a data é %s e o usuário configurou criar como prevista (RN-0130)', (_, date) => {
       expect(Transaction.statusOnCreation(LocalDate.parse(date), today, true)).toBe(TransactionStatus.Planned)
+    })
+  })
+
+  describe('recurrenceId', () => {
+    it('deve ser nulo na transação que não se repete (RN-0059)', () => {
+      expect(createTransaction().recurrenceId).toBeNull()
+    })
+
+    it('deve vir da parcela na transação parcelada (RN-0064)', () => {
+      const transaction = createTransaction({ installment: Installment.create({ recurrenceId: 'recurrence-1', number: 1, total: 3 }) })
+
+      expect(transaction.recurrenceId?.toString()).toBe('recurrence-1')
+    })
+
+    it('deve se manter depois da edição, da reversão e da efetivação da transação marcada (RN-0059)', () => {
+      const transaction = createTransaction({ recurrenceId: new UniqueEntityID('recurrence-1') })
+      const { accountId, destinationAccountId, categoryId, debitCardId, type, description, date } = transaction
+
+      transaction.edit({ accountId, destinationAccountId, categoryId, debitCardId, type, description, date, amount: Money.fromCents(100) })
+      transaction.revert()
+      transaction.settle(today)
+
+      expect(transaction.recurrenceId?.toString()).toBe('recurrence-1')
+      expect(transaction.installment).toBeNull()
     })
   })
 
