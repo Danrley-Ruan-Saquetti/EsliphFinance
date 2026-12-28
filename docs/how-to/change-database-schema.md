@@ -60,7 +60,20 @@ Abra o `.sql` novo e confira se ele faz só o que você pretendia. Se estiver er
 
 Uma migration aplicada nunca é editada, nem no seu banco local. Para corrigir, altere o schema e gere uma migration nova.
 
+A exceção é a migration do seu branch que colide com uma que já entrou em `develop`: veja a próxima seção.
+
 Para recomeçar o banco local do zero, `./spur -C server db-reset` apaga **todos os dados** de desenvolvimento e aplica as migrations de novo.
+
+## Se `develop` ganhou outra migration
+
+Dois branches geram a mesma numeração e conflitam em `migrations/meta/`. A migration que já está em `develop` fica intacta; a do seu branch é gerada de novo por cima dela.
+
+1. Guarde o SQL da sua migration se ele tiver algo escrito à mão, como uma carga de dados. O gerador não recria isso.
+2. Durante o merge de `develop`, fique com a pasta `migrations/` exatamente como está em `develop` e apague o `.sql` e o snapshot do seu branch.
+3. Nos arquivos de `schemas/`, mantenha as mudanças dos dois lados.
+4. Gere a sua de novo, com o mesmo nome: `./spur -C server db-generate <nome>`. Recoloque o que guardou no passo 1 e revise o SQL: ele deve conter só a mudança do seu branch.
+5. Recrie o banco, que ainda tem a versão antiga aplicada: `./spur -C server db-reset`. Isso **apaga os dados** dele; numa worktree com [stack isolado](run-isolated-stack.md), só os dela.
+6. Rode `./spur -C server db-check`.
 
 ## Em seguida
 

@@ -11,3 +11,4 @@ se confere; o que nenhum comando confere fica com a revisão.
 - [ ] Nenhum ADR `implemented` teve a decisão reescrita; a mudança de rumo é um ADR novo que o supersede — revisão.
 - [ ] `./spur -C server check` passou (typecheck, lint, testes unitários e e2e); o CI (`server-tests.yml`) repete os unitários.
 - [ ] A mensagem de commit cita o ID afetado — revisão.
+- [ ] Quem revisou não escreveu o código, e o parecer aprovado está no PR com o SHA revisado — quem faz o merge confere antes do squash (`CONTRIBUTING.md`).
