@@ -200,5 +200,6 @@ describe('Consultar fatura', () => {
 
 function editableProps(transaction: Transaction): TransactionEditableProps {
   const { accountId, destinationAccountId, categoryId, debitCardId, type, amount, description, date } = transaction
+
   return { accountId, destinationAccountId, categoryId, debitCardId, type, amount, description, date }
 }
