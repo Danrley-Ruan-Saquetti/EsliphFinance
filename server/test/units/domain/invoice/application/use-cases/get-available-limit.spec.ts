@@ -168,6 +168,31 @@ describe('Consultar limite disponível', () => {
     expect(await usedLimit()).toBe(-200)
   })
 
+  it('deve subtrair a dívida da Fatura vencida quando a seguinte é futura (RN-0023, RN-0094)', async () => {
+    await addEntry(OVERDUE_DATE, 1000)
+    await addInstallments(FUTURE_DATE, 1000, 2)
+
+    expect(await usedLimit()).toBe(2000)
+  })
+
+  it('deve manter só as parcelas restantes no limite quando o pagamento da Fatura futura quita a dívida da vencida (RN-0023, RN-0057, RN-0094)', async () => {
+    await addEntry(OVERDUE_DATE, 1000)
+    await addInstallments(FUTURE_DATE, 1000, 2)
+
+    await payInvoiceOf(FUTURE_DATE, 1500)
+
+    expect(await usedLimit()).toBe(500)
+  })
+
+  it('deve abater das parcelas o crédito levado da Fatura vencida para a futura (RN-0023, RN-0091, RN-0094)', async () => {
+    await addEntry(OVERDUE_DATE, 1000)
+    await addInstallments(FUTURE_DATE, 1000, 2)
+
+    await payInvoiceOf(OVERDUE_DATE, 1500)
+
+    expect(await usedLimit()).toBe(500)
+  })
+
   it('deve abater a "Receita" e o Estorno da Fatura "Aberta" (RN-0023, RN-0058, RN-0196)', async () => {
     const purchase = await addEntry(OPEN_DATE, 1000)
 

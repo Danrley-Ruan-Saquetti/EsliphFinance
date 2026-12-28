@@ -66,10 +66,10 @@ export class GetAvailableLimitUseCase implements UseCase<GetAvailableLimitReques
 
     const committedAmount = summaries
       .filter(({ invoice }) => !invoice.isOverdueOn(today))
-      .map(({ invoice, amountDue, paidAmount }) => {
+      .map(({ invoice, previousBalance, amountDue, paidAmount }) => {
         const installmentsAmount = futureInstallments.get(invoice.id.toString()) ?? Money.zero()
 
-        return invoice.isFutureOn(today) ? installmentsAmount.subtract(paidAmount) : amountDue
+        return invoice.isFutureOn(today) ? installmentsAmount.add(previousBalance).subtract(paidAmount) : amountDue
       })
       .reduce((sum, amount) => sum.add(amount), Money.zero())
 

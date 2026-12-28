@@ -177,20 +177,20 @@ O `InvoicePresenter` expõe `id`, `accountId`, `periodStart`, `closingDate`, `du
 | vencida | nada: a dívida já está no **saldo anterior** da seguinte (RN-0094) |
 | fechada não vencida, até o dia do vencimento, inclusive | o **saldo devedor** |
 | "Aberta", cujo período contém a data atual | o **saldo devedor** |
-| futura, cujo período ainda não começou (`Invoice.isFutureOn`) | as parcelas menos os **pagamentos** |
+| futura, cujo período ainda não começou (`Invoice.isFutureOn`) | as parcelas mais o **saldo anterior**, menos os **pagamentos** |
 
 Os valores vêm de `summarizeInvoices`, a mesma função da consulta. A vencida é a única que transfere **saldo devedor**, então a soma das não vencidas conta cada dívida uma vez. As parcelas das _Faturas_ futuras são somadas no banco, por `InvoiceTotalsRepository.sumInstallmentsByInvoiceIds`, com a "Receita" parcelada abatendo (RN-0196).
 
-A compra de R$ 1.000,00 em 10 vezes reduz o **limite disponível** em R$ 1.000,00 já na criação, porque cada parcela abre a sua _Fatura_. O **pagamento** devolve o valor a ele em qualquer _Fatura_, inclusive na vencida, porque diminui o **saldo anterior** da seguinte. O valor pode passar do **limite**, quando há crédito, e ficar negativo, quando as compras o superam: nenhuma regra recusa a compra acima do **limite**.
+A compra de R$ 1.000,00 em 10 vezes reduz o **limite disponível** em R$ 1.000,00 já na criação, porque cada parcela abre a sua _Fatura_. O **pagamento** devolve o valor a ele em qualquer _Fatura_, inclusive na vencida que tem uma seguinte gravada, porque diminui o **saldo anterior** dela. Quando a seguinte gravada é futura, o **saldo anterior** entra junto das parcelas: sem isso a dívida sumiria do cálculo, e pagá-la elevaria o **limite disponível** acima do **limite**. O valor pode passar do **limite**, quando há crédito, e ficar negativo, quando as compras o superam: nenhuma regra recusa a compra acima do **limite**.
 
 Nada é gravado, então mudar o **limite**, um lançamento ou um **pagamento** já aparece na consulta seguinte.
 
 Há dívidas que o cálculo ainda não vê:
 
-- a da _Fatura_ vencida sem nenhuma _Fatura_ posterior gravada, ou cuja seguinte gravada é futura, porque dela só entram as parcelas (DA-0023);
+- a da _Fatura_ vencida sem nenhuma _Fatura_ posterior gravada, cujo **pagamento** também não muda o valor (DA-0023);
 - a _Ocorrência_ que cai num período sem _Fatura_ gravada (DA-0020).
 
-A RN-0023 cita só as parcelas nas _Faturas_ futuras. A despesa "Prevista" avulsa e a _Ocorrência_ de uma _Repetição_ "Padrão" não reduzem o **limite disponível** até a _Fatura_ delas ficar "Aberta", e o **pagamento** antecipado é devolvido inteiro, mesmo que cubra esses lançamentos. Esse tratamento do **pagamento** é provisório (DA-0024).
+Dos lançamentos das _Faturas_ futuras, a RN-0023 cita só as parcelas. A despesa "Prevista" avulsa e a _Ocorrência_ de uma _Repetição_ "Padrão" não reduzem o **limite disponível** até a _Fatura_ delas ficar "Aberta", e o **pagamento** antecipado é devolvido inteiro, mesmo que cubra esses lançamentos. O tratamento do **pagamento** e o do **saldo anterior** na _Fatura_ futura são provisórios (DA-0024).
 
 | Situação | Resposta |
 | -------- | -------- |
