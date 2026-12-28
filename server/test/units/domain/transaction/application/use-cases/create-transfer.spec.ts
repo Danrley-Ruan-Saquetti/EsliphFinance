@@ -16,9 +16,11 @@ import { TransactionOrigin } from '@domain/transaction/enterprise/entities/trans
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryTagsRepository } from '@infra/database/in-memory/in-memory-tags-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
+import { makeTag } from '@tests/factories/make-tag'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
 
@@ -47,6 +49,7 @@ class FailingTransactionsRepository extends InMemoryTransactionsRepository {
 let transactionsRepository: InMemoryTransactionsRepository
 let accountsRepository: InMemoryAccountsRepository
 let usersRepository: InMemoryUsersRepository
+let tagsRepository: InMemoryTagsRepository
 let clock: FakeClock
 let unitOfWork: RecordingUnitOfWork
 let sut: CreateTransferUseCase
@@ -56,13 +59,16 @@ describe('Criar transferência', () => {
     transactionsRepository = new InMemoryTransactionsRepository()
     accountsRepository = new InMemoryAccountsRepository()
     usersRepository = new InMemoryUsersRepository()
+    tagsRepository = new InMemoryTagsRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
     unitOfWork = new RecordingUnitOfWork()
-    sut = new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork)
+    sut = new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository)
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId, initialBalance: Money.fromCents(100000) }, new UniqueEntityID('account-1')))
     await accountsRepository.create(makeAccount({ ownerId, name: 'Poupança', initialBalance: Money.fromCents(50000) }, new UniqueEntityID('account-2')))
+    await tagsRepository.create(makeTag({ ownerId, name: 'Reserva' }, new UniqueEntityID('tag-1')))
+    await tagsRepository.create(makeTag({ ownerId: otherOwnerId, name: 'Alheia' }, new UniqueEntityID('other-tag')))
   })
 
   function request(override: Partial<CreateTransferRequest> = {}): CreateTransferRequest {
@@ -207,10 +213,24 @@ describe('Criar transferência', () => {
 
   it('não deve alterar o saldo de nenhuma das contas quando a gravação falha (RNF-0008)', async () => {
     transactionsRepository = new FailingTransactionsRepository()
-    sut = new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork)
+    sut = new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository)
 
     await expect(sut.execute(request())).rejects.toThrow('falha simulada na gravação')
     expect(await settledSum('account-1')).toBe(0)
     expect(await settledSum('account-2')).toBe(0)
+  })
+
+  it('deve gravar a transferência com tags (RN-0037)', async () => {
+    await sut.execute(request({ tagIds: ['tag-1'] }))
+
+    expect(transactionsRepository.items[0].tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
+  })
+
+  it('deve responder como inexistente a tag de outro usuário e não gravar a transferência (RN-0010, RN-0011)', async () => {
+    const result = await sut.execute(request({ tagIds: ['other-tag'] }))
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    expect(transactionsRepository.items).toHaveLength(0)
   })
 })

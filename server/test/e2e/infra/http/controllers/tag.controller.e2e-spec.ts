@@ -180,5 +180,38 @@ describe('TagController (e2e)', () => {
       expect(response.statusCode).toBe(404)
       expect(tag.statusCode).toBe(200)
     })
+
+    it('DELETE /tags/:tagId remove a tag das transações e mantém as transações', async () => {
+      const tagId = await createTag(anaToken, 'Trabalho')
+      const keptTagId = await createTag(anaToken, 'Reembolsável')
+      const transactionId = await createTaggedTransaction([tagId, keptTagId])
+
+      const response = await request(app.getHttpServer()).delete(`/tags/${tagId}`).set('authorization', `Bearer ${anaToken}`)
+      const transaction = await request(app.getHttpServer()).get(`/transactions/${transactionId}`).set('authorization', `Bearer ${anaToken}`)
+
+      expect(response.statusCode).toBe(204)
+      expect(transaction.statusCode).toBe(200)
+      expect(transaction.body.transaction.tagIds).toEqual([keptTagId])
+    })
   })
+
+  async function createTaggedTransaction(tagIds: string[]): Promise<string> {
+    const server = app.getHttpServer()
+    const authorization = `Bearer ${anaToken}`
+    const group = await request(server).post('/account-groups').set('authorization', authorization).send({ name: 'Bancos', type: 'default' })
+    const account = await request(server)
+      .post('/accounts')
+      .set('authorization', authorization)
+      .send({ groupId: group.body.accountGroup.id, name: 'Nubank', icon: 'bank', color: '#8a05be' })
+    const category = await request(server)
+      .post('/categories')
+      .set('authorization', authorization)
+      .send({ name: 'Alimentação', nature: 'expense', icon: 'utensils', color: '#ff8800' })
+    const transaction = await request(server)
+      .post('/transactions')
+      .set('authorization', authorization)
+      .send({ accountId: account.body.account.id, categoryId: category.body.category.id, type: 'expense', amount: 4590, date: '2026-01-10', tagIds })
+
+    return transaction.body.transaction.id
+  }
 })

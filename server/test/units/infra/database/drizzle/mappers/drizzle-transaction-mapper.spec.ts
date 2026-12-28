@@ -15,6 +15,8 @@ const ACCOUNT_ID = '2d6f8e3a-9b4c-4e5d-9f0a-3c4d5e6f7081'
 const DESTINATION_ACCOUNT_ID = '5a9c1b6d-2e7f-4b8a-8c3d-6f708192a3b4'
 const CATEGORY_ID = '3e7a9f4b-0c5d-4f6e-8a1b-4d5e6f708192'
 const DEBIT_CARD_ID = '4f8b0a5c-1d6e-4a7f-9b2c-5e6f708192a3'
+const TAG_ID = '6b0d2c7e-3f8a-4c9b-9d4e-708192a3b4c5'
+const OTHER_TAG_ID = '7c1e3d8f-4a9b-4dac-8e5f-8192a3b4c5d6'
 const CREATED_AT = new Date('2026-12-01T12:00:00Z')
 
 describe('DrizzleTransactionMapper', () => {
@@ -140,5 +142,32 @@ describe('DrizzleTransactionMapper', () => {
       origin: 'manual',
       createdAt: CREATED_AT,
     })
+  })
+
+  it('deve converter o registro com as tags da transação (RN-0037)', () => {
+    const record = DrizzleTransactionMapper.toPersistence(makeTransaction({}, new UniqueEntityID(TRANSACTION_ID))) as Parameters<typeof DrizzleTransactionMapper.toDomain>[0]
+
+    const transaction = DrizzleTransactionMapper.toDomain(record, [TAG_ID, OTHER_TAG_ID])
+
+    expect(transaction.tagIds.map(tagId => tagId.toString())).toEqual([TAG_ID, OTHER_TAG_ID])
+  })
+
+  it('deve converter o registro sem tags quando a transação não as possui (RN-0037)', () => {
+    const record = DrizzleTransactionMapper.toPersistence(makeTransaction()) as Parameters<typeof DrizzleTransactionMapper.toDomain>[0]
+
+    const transaction = DrizzleTransactionMapper.toDomain(record)
+
+    expect(transaction.tagIds).toEqual([])
+  })
+
+  it('deve converter as tags da entidade em registros de vínculo (RN-0037)', () => {
+    const transaction = makeTransaction({ tagIds: [new UniqueEntityID(TAG_ID), new UniqueEntityID(OTHER_TAG_ID)] }, new UniqueEntityID(TRANSACTION_ID))
+
+    const records = DrizzleTransactionMapper.toTagsPersistence(transaction)
+
+    expect(records).toEqual([
+      { transactionId: TRANSACTION_ID, tagId: TAG_ID },
+      { transactionId: TRANSACTION_ID, tagId: OTHER_TAG_ID },
+    ])
   })
 })

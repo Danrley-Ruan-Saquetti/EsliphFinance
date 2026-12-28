@@ -1,12 +1,12 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0205 · RN-0215
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0205 · RN-0215
 
 A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", o registro de _Estornos_ da "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas.
 
 ## Modelo
 
-A entidade `Transaction` guarda o dono, a **conta** (na _Transferência_, a **conta de origem**), a **conta de destino** da _Transferência_ (RN-0044), a **categoria**, o **cartão de débito** opcional (RN-0102), o **tipo**, o **valor**, a **descrição** opcional, a **data**, a **situação** e a **origem** (RN-0040). Os três enums usam o valor em inglês na API e no banco:
+A entidade `Transaction` guarda o dono, a **conta** (na _Transferência_, a **conta de origem**), a **conta de destino** da _Transferência_ (RN-0044), a **categoria**, o **cartão de débito** opcional (RN-0102), o **tipo**, o **valor**, a **descrição** opcional, a **data**, a **situação**, a **origem** (RN-0040) e as _Tags_ (RN-0037). Os três enums usam o valor em inglês na API e no banco:
 
 | Na regra | Enum | Valores na API e no banco |
 | -------- | ---- | ------------------------- |
@@ -31,7 +31,7 @@ A entidade não tem método que altere a origem ou o dono: a origem é fixada na
 
 ## Criação
 
-`POST /transactions` recebe `accountId`, `categoryId`, `type`, `amount`, `date` e, opcionalmente, `description` e `debitCardId`. A situação e a origem não vêm do cliente: o schema descarta os campos que não declara, então um `origin` enviado é ignorado.
+`POST /transactions` recebe `accountId`, `categoryId`, `type`, `amount`, `date` e, opcionalmente, `description`, `debitCardId` e `tagIds`. A situação e a origem não vêm do cliente: o schema descarta os campos que não declara, então um `origin` enviado é ignorado.
 
 | Situação | Resposta |
 | -------- | -------- |
@@ -85,7 +85,7 @@ A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo perí
 
 ## Transferência
 
-`POST /transactions/transfers` recebe `accountId` (a conta de origem), `destinationAccountId`, `amount`, `date` e, opcionalmente, `description`, e responde `201 { transaction }`. O tipo não vem do cliente: a rota só cria `transfer`. A situação inicial segue a mesma [regra da criação](#situação-inicial), e a origem é sempre "Manual".
+`POST /transactions/transfers` recebe `accountId` (a conta de origem), `destinationAccountId`, `amount`, `date` e, opcionalmente, `description` e `tagIds`, e responde `201 { transaction }`. O tipo não vem do cliente: a rota só cria `transfer`. A situação inicial segue a mesma [regra da criação](#situação-inicial), e a origem é sempre "Manual".
 
 | Situação | Resposta |
 | -------- | -------- |
@@ -100,6 +100,21 @@ A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo perí
 A _Transferência_ é **uma linha só** em `transactions`: `account_id` é a origem e `destination_account_id` é o destino. Por isso a efetivação, a reversão e a exclusão valem para ela sem código a mais, e a gravação é atômica pelo próprio `INSERT` (RNF-0008). O porquê, as alternativas descartadas e o custo aceito estão no ADR-0014.
 
 A _Transferência_ não tem categoria (RN-0043) e não entra nos totais de receita e despesa (RN-0047), que ainda não existem: os relatórios são de outro épico.
+
+## Tags
+
+A _Transação_ tem nenhuma, uma ou várias _Tags_ (RN-0037), guardadas em `Transaction.tagIds`. As três rotas que gravam a _Transação_ aceitam `tagIds`, uma lista de identificadores de _Tags_ do _Usuário_: a criação, a _Transferência_ e a edição. Na criação, a lista ausente grava a _Transação_ sem _Tags_. Na edição, a lista ausente mantém as _Tags_, e a lista informada substitui todas elas. A resposta traz `tagIds` em toda rota que devolve a _Transação_.
+
+| Situação | Resposta |
+| -------- | -------- |
+| _Tag_ inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| `tagIds` que não é lista, ou item que não é UUID | `422 VALIDATION_FAILED` |
+
+`validateTags`, neste contexto, confere a lista inteira numa consulta só (`TagsRepository.findManyByIds`), e uma _Tag_ alheia no meio da lista recusa a gravação toda, sem gravar as outras. A mesma _Tag_ repetida na lista é guardada uma vez: a entidade descarta a repetição em `create` e em `replaceTags`, porque a regra fala em a _Transação_ possuir a _Tag_, e não em quantas vezes.
+
+A _Tag_ não depende da categoria (RN-0038): nenhuma conferência cruza as duas, e a mesma _Tag_ serve a _Transações_ de categorias e tipos diferentes, inclusive à _Transferência_, que não tem categoria. As _Tags_ também não mexem em nada do resto: a edição só de `tagIds` é aceita na despesa com _Estornos_, na "Efetivada" e na que usa categoria ou cartão de débito arquivados, porque não troca nenhum desses campos.
+
+A exclusão da _Tag_ a remove de todas as _Transações_, que continuam gravadas (RN-0115). A exclusão da _Transação_ apaga os vínculos dela e mantém as _Tags_. Ver [Tags](tag.md#exclusão).
 
 ## Consulta
 
@@ -122,7 +137,7 @@ A ordem é a do extrato: **data** crescente, depois o instante de criação e, n
 
 ## Edição
 
-`PATCH /transactions/:transactionId` recebe, todos opcionais, `accountId`, `destinationAccountId`, `categoryId`, `debitCardId`, `type`, `amount`, `description` e `date`. O campo ausente fica como está, `description: null` remove a descrição e `debitCardId: null` remove o cartão de débito. A situação e a origem não vêm do cliente: o schema descarta `status` e `origin` (RN-0156).
+`PATCH /transactions/:transactionId` recebe, todos opcionais, `accountId`, `destinationAccountId`, `categoryId`, `debitCardId`, `type`, `amount`, `description`, `date` e `tagIds`. O campo ausente fica como está, `description: null` remove a descrição, `debitCardId: null` remove o cartão de débito, e `tagIds` substitui todas as _Tags_ (`tagIds: []` remove todas). A situação e a origem não vêm do cliente: o schema descarta `status` e `origin` (RN-0156).
 
 O `EditTransactionUseCase` valida tudo antes de alterar a entidade, então uma edição recusada não deixa nenhum campo mudado:
 
@@ -234,10 +249,13 @@ A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo
 
 A tabela `refunds` tem `amount` em `moneyAmount`, `date` do tipo `date` e chaves estrangeiras para `users` e `transactions`. O índice `refunds_transaction_id_index` atende às somas por _Transação_ (RN-0098, RN-0192) e ao `join` do saldo, e à remoção na exclusão.
 
+A tabela `transaction_tags` guarda o vínculo entre a _Transação_ e a _Tag_, com a chave primária composta `(transaction_id, tag_id)`, que impede o vínculo repetido, e chaves estrangeiras para `transactions` e `tags`, sem `ON DELETE CASCADE`. O índice `transaction_tags_tag_id_index` atende à remoção da _Tag_ de todas as _Transações_ (RN-0115); a busca pela _Transação_ usa o início da chave primária. O `DrizzleTransactionsRepository` grava os vínculos junto com a _Transação_: `create` os insere, `save` apaga os da _Transação_ e insere os atuais, e `delete` os apaga antes da linha. Por isso as três rodam dentro da `UnitOfWork` do caso de uso. A leitura busca os vínculos numa segunda consulta, uma só para a lista inteira em `findMany`, em vez de um `join` que repetiria a linha da _Transação_ por _Tag_. Os `tagIds` lidos do banco vêm ordenados pelo id da _Tag_, e não pela ordem enviada: o vínculo não guarda posição, e nenhuma RN pede uma.
+
 ## O que ainda não existe
 
 - A recusa de _Conta_ arquivada (RN-0188): o arquivamento de _Conta_ ainda não existe.
-- As _Tags_ (RN-0037) e os **anexos** (RN-0051).
+- Os **anexos** (RN-0051).
+- O filtro da listagem por _Tag_: nenhuma RN o pede ainda.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
 - No saldo (RN-0021): os **pagamentos** de _Fatura_ (T30) e os **ajustes de saldo** (T42).
 - A recusa de _Conta_ arquivada como origem ou destino da _Transferência_ (RN-0188), pelo mesmo motivo da criação: o arquivamento de _Conta_ ainda não existe.

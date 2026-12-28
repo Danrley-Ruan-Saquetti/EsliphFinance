@@ -15,6 +15,7 @@ export class TransactionPresenter {
       date: transaction.date.toString(),
       status: transaction.status,
       origin: transaction.origin,
+      tagIds: transaction.tagIds.map(tagId => tagId.toString()),
       createdAt: transaction.createdAt.toISOString(),
     }
   }

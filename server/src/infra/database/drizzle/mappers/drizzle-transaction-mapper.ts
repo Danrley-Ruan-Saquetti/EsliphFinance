@@ -5,12 +5,12 @@ import { Transaction } from '@domain/transaction/enterprise/entities/transaction
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
-import { transactions } from '@infra/database/drizzle/schemas'
+import { transactions, transactionTags } from '@infra/database/drizzle/schemas'
 
 type TransactionRecord = typeof transactions.$inferSelect
 
 export class DrizzleTransactionMapper {
-  static toDomain(record: TransactionRecord): Transaction {
+  static toDomain(record: TransactionRecord, tagIds: string[] = []): Transaction {
     return Transaction.create(
       {
         ownerId: new UniqueEntityID(record.ownerId),
@@ -24,6 +24,7 @@ export class DrizzleTransactionMapper {
         date: LocalDate.parse(record.date),
         status: record.status as TransactionStatus,
         origin: record.origin as TransactionOrigin,
+        tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
         createdAt: record.createdAt,
       },
       new UniqueEntityID(record.id),
@@ -46,5 +47,9 @@ export class DrizzleTransactionMapper {
       origin: transaction.origin,
       createdAt: transaction.createdAt,
     }
+  }
+
+  static toTagsPersistence(transaction: Transaction): (typeof transactionTags.$inferInsert)[] {
+    return transaction.tagIds.map(tagId => ({ transactionId: transaction.id.toString(), tagId: tagId.toString() }))
   }
 }

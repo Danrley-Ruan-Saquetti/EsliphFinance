@@ -1,6 +1,6 @@
 # Tags
 
-> **Cobre** `server/src/domain/tag` · **Requisitos** RF-0007 · RN-0010 · RN-0011 · RN-0036 · RN-0038 · RN-0140
+> **Cobre** `server/src/domain/tag` · **Requisitos** RF-0007 · RN-0010 · RN-0011 · RN-0036 · RN-0038 · RN-0115 · RN-0140
 
 A _Tag_ é um rótulo livre que o _Usuário_ cria para marcar as suas _Transações_. Ela só tem nome e dono. Não tem vínculo com _Categoria_ (RN-0038): a entidade não guarda categoria nem natureza, e nenhuma regra de categoria passa por ela.
 
@@ -31,4 +31,6 @@ O dono vem do token (RN-0010). _Tag_ de outro _Usuário_ responde `404`, igual �
 
 `DELETE /tags/:tagId` apaga a linha da tabela, e o nome fica livre para uma _Tag_ nova. As RNs da seção "Tags" não dizem se a exclusão é lógica ou física. A física segue a RN-0115, que manda a exclusão remover a _Tag_ das _Transações_.
 
-O efeito sobre as _Transações_ (RN-0115) ainda não existe, porque o contexto de _Transações_ ainda não existe. Ele entra com a T26.
+A exclusão tira a _Tag_ de todas as _Transações_ que a possuem, e as _Transações_ continuam gravadas com as demais _Tags_ (RN-0115). O `DeleteTagUseCase` chama `TransactionsRepository.removeTagFromAll` e depois apaga a _Tag_, as duas na mesma `UnitOfWork`. A remoção dos vínculos é do caso de uso, como a dos _Estornos_ na exclusão da _Transação_: a chave estrangeira de `transaction_tags` para `tags` não tem `ON DELETE CASCADE`, para que a regra fique no domínio e no unitário. O contexto de _Tags_ passa a depender do de _Transações_ só por essa porta, como o de contas já depende dela na exclusão do _Cartão de Débito_.
+
+O uso da _Tag_ na _Transação_ está em [Transações](transaction.md#tags).

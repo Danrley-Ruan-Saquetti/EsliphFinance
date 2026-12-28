@@ -7,7 +7,9 @@ import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
+import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { validateTags } from '@domain/transaction/application/use-cases/validate-tags'
 import { validateTransferAccounts, ValidateTransferAccountsError } from '@domain/transaction/application/use-cases/validate-transfer-accounts'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
@@ -21,6 +23,7 @@ export interface CreateTransferRequest {
   amount: Money
   description?: string
   date: LocalDate
+  tagIds?: string[]
 }
 
 export type CreateTransferResponse = Either<ValidateTransferAccountsError, { transaction: Transaction }>
@@ -32,9 +35,10 @@ export class CreateTransferUseCase implements UseCase<CreateTransferRequest, Cre
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
     private readonly unitOfWork: UnitOfWork,
+    private readonly tagsRepository: TagsRepository,
   ) {}
 
-  async execute({ ownerId, accountId, destinationAccountId, amount, description, date }: CreateTransferRequest): Promise<CreateTransferResponse> {
+  async execute({ ownerId, accountId, destinationAccountId, amount, description, date, tagIds = [] }: CreateTransferRequest): Promise<CreateTransferResponse> {
     const user = await this.usersRepository.findById(ownerId)
 
     if (!user || user.isDeleted()) {
@@ -45,6 +49,12 @@ export class CreateTransferUseCase implements UseCase<CreateTransferRequest, Cre
 
     if (accountsError) {
       return left(accountsError)
+    }
+
+    const tagsError = await validateTags(this.tagsRepository, { ownerId, tagIds })
+
+    if (tagsError) {
+      return left(tagsError)
     }
 
     const today = this.clock.today(user.timeZone)
@@ -60,6 +70,7 @@ export class CreateTransferUseCase implements UseCase<CreateTransferRequest, Cre
       date,
       status: Transaction.statusOnCreation(date, today, user.createPastTransactionsAsPlanned),
       origin: TransactionOrigin.Manual,
+      tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
     })
 
     return this.unitOfWork.run(async () => {
