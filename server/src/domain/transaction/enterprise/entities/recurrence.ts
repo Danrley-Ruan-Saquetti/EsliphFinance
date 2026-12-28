@@ -9,7 +9,7 @@ import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurren
 import { Transaction, TransactionProps } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
-import { listOccurrenceDates } from '@domain/transaction/enterprise/services/list-occurrence-dates'
+import { countOccurrenceDates, isOccurrenceDate, listOccurrenceDates } from '@domain/transaction/enterprise/services/list-occurrence-dates'
 import { Installment } from '@domain/transaction/enterprise/value-objects/installment'
 
 export type OccurrenceTemplate = Pick<
@@ -107,9 +107,7 @@ export class Recurrence extends Entity<RecurrenceProps> {
       return Money.zero()
     }
 
-    const occurrenceCount = this.occurrenceDates(series, interval).length
-
-    return this.occurrenceAt(series, series.startDate).signedAmountFor(accountId).multiply(occurrenceCount)
+    return this.occurrenceAt(series, series.startDate).signedAmountFor(accountId).multiply(this.countOccurrences(series, interval))
   }
 
   removeTag(tagId: UniqueEntityID): void {
@@ -126,6 +124,13 @@ export class Recurrence extends Entity<RecurrenceProps> {
 
   private occurrenceDates({ startDate, frequency, endDate }: RecurrenceSeries, { from = startDate, to }: OccurrencesInterval): LocalDate[] {
     return listOccurrenceDates({ startDate, frequency, endDate, from, to }).filter(date => date.isAfter(startDate))
+  }
+
+  private countOccurrences({ startDate, frequency, endDate }: RecurrenceSeries, { from = startDate, to }: OccurrencesInterval): number {
+    const isStartInInterval = !startDate.isBefore(from) && !startDate.isAfter(to)
+    const markedDates = isStartInInterval && isOccurrenceDate(startDate, frequency) ? 1 : 0
+
+    return countOccurrenceDates({ startDate, frequency, endDate, from, to }) - markedDates
   }
 
   private occurrenceAt({ template }: RecurrenceSeries, date: LocalDate): Transaction {

@@ -14,7 +14,6 @@ export interface ListTransactionsRequest {
   accountId?: string
 }
 
-
 export type ListTransactionsResponse = Either<ResourceNotFoundError, { entries: TransactionListEntry[] }>
 
 export class ListTransactionsUseCase implements UseCase<ListTransactionsRequest, ListTransactionsResponse> {

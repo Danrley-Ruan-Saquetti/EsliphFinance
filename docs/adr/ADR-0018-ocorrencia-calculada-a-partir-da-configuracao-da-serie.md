@@ -4,7 +4,7 @@ date: 2026-12-28
 scope: [server/src/domain/transaction, server/src/domain/account, server/src/domain/tag, server/src/infra/database]
 supersedes:
 superseded-by:
-related: [RN-0059, RN-0060, RN-0062, RN-0063, RN-0066, RN-0067, RN-0103, RN-0115, RN-0204, RN-0205, RN-0212, DA-0014, ADR-0010, ADR-0015]
+related: [RN-0059, RN-0060, RN-0062, RN-0053, RN-0063, RN-0066, RN-0067, RN-0103, RN-0115, RN-0204, RN-0205, RN-0212, DA-0014, DA-0020, DA-0021, ADR-0010, ADR-0015]
 revisit-when: A edição com escopo (RN-0066) precisar de valores diferentes em trechos da mesma série, ou o cálculo das ocorrências aparecer como gargalo medido na listagem ou no saldo.
 ---
 
@@ -43,7 +43,7 @@ Toda consulta que considera _Transações_ "Previstas" soma as ocorrências às 
 
 - Os dados da série ficam duplicados na _Transação_ marcada, de propósito.
 - Consulta nova sobre "Previstas" precisa lembrar das ocorrências. Nenhuma verificação automática acusa o esquecimento.
-- A _Ocorrência_ não gravada não abre _Fatura_, porque a consulta não grava nada. O mês do cartão em que só ela cai não aparece na listagem de _Faturas_.
-- O custo cresce com o número de séries e com o tamanho do intervalo. Por isso a listagem aceita no máximo 20 anos. O **saldo projetado** percorre as datas desde o início de cada série. Nenhum dos dois foi medido.
+- A _Ocorrência_ não gravada não abre _Fatura_, porque a consulta não grava nada. O mês do cartão em que só ela cai não aparece na listagem de _Faturas_, até a resposta da DA-0020.
+- O custo da listagem cresce com o número de séries e com o tamanho do intervalo. Por isso ela aceita no máximo 20 anos, de forma provisória (DA-0021). O **saldo projetado** e o **valor total** contam as datas por divisão, então o custo deles cresce só com o número de séries. Nenhum dos dois foi medido.
 - Quando uma ocorrência passar a ser gravada (LIPH-88, LIPH-90), o cálculo precisa deixar de fora a data dela, e a _Transação_ precisa guardar a data original da ocorrência. Nada disso existe ainda, porque hoje só a _Transação_ marcada é gravada.
 - A combinação de colunas nulas conforme o tipo é garantida pela entidade, como no ADR-0015.

@@ -8,7 +8,6 @@ import { recurrences } from './recurrences'
 import { transactionOrigin, transactionStatus, transactionType } from './transaction-enums'
 import { users } from './users'
 
-
 export const transactions = pgTable(
   'transactions',
   {
