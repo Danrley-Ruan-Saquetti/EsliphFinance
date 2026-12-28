@@ -275,3 +275,39 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. O _Usuário_ que registra um financiamento espera ver "parcela 37 de 360", e a alternativa 2 perde essa identificação. A alternativa 3 deixa o _Usuário_ esbarrar num limite que nenhuma regra explica.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API recusa mais de 480 parcelas por requisição. É um limite técnico de proteção, com valor inicial não medido e acima da alternativa 1, e não uma regra de negócio.
+
+## DA-0016 — Data futura na alteração do ajuste de saldo
+
+- **status:** open
+
+**Contexto**: O **ajuste de saldo** tem **data** (RN-0133) e pode ser alterado (RN-0194). No registro, a **data** é a atual, porque o **saldo** real informado é o de agora. Na alteração, nenhuma regra limita a **data** nova. O ajuste não tem situação, como o _Estorno_, e compõe o **saldo** desde o registro (RN-0021): com uma **data** futura, ele entraria no **saldo** antes da própria **data**.
+
+**Impacto**: RN-0021, RN-0129, RN-0133, RN-0194, RN-0205.
+
+**Alternativas**:
+
+1. Nenhuma restrição: o ajuste aceita qualquer **data** e compõe o **saldo** desde o registro.
+2. A **data** do ajuste não pode ser posterior à data atual no fuso do _Usuário_ (RN-0129).
+3. O ajuste com **data** futura compõe só o **saldo projetado** até a **data** chegar.
+
+**Recomendação do analista**: Alternativa 2. O ajuste registra uma diferença já constatada, então não há o que agendar, e a regra fica igual à do _Estorno_ (RN-0215). A alternativa 3 dá ao ajuste a situação que ele não tem.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a alteração aceita qualquer **data** do calendário, e o ajuste segue no **saldo**, como a RN-0021 diz.
+
+## DA-0017 — Troca da Conta do ajuste de saldo
+
+- **status:** open
+
+**Contexto**: O **ajuste de saldo** guarda a **data**, a **conta** e o **valor** (RN-0133) e pode ser alterado (RN-0194), sem que a regra diga quais dados. O **valor** é a diferença medida contra o **saldo** calculado de uma _Conta_ (RN-0132). Levado para outra _Conta_, ele deixa de corresponder a uma diferença constatada nela.
+
+**Impacto**: RN-0021, RN-0132, RN-0133, RN-0194.
+
+**Alternativas**:
+
+1. A **conta** do ajuste não muda: para corrigir a _Conta_ errada, o _Usuário_ exclui o ajuste e informa o **saldo** real na certa.
+2. A **conta** pode ser trocada por outra de um **grupo** do **tipo** "Padrão", com o mesmo **valor**.
+3. A **conta** pode ser trocada, e o **valor** é recalculado a partir do **saldo** real informado na origem.
+
+**Recomendação do analista**: Alternativa 1. A alternativa 2 move um número que não quer dizer nada na _Conta_ de destino, e a 3 exige guardar o **saldo** real informado, que nenhuma regra pede.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a alteração cobre só o **valor** e a **data**.

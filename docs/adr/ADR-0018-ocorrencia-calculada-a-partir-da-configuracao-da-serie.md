@@ -8,7 +8,7 @@ related: [RN-0059, RN-0060, RN-0062, RN-0063, RN-0066, RN-0067, RN-0103, RN-0115
 revisit-when: A edição com escopo (RN-0066) precisar de valores diferentes em trechos da mesma série, ou o cálculo das ocorrências aparecer como gargalo medido na listagem ou no saldo.
 ---
 
-# ADR-0017 — Ocorrência calculada na leitura, a partir da configuração da série
+# ADR-0018 — Ocorrência calculada na leitura, a partir da configuração da série
 
 ## Contexto
 

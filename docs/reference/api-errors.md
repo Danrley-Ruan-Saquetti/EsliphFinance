@@ -67,7 +67,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `DEBIT_CARD_NAME_ALREADY_IN_USE` | 409 | `DebitCardNameAlreadyInUseError`, no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` |
 | `DEBIT_CARD_HAS_TRANSACTIONS` | 409 | `DebitCardHasTransactionsError`, no `DeleteDebitCardUseCase` e no `UpdateDebitCardUseCase` pela troca da conta vinculada |
 | `ARCHIVED_DEBIT_CARD` | 422 | `ArchivedDebitCardError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
-| `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` |
+| `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` e no `RegisterBalanceAdjustmentUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase`, no `UpdateCategoryUseCase`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |

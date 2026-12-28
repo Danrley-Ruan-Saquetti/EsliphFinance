@@ -1,6 +1,6 @@
 # Faturas
 
-> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RN-0020 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0058 · RN-0090 · RN-0091 · RN-0092 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0196 · RN-0204 · RN-0213 · RN-0214 · **Decisões** ADR-0013 · ADR-0016 · ADR-0017
+> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RN-0020 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0058 · RN-0090 · RN-0091 · RN-0092 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0196 · RN-0204 · RN-0213 · RN-0214 · **Decisões** ADR-0013 · ADR-0016 · ADR-0018
 
 A _Fatura_ junta os lançamentos de uma _Conta_ de cartão num período de fechamento. Este contexto cobre o cálculo do **período** e da **data de vencimento**, a atribuição do lançamento à _Fatura_ e a consulta, com o **valor total** e a **situação**. O **pagamento** entra na T30.
 

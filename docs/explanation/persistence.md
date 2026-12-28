@@ -40,16 +40,21 @@ As duas estendem a classe abstrata (`extends`, não `implements`), e assim o com
 
 ## Transação entre repositórios
 
-No Postgres a transação pertence à conexão, e cada consulta pelo pool pega uma conexão qualquer: duas escritas do mesmo caso de uso não são atômicas entre si sem algo que as amarre. O RNF-0008 exige essa atomicidade, e a peça que a dá é a porta `UnitOfWork` de `core/` (ADR-0011).
+No Postgres a transação pertence à conexão, e cada consulta pelo pool pega uma conexão qualquer: duas escritas do mesmo caso de uso não são atômicas entre si sem algo que as amarre. O RNF-0008 exige essa atomicidade nas operações que afetam o saldo de mais de uma _Conta_, e o projeto a aplica a toda gravação em mais de uma tabela. A peça que a dá é a porta `UnitOfWork` de `core/` (ADR-0011).
 
-O caso de uso que grava em mais de uma tabela recebe a porta pelo `inject` do `useFactory` e envolve a operação inteira num `run`. O contrato do `run`:
+O caso de uso que grava em mais de uma tabela recebe a porta pelo `inject` do `useFactory` e envolve as gravações num `run`; as leituras e validações podem ficar antes dele. O contrato do `run`:
 
 - **`right` confirma** a transação e é devolvido;
-- **`left` desfaz** e é devolvido. Nenhuma biblioteca de transação desfaz por um valor devolvido, então o `DrizzleUnitOfWork` converte o `left` num lançamento interno, que a biblioteca entende como rollback, e o engole antes de devolver o `left`;
+- **`left` desfaz** e é devolvido. A biblioteca só desfaz quando o trabalho lança, então o `DrizzleUnitOfWork` converte o `left` num lançamento interno, que a biblioteca entende como rollback, e o engole antes de devolver o `left`;
 - **exceção desfaz** e é relançada;
 - **um `run` dentro de outro reaproveita a transação externa.** O `left` do interno não desfaz nada sozinho: quem decide é o que o externo devolver.
 
-O caso de uso que grava uma tabela só não precisa da porta.
+Há um segundo motivo para usar a porta: **manter uma trava até o fim da gravação**. O `SELECT ... FOR UPDATE` dos métodos `findByIdForUpdate` dura só enquanto a transação está aberta. Fora de um `run`, ele solta a linha assim que a consulta termina, sem erro nenhum. Por isso, nos dois casos de uso que travam uma linha, a leitura com a trava, a soma e a gravação ficam no mesmo `run`:
+
+- o `RegisterBalanceAdjustmentUseCase` grava só `balance_adjustments`, e usa a porta apenas pela trava;
+- o `RegisterRefundUseCase` a usa pelos dois motivos. Além da trava, na _Conta_ de cartão sem _Fatura_ no período da **data** ele grava a _Fatura_ em `invoices` e o _Estorno_ em `refunds`, e as duas gravações precisam ser atômicas.
+
+O caso de uso com uma gravação só, numa tabela só, e sem trava não precisa da porta.
 
 Por baixo, o `DrizzleUnitOfWork` usa o `TransactionHost` do `@nestjs-cls/transactional`, com o adaptador do Drizzle registrado no `AppModule` (`ClsModule.forRoot` com o `ClsPluginTransactional`). O `withTransaction` guarda a transação aberta no contexto assíncrono da chamada, e o `txHost.tx` de qualquer repositório chamado dentro dela devolve essa transação. Não há middleware de CLS: o `withTransaction` cria o contexto quando não há um, o que faz a porta funcionar também fora do HTTP. O adaptador pede o cliente por token, e o `DatabaseModule` o expõe em `DRIZZLE_CLIENT`; o alias `DrizzleTransactionalAdapter` faz repositórios e adaptador tiparem o `tx` igual.
 
@@ -57,12 +62,17 @@ Por baixo, o `DrizzleUnitOfWork` usa o `TransactionHost` do `@nestjs-cls/transac
 
 O `InMemoryUnitOfWork` só executa o trabalho e não desfaz nada. Os unitários provam a regra de negócio; que `left` e exceção desfazem as escritas, só o e2e contra o Postgres prova (`test/e2e/infra/database/drizzle/drizzle-unit-of-work.e2e-spec.ts`).
 
-Atomicidade não é isolamento: duas operações simultâneas ainda podem ler o mesmo saldo e uma sobrescrever a outra. Isso se decide com o contexto de _Contas_.
+Atomicidade não é isolamento: o `run` sozinho não impede que duas operações simultâneas leiam o mesmo saldo e decidam por ele. Dois casos de uso travam uma linha por isso:
+
+- o registro de _Estorno_ trava a _Transação_ estornada, e dois _Estornos_ simultâneos não passam, juntos, do valor dela (RN-0098);
+- o registro de **ajuste de saldo** trava a _Conta_, e dois ajustes simultâneos não gravam a mesma diferença (RN-0132). A criação de uma _Transação_ na mesma _Conta_ e a edição que leva uma _Transação_ para ela também esperam, porque a chave estrangeira pede uma trava na linha da _Conta_. A alteração do **saldo inicial** espera porque atualiza essa linha.
+
+As outras operações que mudam o saldo não esperam por essa trava: a edição que mantém a _Transação_ na _Conta_ ou a tira dela, a efetivação, a reversão e a exclusão de _Transações_, o registro de _Estorno_ e a alteração e a exclusão do próprio ajuste. Se uma delas confirma entre a leitura do saldo e a gravação do ajuste, a diferença gravada pode não a considerar, e o saldo final fica diferente do informado.
 
 ## O que ainda não existe
 
 | Ausente | Consequência |
 | ------- | ------------ |
-| Isolamento entre operações simultâneas | Duas operações que leem o mesmo saldo podem sobrescrever uma à outra; decide-se com o contexto de _Contas_ |
+| Isolamento do saldo além do registro de **ajuste de saldo** | As operações que não esperam pela trava da _Conta_, listadas acima, podem mudar o saldo durante o registro de um ajuste |
 | Paginação nas portas de listagem | — |
 | Exclusão lógica padronizada | Cada contexto vai seguir a RN de exclusão que o rege |

@@ -32,7 +32,7 @@ O total mora só em `recurrences.installment_count`. O `DrizzleTransactionsRepos
 
 A repetição e as parcelas são gravadas na mesma `UnitOfWork` (RNF-0008).
 
-O enum tem os dois tipos da RN-0060. A configuração da repetição "Padrão" e o cálculo das suas ocorrências estão no ADR-0017.
+O enum tem os dois tipos da RN-0060. A configuração da repetição "Padrão" e o cálculo das suas ocorrências estão no ADR-0018.
 
 ## Consequências
 

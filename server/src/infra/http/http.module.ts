@@ -39,16 +39,20 @@ import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
 import { EditTagUseCase } from '@domain/tag/application/use-cases/edit-tag'
 import { GetTagUseCase } from '@domain/tag/application/use-cases/get-tag'
 import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
+import { BalanceAdjustmentsRepository } from '@domain/transaction/application/repositories/balance-adjustments-repository'
 import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
+import { DeleteBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/delete-balance-adjustment'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
+import { EditBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/edit-balance-adjustment'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
+import { RegisterBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/register-balance-adjustment'
 import { RegisterRefundUseCase } from '@domain/transaction/application/use-cases/register-refund'
 import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
 import { SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
@@ -71,6 +75,7 @@ import { DatabaseModule } from '@infra/database/database.module'
 import { EnvService } from '@infra/env/env.service'
 import { AccountGroupController } from '@infra/http/controllers/account-group.controller'
 import { AccountController } from '@infra/http/controllers/account.controller'
+import { BalanceAdjustmentController } from '@infra/http/controllers/balance-adjustment.controller'
 import { CategoryController } from '@infra/http/controllers/category.controller'
 import { DebitCardController } from '@infra/http/controllers/debit-card.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
@@ -99,6 +104,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     TagController,
     TransactionController,
     RefundController,
+    BalanceAdjustmentController,
     InvoiceController,
   ],
   providers: [
@@ -441,12 +447,54 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       useFactory: (
         transactionsRepository: TransactionsRepository,
         refundsRepository: RefundsRepository,
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
         accountsRepository: AccountsRepository,
         usersRepository: UsersRepository,
         clock: Clock,
         recurrencesRepository: RecurrencesRepository,
-      ) => new GetAccountBalanceUseCase(transactionsRepository, refundsRepository, accountsRepository, usersRepository, clock, recurrencesRepository),
-      inject: [TransactionsRepository, RefundsRepository, AccountsRepository, UsersRepository, Clock, RecurrencesRepository],
+      ) =>
+        new GetAccountBalanceUseCase(
+          transactionsRepository,
+          refundsRepository,
+          balanceAdjustmentsRepository,
+          accountsRepository,
+          usersRepository,
+          clock,
+          recurrencesRepository,
+        ),
+      inject: [TransactionsRepository, RefundsRepository, BalanceAdjustmentsRepository, AccountsRepository, UsersRepository, Clock, RecurrencesRepository],
+    },
+    {
+      provide: RegisterBalanceAdjustmentUseCase,
+      useFactory: (
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        accountsRepository: AccountsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+      ) =>
+        new RegisterBalanceAdjustmentUseCase(
+          balanceAdjustmentsRepository,
+          transactionsRepository,
+          refundsRepository,
+          accountsRepository,
+          usersRepository,
+          clock,
+          unitOfWork,
+        ),
+      inject: [BalanceAdjustmentsRepository, TransactionsRepository, RefundsRepository, AccountsRepository, UsersRepository, Clock, UnitOfWork],
+    },
+    {
+      provide: EditBalanceAdjustmentUseCase,
+      useFactory: (balanceAdjustmentsRepository: BalanceAdjustmentsRepository) => new EditBalanceAdjustmentUseCase(balanceAdjustmentsRepository),
+      inject: [BalanceAdjustmentsRepository],
+    },
+    {
+      provide: DeleteBalanceAdjustmentUseCase,
+      useFactory: (balanceAdjustmentsRepository: BalanceAdjustmentsRepository) => new DeleteBalanceAdjustmentUseCase(balanceAdjustmentsRepository),
+      inject: [BalanceAdjustmentsRepository],
     },
     {
       provide: RegisterRefundUseCase,
