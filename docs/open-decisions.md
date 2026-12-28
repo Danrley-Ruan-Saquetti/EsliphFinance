@@ -239,3 +239,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 2. O estorno é a devolução de um valor já pago, então ele acontece depois da despesa e não pode ser agendado, como a despesa "Efetivada" não pode ter **data** futura (RN-0131). A alternativa 3 dá ao _Estorno_ a situação que ele não tem.
 
 **Situação**: O responsável pelo produto escolheu a alternativa 2 em 2026-12-28, registrada na RN-0215.
+
+## DA-0014 — Quantidade máxima de parcelas
+
+- **status:** open
+
+**Contexto**: A RN-0064 fixa o mínimo de 2 parcelas e não diz o máximo. Cada parcela é uma _Transação_ gravada na criação, então uma quantidade sem limite permite que uma única requisição gere um volume de registros que o sistema não atende.
+
+**Impacto**: RF-0008, RN-0064.
+
+**Alternativas**:
+
+1. Fixar um máximo que cubra o financiamento mais longo do mercado: 420 parcelas (35 anos) no crédito imobiliário.
+2. Fixar um máximo menor, próximo do parcelamento de compra no cartão, e tratar o financiamento como repetição do **tipo** "Padrão" com **data final**.
+3. Não fixar máximo como regra de negócio, mantendo só um limite técnico.
+
+**Recomendação do analista**: Alternativa 1. O _Usuário_ que registra um financiamento espera ver "parcela 37 de 360", e a alternativa 2 perde essa identificação. A alternativa 3 deixa o _Usuário_ esbarrar num limite que nenhuma regra explica.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API recusa mais de 480 parcelas por requisição. É um limite técnico de proteção, com valor inicial não medido e acima da alternativa 1, e não uma regra de negócio.

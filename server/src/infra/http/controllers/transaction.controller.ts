@@ -9,12 +9,14 @@ import { GetTransactionUseCase } from '@domain/transaction/application/use-cases
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
 import { SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
+import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
 import { TransactionPresenter } from '@infra/http/presenters/transaction-presenter'
 import { localDateSchema } from '@infra/http/schemas/local-date-schema'
 import { moneySchema } from '@infra/http/schemas/money-schema'
+import { recurrenceSchema } from '@infra/http/schemas/recurrence-schema'
 import { incomeOrExpenseTypeSchema, transactionTypeSchema } from '@infra/http/schemas/transaction-type-schema'
 
 const transactionIdParamSchema = z.uuid('A transação deve ser um identificador válido')
@@ -30,6 +32,7 @@ const createTransactionBodySchema = z.object({
   description: z.string().trim().min(1, 'A descrição não pode ser vazia').optional(),
   date: localDateSchema,
   tagIds: tagIdsSchema.optional(),
+  recurrence: recurrenceSchema.optional(),
 })
 
 const createTransferBodySchema = z.object({
@@ -41,6 +44,7 @@ const createTransferBodySchema = z.object({
   description: z.string().trim().min(1, 'A descrição não pode ser vazia').optional(),
   date: localDateSchema,
   tagIds: tagIdsSchema.optional(),
+  recurrence: recurrenceSchema.optional(),
 })
 
 const editTransactionBodySchema = z.object({
@@ -98,7 +102,7 @@ export class TransactionController {
       throw result.value
     }
 
-    return { transaction: TransactionPresenter.toHTTP(result.value.transaction) }
+    return TransactionController.createdBody(result.value)
   }
 
   @Post('/transfers')
@@ -110,7 +114,7 @@ export class TransactionController {
       throw result.value
     }
 
-    return { transaction: TransactionPresenter.toHTTP(result.value.transaction) }
+    return TransactionController.createdBody(result.value)
   }
 
   @Get()
@@ -186,6 +190,13 @@ export class TransactionController {
 
     if (result.isLeft()) {
       throw result.value
+    }
+  }
+
+  private static createdBody({ transaction, installments }: { transaction: Transaction; installments: Transaction[] }) {
+    return {
+      transaction: TransactionPresenter.toHTTP(transaction),
+      installments: installments.map(installment => TransactionPresenter.toHTTP(installment)),
     }
   }
 }

@@ -51,7 +51,7 @@ A _Fatura_ é gravada quando o primeiro lançamento cai no seu período. `findOr
 2. devolve a _Fatura_ gravada cujo período contém a data, se houver. O período gravado vale mesmo que o **dia de fechamento** da _Conta_ tenha mudado depois (RN-0182);
 3. senão, abre uma _Fatura_ com o período dos dias atuais da _Conta_ e o vencimento da RN-0181, e a grava.
 
-O `CreateTransactionUseCase` chama `findOrOpenInvoice` em toda criação, e o `EditTransactionUseCase`, quando a edição traz `accountId` ou `date`. Os dois gravam a _Fatura_ e a _Transação_ na mesma `UnitOfWork`, então a recusa da _Transação_ não deixa _Fatura_ gravada.
+O `CreateTransactionUseCase` chama `findOrOpenInvoice` em toda criação, uma vez por parcela quando a _Transação_ é parcelada (RN-0064), e o `EditTransactionUseCase`, quando a edição traz `accountId` ou `date`. Os dois gravam a _Fatura_ e a _Transação_ na mesma `UnitOfWork`, então a recusa da _Transação_ não deixa _Fatura_ gravada.
 
 ### Depois de alterar o dia de fechamento
 

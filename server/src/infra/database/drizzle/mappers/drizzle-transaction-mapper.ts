@@ -5,9 +5,10 @@ import { Transaction } from '@domain/transaction/enterprise/entities/transaction
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { Installment } from '@domain/transaction/enterprise/value-objects/installment'
 import { transactions, transactionTags } from '@infra/database/drizzle/schemas'
 
-type TransactionRecord = typeof transactions.$inferSelect
+export type TransactionRecord = typeof transactions.$inferSelect & { installmentCount: number | null }
 
 export class DrizzleTransactionMapper {
   static toDomain(record: TransactionRecord, tagIds: string[] = []): Transaction {
@@ -25,10 +26,19 @@ export class DrizzleTransactionMapper {
         status: record.status as TransactionStatus,
         origin: record.origin as TransactionOrigin,
         tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
+        installment: DrizzleTransactionMapper.toInstallment(record),
         createdAt: record.createdAt,
       },
       new UniqueEntityID(record.id),
     )
+  }
+
+  private static toInstallment({ recurrenceId, installmentNumber, installmentCount }: TransactionRecord): Installment | null {
+    if (recurrenceId === null || installmentNumber === null || installmentCount === null) {
+      return null
+    }
+
+    return Installment.create({ recurrenceId, number: installmentNumber, total: installmentCount })
   }
 
   static toPersistence(transaction: Transaction): typeof transactions.$inferInsert {
@@ -45,6 +55,8 @@ export class DrizzleTransactionMapper {
       date: transaction.date.toString(),
       status: transaction.status,
       origin: transaction.origin,
+      recurrenceId: transaction.installment?.recurrenceId ?? null,
+      installmentNumber: transaction.installment?.number ?? null,
       createdAt: transaction.createdAt,
     }
   }

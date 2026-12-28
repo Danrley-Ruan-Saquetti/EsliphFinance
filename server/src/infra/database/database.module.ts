@@ -7,6 +7,7 @@ import { DebitCardsRepository } from '@domain/account/application/repositories/d
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
+import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
@@ -19,6 +20,7 @@ import { DrizzleAccountsRepository } from '@infra/database/drizzle/repositories/
 import { DrizzleCategoriesRepository } from '@infra/database/drizzle/repositories/drizzle-categories-repository'
 import { DrizzleDebitCardsRepository } from '@infra/database/drizzle/repositories/drizzle-debit-cards-repository'
 import { DrizzleInvoicesRepository } from '@infra/database/drizzle/repositories/drizzle-invoices-repository'
+import { DrizzleRecurrencesRepository } from '@infra/database/drizzle/repositories/drizzle-recurrences-repository'
 import { DrizzleRefundsRepository } from '@infra/database/drizzle/repositories/drizzle-refunds-repository'
 import { DrizzleRefreshTokensRepository } from '@infra/database/drizzle/repositories/drizzle-refresh-tokens-repository'
 import { DrizzleTagsRepository } from '@infra/database/drizzle/repositories/drizzle-tags-repository'
@@ -42,6 +44,7 @@ import { EnvModule } from '@infra/env/env.module'
     { provide: TransactionsRepository, useClass: DrizzleTransactionsRepository },
     { provide: InvoicesRepository, useClass: DrizzleInvoicesRepository },
     { provide: RefundsRepository, useClass: DrizzleRefundsRepository },
+    { provide: RecurrencesRepository, useClass: DrizzleRecurrencesRepository },
   ],
   exports: [
     DrizzleService,
@@ -57,6 +60,7 @@ import { EnvModule } from '@infra/env/env.module'
     TransactionsRepository,
     InvoicesRepository,
     RefundsRepository,
+    RecurrencesRepository,
   ],
 })
 export class DatabaseModule {}

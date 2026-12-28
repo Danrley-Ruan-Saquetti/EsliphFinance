@@ -120,6 +120,13 @@
       "when": 1798468607361,
       "tag": "0016_create_transaction_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798487789444,
+      "tag": "0017_create_recurrences",
+      "breakpoints": true
     }
   ]
 }
