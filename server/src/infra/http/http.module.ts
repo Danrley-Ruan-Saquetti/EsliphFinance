@@ -34,6 +34,7 @@ import { InvoiceTotalsRepository } from '@domain/invoice/application/repositorie
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { DeleteInvoicePaymentUseCase } from '@domain/invoice/application/use-cases/delete-invoice-payment'
 import { EditInvoicePaymentUseCase } from '@domain/invoice/application/use-cases/edit-invoice-payment'
+import { GetAvailableLimitUseCase } from '@domain/invoice/application/use-cases/get-available-limit'
 import { GetInvoiceUseCase } from '@domain/invoice/application/use-cases/get-invoice'
 import { ListInvoicesUseCase } from '@domain/invoice/application/use-cases/list-invoices'
 import { RegisterInvoicePaymentUseCase } from '@domain/invoice/application/use-cases/register-invoice-payment'
@@ -569,6 +570,36 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         recurrencesRepository: RecurrencesRepository,
       ) =>
         new ListInvoicesUseCase(
+          invoicesRepository,
+          invoiceTotalsRepository,
+          accountsRepository,
+          usersRepository,
+          clock,
+          invoicePaymentsRepository,
+          recurrencesRepository,
+        ),
+      inject: [
+        InvoicesRepository,
+        InvoiceTotalsRepository,
+        AccountsRepository,
+        UsersRepository,
+        Clock,
+        InvoicePaymentsRepository,
+        RecurrencesRepository,
+      ],
+    },
+    {
+      provide: GetAvailableLimitUseCase,
+      useFactory: (
+        invoicesRepository: InvoicesRepository,
+        invoiceTotalsRepository: InvoiceTotalsRepository,
+        accountsRepository: AccountsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        invoicePaymentsRepository: InvoicePaymentsRepository,
+        recurrencesRepository: RecurrencesRepository,
+      ) =>
+        new GetAvailableLimitUseCase(
           invoicesRepository,
           invoiceTotalsRepository,
           accountsRepository,

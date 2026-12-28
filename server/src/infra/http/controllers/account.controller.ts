@@ -5,6 +5,7 @@ import { CreateAccountUseCase } from '@domain/account/application/use-cases/crea
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
+import { GetAvailableLimitUseCase } from '@domain/invoice/application/use-cases/get-available-limit'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
@@ -41,6 +42,7 @@ export class AccountController {
     private readonly getAccount: GetAccountUseCase,
     private readonly updateAccount: UpdateAccountUseCase,
     private readonly getAccountBalance: GetAccountBalanceUseCase,
+    private readonly getAccountAvailableLimit: GetAvailableLimitUseCase,
   ) {}
 
   @Post()
@@ -100,5 +102,19 @@ export class AccountController {
       balance: MoneyPresenter.toHTTP(result.value.balance),
       projectedBalance: MoneyPresenter.toHTTP(result.value.projectedBalance),
     }
+  }
+
+  @Get('/:accountId/available-limit')
+  async getAvailableLimit(
+    @Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    const result = await this.getAccountAvailableLimit.execute({ accountId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { availableLimit: MoneyPresenter.toHTTP(result.value.availableLimit) }
   }
 }

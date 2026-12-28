@@ -63,6 +63,13 @@ describe('Invoice', () => {
     expect(invoice.isOverdueOn(LocalDate.parse(today))).toBe(isOverdue)
   })
 
+  it('deve ser futura só até a véspera do início do período (RN-0090)', () => {
+    const invoice = Invoice.create({ ownerId, accountId, period, dueDate: LocalDate.parse('2026-12-10') })
+
+    expect(invoice.isFutureOn(LocalDate.parse('2026-11-03'))).toBe(true)
+    expect(invoice.isFutureOn(LocalDate.parse('2026-11-04'))).toBe(false)
+  })
+
   it('deve reconhecer só o próprio dono (RN-0010)', () => {
     const invoice = Invoice.create({ ownerId, accountId, period, dueDate: LocalDate.parse('2026-12-10') })
 
