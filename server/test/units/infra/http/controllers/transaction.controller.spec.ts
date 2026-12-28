@@ -59,8 +59,8 @@ describe('TransactionController', () => {
       new ListTransactionsUseCase(transactionsRepository, accountsRepository),
       new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, refundsRepository, tagsRepository),
       new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
-      new SettleTransactionUseCase(transactionsRepository, usersRepository, clock),
-      new RevertTransactionUseCase(transactionsRepository, refundsRepository),
+      new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork),
+      new RevertTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
       new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository),
     )
 

@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { Either } from '@core/either'
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { InvariantError } from '@core/errors/invariant-error'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
-import { UnitOfWork } from '@core/unit-of-work'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
@@ -23,22 +21,13 @@ import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-accoun
 import { makeTag } from '@tests/factories/make-tag'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
+import { RecordingUnitOfWork } from '@tests/fakes/recording-unit-of-work'
 
 const OWNER_ID = 'owner-a'
 const ownerId = new UniqueEntityID(OWNER_ID)
 const otherOwnerId = new UniqueEntityID('owner-b')
 const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 const END_OF_MONTH = LocalDate.parse('2026-12-31')
-
-class RecordingUnitOfWork extends UnitOfWork {
-  runs = 0
-
-  run<L, R>(work: () => Promise<Either<L, R>>): Promise<Either<L, R>> {
-    this.runs += 1
-
-    return work()
-  }
-}
 
 class FailingTransactionsRepository extends InMemoryTransactionsRepository {
   create(_transaction: Transaction): Promise<void> {

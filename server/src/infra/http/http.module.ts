@@ -396,15 +396,15 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: SettleTransactionUseCase,
-      useFactory: (transactionsRepository: TransactionsRepository, usersRepository: UsersRepository, clock: Clock) =>
-        new SettleTransactionUseCase(transactionsRepository, usersRepository, clock),
-      inject: [TransactionsRepository, UsersRepository, Clock],
+      useFactory: (transactionsRepository: TransactionsRepository, usersRepository: UsersRepository, clock: Clock, unitOfWork: UnitOfWork) =>
+        new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork),
+      inject: [TransactionsRepository, UsersRepository, Clock, UnitOfWork],
     },
     {
       provide: RevertTransactionUseCase,
-      useFactory: (transactionsRepository: TransactionsRepository, refundsRepository: RefundsRepository) =>
-        new RevertTransactionUseCase(transactionsRepository, refundsRepository),
-      inject: [TransactionsRepository, RefundsRepository],
+      useFactory: (transactionsRepository: TransactionsRepository, refundsRepository: RefundsRepository, unitOfWork: UnitOfWork) =>
+        new RevertTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
+      inject: [TransactionsRepository, RefundsRepository, UnitOfWork],
     },
     {
       provide: GetAccountBalanceUseCase,

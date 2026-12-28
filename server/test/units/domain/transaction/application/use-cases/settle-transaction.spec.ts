@@ -13,6 +13,7 @@ import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-use
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
+import { RecordingUnitOfWork } from '@tests/fakes/recording-unit-of-work'
 
 const OWNER_ID = 'owner-a'
 const ownerId = new UniqueEntityID(OWNER_ID)
@@ -21,6 +22,7 @@ const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 let transactionsRepository: InMemoryTransactionsRepository
 let usersRepository: InMemoryUsersRepository
 let clock: FakeClock
+let unitOfWork: RecordingUnitOfWork
 let sut: SettleTransactionUseCase
 
 describe('Efetivar transação', () => {
@@ -28,7 +30,8 @@ describe('Efetivar transação', () => {
     transactionsRepository = new InMemoryTransactionsRepository()
     usersRepository = new InMemoryUsersRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
-    sut = new SettleTransactionUseCase(transactionsRepository, usersRepository, clock)
+    unitOfWork = new RecordingUnitOfWork()
+    sut = new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork)
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await transactionsRepository.create(
@@ -53,6 +56,15 @@ describe('Efetivar transação', () => {
     }
     expect(storedTransaction().status).toBe(TransactionStatus.Settled)
     expect(storedTransaction().date.toString()).toBe('2026-12-10')
+  })
+
+  it('deve efetivar dentro da UnitOfWork e manter as tags da transação (RN-0037, RN-0086)', async () => {
+    storedTransaction().replaceTags([new UniqueEntityID('tag-1')])
+
+    await sut.execute(request())
+
+    expect(unitOfWork.runs).toBe(1)
+    expect(storedTransaction().tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
   })
 
   it('deve atualizar a data da transação com a data informada na efetivação (RN-0088)', async () => {

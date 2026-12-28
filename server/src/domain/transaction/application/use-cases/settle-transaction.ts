@@ -1,6 +1,7 @@
 import { Clock } from '@core/clock'
 import { Either, left, right } from '@core/either'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { UnitOfWork } from '@core/unit-of-work'
 import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
@@ -25,6 +26,7 @@ export class SettleTransactionUseCase implements UseCase<SettleTransactionReques
     private readonly transactionsRepository: TransactionsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async execute({ transactionId, ownerId, date }: SettleTransactionRequest): Promise<SettleTransactionResponse> {
@@ -52,8 +54,10 @@ export class SettleTransactionUseCase implements UseCase<SettleTransactionReques
 
     transaction.settle(settledOn)
 
-    await this.transactionsRepository.save(transaction)
+    return this.unitOfWork.run(async () => {
+      await this.transactionsRepository.save(transaction)
 
-    return right({ transaction })
+      return right({ transaction })
+    })
   }
 }

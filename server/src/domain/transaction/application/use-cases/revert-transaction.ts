@@ -1,5 +1,6 @@
 import { Either, left, right } from '@core/either'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { UnitOfWork } from '@core/unit-of-work'
 import { UseCase } from '@core/use-case'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
@@ -18,6 +19,7 @@ export class RevertTransactionUseCase implements UseCase<RevertTransactionReques
   constructor(
     private readonly transactionsRepository: TransactionsRepository,
     private readonly refundsRepository: RefundsRepository,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async execute({ transactionId, ownerId }: RevertTransactionRequest): Promise<RevertTransactionResponse> {
@@ -39,8 +41,10 @@ export class RevertTransactionUseCase implements UseCase<RevertTransactionReques
 
     transaction.revert()
 
-    await this.transactionsRepository.save(transaction)
+    return this.unitOfWork.run(async () => {
+      await this.transactionsRepository.save(transaction)
 
-    return right({ transaction })
+      return right({ transaction })
+    })
   }
 }
