@@ -7,10 +7,16 @@ import { InvoicePresenter } from '@infra/http/presenters/invoice-presenter'
 import { makeInvoice } from '@tests/factories/make-invoice'
 
 describe('InvoicePresenter', () => {
-  it('deve expor a Fatura sem o dono, com o valor total em centavos e as datas sem horário (RN-0054, RNF-0004)', () => {
+  it('deve expor a Fatura sem o dono, com o valor total, o valor pago e o saldo devedor em centavos e as datas sem horário (RN-0054, RN-0091, RNF-0004)', () => {
     const invoice = makeInvoice({ accountId: new UniqueEntityID('account-1') }, new UniqueEntityID('invoice-1'))
 
-    const body = InvoicePresenter.toHTTP({ invoice, totalAmount: Money.fromCents(-500), status: InvoiceStatus.Paid })
+    const body = InvoicePresenter.toHTTP({
+      invoice,
+      totalAmount: Money.fromCents(-500),
+      paidAmount: Money.fromCents(1000),
+      amountDue: Money.fromCents(-1500),
+      status: InvoiceStatus.Paid,
+    })
 
     expect(body).toEqual({
       id: 'invoice-1',
@@ -19,6 +25,8 @@ describe('InvoicePresenter', () => {
       closingDate: '2026-12-03',
       dueDate: '2026-12-10',
       totalAmount: { amountInCents: -500, formatted: '-5.00' },
+      paidAmount: { amountInCents: 1000, formatted: '10.00' },
+      amountDue: { amountInCents: -1500, formatted: '-15.00' },
       status: 'paid',
     })
   })

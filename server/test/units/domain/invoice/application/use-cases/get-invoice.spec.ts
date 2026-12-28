@@ -10,12 +10,14 @@ import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-statu
 import { Transaction, TransactionEditableProps } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoiceTotalsRepository } from '@infra/database/in-memory/in-memory-invoice-totals-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeInvoice } from '@tests/factories/make-invoice'
+import { makeInvoicePayment } from '@tests/factories/make-invoice-payment'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
@@ -28,6 +30,7 @@ const AFTER_CLOSING = new Date('2026-12-17T15:00:00Z')
 let invoicesRepository: InMemoryInvoicesRepository
 let transactionsRepository: InMemoryTransactionsRepository
 let refundsRepository: InMemoryRefundsRepository
+let invoicePaymentsRepository: InMemoryInvoicePaymentsRepository
 let usersRepository: InMemoryUsersRepository
 let sut: GetInvoiceUseCase
 
@@ -36,12 +39,21 @@ describe('Consultar fatura', () => {
     invoicesRepository = new InMemoryInvoicesRepository()
     transactionsRepository = new InMemoryTransactionsRepository()
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(invoicesRepository)
     usersRepository = new InMemoryUsersRepository()
 
     const invoiceTotalsRepository = new InMemoryInvoiceTotalsRepository(invoicesRepository, transactionsRepository, refundsRepository)
     const clock = new FakeClock(AFTER_CLOSING)
 
-    sut = new GetInvoiceUseCase(invoicesRepository, invoiceTotalsRepository, transactionsRepository, refundsRepository, usersRepository, clock)
+    sut = new GetInvoiceUseCase(
+      invoicesRepository,
+      invoiceTotalsRepository,
+      transactionsRepository,
+      refundsRepository,
+      usersRepository,
+      clock,
+      invoicePaymentsRepository,
+    )
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await invoicesRepository.create(makeInvoice({ ownerId, accountId }, new UniqueEntityID('december')))
@@ -57,6 +69,15 @@ describe('Consultar fatura', () => {
     await refundsRepository.create(
       makeRefund(
         { ownerId, transactionId: new UniqueEntityID(transactionId), amount: Money.fromCents(amountInCents), date: LocalDate.parse(date) },
+        new UniqueEntityID(id),
+      ),
+    )
+  }
+
+  async function addPayment(id: string, amountInCents: number, date = '2026-12-08'): Promise<void> {
+    await invoicePaymentsRepository.create(
+      makeInvoicePayment(
+        { ownerId, creditCardAccountId: accountId, amount: Money.fromCents(amountInCents), date: LocalDate.parse(date) },
         new UniqueEntityID(id),
       ),
     )
@@ -175,6 +196,64 @@ describe('Consultar fatura', () => {
     await transactionsRepository.delete(forgottenPurchase)
 
     expect(await totalInCents()).toBe(7000)
+  })
+
+  it.each([
+    [3999, 6001, InvoiceStatus.PartiallyPaid],
+    [9999, 1, InvoiceStatus.PartiallyPaid],
+    [10000, 0, InvoiceStatus.Paid],
+    [10001, -1, InvoiceStatus.Paid],
+  ])('deve deixar a Fatura fechada de 10000, com %i pagos, com saldo devedor de %i e situação %s (RN-0091, RN-0092)', async (paid, amountDue, status) => {
+    await addEntry('purchase', 10000, '2026-12-01')
+    await addPayment('payment-1', paid)
+
+    const { summary } = await getInvoice()
+
+    expect(summary.totalAmount.amountInCents).toBe(10000)
+    expect(summary.paidAmount.amountInCents).toBe(paid)
+    expect(summary.amountDue.amountInCents).toBe(amountDue)
+    expect(summary.status).toBe(status)
+  })
+
+  it('deve somar os pagamentos da Fatura e devolvê-los em ordem de data (RN-0057, RN-0091)', async () => {
+    await addEntry('purchase', 10000, '2026-12-01')
+    await addPayment('second', 2000, '2026-12-10')
+    await addPayment('first', 3000, '2026-11-20')
+
+    const { summary, transactions, payments } = await getInvoice()
+
+    expect(summary.amountDue.amountInCents).toBe(5000)
+    expect(payments.map(payment => payment.id.toString())).toEqual(['first', 'second'])
+    expect(transactions.map(transaction => transaction.id.toString())).toEqual(['purchase'])
+  })
+
+  it('deve voltar a Fatura "Paga" a "Parcialmente Paga" e a "Fechada" quando o pagamento é reduzido e excluído (RN-0092, RN-0195)', async () => {
+    await addEntry('purchase', 10000, '2026-12-01')
+    await addPayment('payment-1', 10000)
+
+    const [payment] = invoicePaymentsRepository.items
+
+    payment.edit({ accountId: payment.accountId, amount: Money.fromCents(4000), date: payment.date })
+
+    const { summary: afterEdit } = await getInvoice()
+
+    await invoicePaymentsRepository.delete(payment)
+
+    const { summary: afterDelete } = await getInvoice()
+
+    expect(afterEdit.status).toBe(InvoiceStatus.PartiallyPaid)
+    expect(afterDelete.status).toBe(InvoiceStatus.Closed)
+  })
+
+  it('deve passar a Fatura "Paga" a "Parcialmente Paga" quando a inclusão de uma despesa deixa saldo devedor (RN-0092, RN-0093)', async () => {
+    await addEntry('purchase', 10000, '2026-12-01')
+    await addPayment('payment-1', 10000)
+    await addEntry('forgotten-purchase', 2000, '2026-11-20')
+
+    const { summary } = await getInvoice()
+
+    expect(summary.amountDue.amountInCents).toBe(2000)
+    expect(summary.status).toBe(InvoiceStatus.PartiallyPaid)
   })
 
   it('deve responder ResourceNotFoundError quando a Fatura é de outro usuário (RN-0010, RN-0011)', async () => {

@@ -6,6 +6,7 @@ import { ListInvoicesUseCase } from '@domain/invoice/application/use-cases/list-
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
+import { InvoicePaymentPresenter } from '@infra/http/presenters/invoice-payment-presenter'
 import { InvoicePresenter } from '@infra/http/presenters/invoice-presenter'
 import { RefundPresenter } from '@infra/http/presenters/refund-presenter'
 import { TransactionPresenter } from '@infra/http/presenters/transaction-presenter'
@@ -44,12 +45,13 @@ export class InvoiceController {
       throw result.value
     }
 
-    const { summary, transactions, refunds } = result.value
+    const { summary, transactions, refunds, payments } = result.value
 
     return {
       invoice: InvoicePresenter.toHTTP(summary),
       transactions: transactions.map(transaction => TransactionPresenter.toHTTP(transaction)),
       refunds: refunds.map(refund => RefundPresenter.toHTTP(refund)),
+      payments: payments.map(payment => InvoicePaymentPresenter.toHTTP(payment)),
     }
   }
 }

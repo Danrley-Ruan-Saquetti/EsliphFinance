@@ -134,6 +134,13 @@
       "when": 1798489630051,
       "tag": "0018_create_balance_adjustments",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798490584783,
+      "tag": "0019_create_invoice_payments",
+      "breakpoints": true
     }
   ]
 }

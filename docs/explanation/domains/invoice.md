@@ -1,8 +1,8 @@
 # Faturas
 
-> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RN-0020 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0058 · RN-0090 · RN-0091 · RN-0092 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0196 · RN-0213 · RN-0214 · **Decisões** ADR-0013 · ADR-0016
+> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RNF-0008 · RN-0010 · RN-0011 · RN-0020 · RN-0021 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0056 · RN-0057 · RN-0058 · RN-0090 · RN-0091 · RN-0092 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0195 · RN-0196 · RN-0213 · RN-0214 · **Decisões** ADR-0013 · ADR-0016 · ADR-0017 · DA-0018 · DA-0019
 
-A _Fatura_ junta os lançamentos de uma _Conta_ de cartão num período de fechamento. Este contexto cobre o cálculo do **período** e da **data de vencimento**, a atribuição do lançamento à _Fatura_ e a consulta, com o **valor total** e a **situação**. O **pagamento** entra na T30.
+A _Fatura_ junta os lançamentos de uma _Conta_ de cartão num período de fechamento. Este contexto cobre o cálculo do **período** e da **data de vencimento**, a atribuição do lançamento à _Fatura_, o **pagamento** e a consulta, com o **valor total**, o **saldo devedor** e a **situação**.
 
 ## Modelo
 
@@ -10,7 +10,7 @@ A entidade `Invoice` guarda o dono, a **conta**, o **período** (`InvoicePeriod`
 
 O value object `InvoicePeriod` tem o início e a data de fechamento, os dois inclusive, e lança `InvariantError` quando o início é posterior ao fechamento. `contains(date)` responde se a data está no período.
 
-A _Fatura_ não guarda o **valor total**: ele é a soma dos lançamentos atribuídos e é calculado na consulta (ADR-0013). A **situação** também não é gravada: `statusOn(today, amountDue)` a deriva do período e do **saldo devedor**.
+A _Fatura_ não guarda o **valor total**: ele é a soma dos lançamentos atribuídos e é calculado na consulta (ADR-0013). A **situação** também não é gravada: `statusOn(today, amountDue, paidAmount)` a deriva do período, do **saldo devedor** e do valor pago.
 
 ## Período
 
@@ -64,7 +64,7 @@ A criação já tem a _Conta_ em mãos e chama `findOrOpenInvoice`. Os outros tr
 
 ### Depois de alterar o dia de fechamento ou de vencimento
 
-A alteração vale a partir da _Fatura_ seguinte à "Aberta" (RN-0182), e a "Aberta" é a que contém a data atual no fuso do _Usuário_ (RN-0090, RN-0129). Quando um dos dois dias muda, o `UpdateAccountUseCase` encontra a "Aberta", ou a grava com os dias anteriores, e chama `rescheduleInvoicesAfter`, que apaga as _Faturas_ posteriores e as abre de novo, com os dias novos, para as datas dos lançamentos que existem nelas. A "Aberta" e as fechadas não mudam. Tudo é gravado na mesma `UnitOfWork` da _Conta_. O porquê está no ADR-0016.
+A alteração vale a partir da _Fatura_ seguinte à "Aberta" (RN-0182), e a "Aberta" é a que contém a data atual no fuso do _Usuário_ (RN-0090, RN-0129). Quando um dos dois dias muda, o `UpdateAccountUseCase` encontra a "Aberta", ou a grava com os dias anteriores, e chama `rescheduleInvoicesAfter`, que apaga as _Faturas_ posteriores e as abre de novo, com os dias novos, para as datas dos lançamentos que existem nelas e para os [pagamentos antecipados](#a-qual-fatura-o-pagamento-pertence). A "Aberta" e as fechadas não mudam. Tudo é gravado na mesma `UnitOfWork` da _Conta_. O porquê está no ADR-0016.
 
 O total das _Faturas_ refeitas acompanha os lançamentos, porque sai da **data** de cada um. O id delas muda, e consultar o id antigo responde `404`. Os _Estornos_ não entram na busca das datas porque a data deles não passa da atual (RN-0215), então caem na "Aberta" ou antes dela. A exceção é o _Usuário_ que registra o _Estorno_, passa para um fuso em que ainda é o dia anterior e altera os dias da _Conta_ justamente na virada do fechamento: a _Fatura_ desse _Estorno_ só volta a existir com outro lançamento no período.
 
@@ -90,25 +90,55 @@ A soma é feita no banco pela porta `InvoiceTotalsRepository.sumByInvoiceIds(inv
 
 ## Situação
 
-`Invoice.statusOn(today, amountDue)` devolve:
+`Invoice.statusOn(today, amountDue, paidAmount)` devolve:
 
-| Data atual | **Saldo devedor** | Situação |
-| ---------- | ----------------- | -------- |
-| até o dia de fechamento, inclusive | qualquer | `open` (RN-0090) |
-| depois do fechamento | positivo | `closed` (RN-0090) |
-| depois do fechamento | zero ou negativo | `paid` (RN-0092) |
+| Data atual | **Saldo devedor** | **Pagamento** | Situação |
+| ---------- | ----------------- | ------------- | -------- |
+| até o dia de fechamento, inclusive | qualquer | com ou sem | `open` (RN-0090) |
+| depois do fechamento | positivo | sem | `closed` (RN-0090) |
+| depois do fechamento | positivo | com | `partially_paid` (RN-0092) |
+| depois do fechamento | zero ou negativo | com ou sem | `paid` (RN-0092) |
 
 `today` é a data no fuso do _Usuário_ (RN-0129), então a _Fatura_ fecha à meia-noite dele, e não na de UTC. Uma _Fatura_ de período futuro, aberta por um lançamento "Previsto", também é `open`.
 
-O **saldo devedor** é o **valor total** menos os **pagamentos** (RN-0091). Como o **pagamento** ainda não existe (T30), `summarizeInvoices` usa o próprio valor total, e é ali que os pagamentos vão ser descontados. A RN-0092 não exige pagamento para a "Paga": a _Fatura_ fechada sem lançamentos, ou com abatimentos que cobrem as despesas, já é `paid`, e volta a `closed` se uma despesa incluída depois deixar saldo devedor (RN-0093). O enum `InvoiceStatus` tem os quatro valores da RN-0055, e só `partially_paid` ainda não é devolvido, porque depende do **pagamento**.
+O **saldo devedor** é o **valor total** menos os **pagamentos** (RN-0091). `summarizeInvoices` faz a conta para a listagem e para o detalhe, com a soma que a porta `InvoicePaymentsRepository.sumAmountsByInvoiceIds` traz numa consulta só, qualquer que seja o número de _Faturas_. A RN-0092 não exige pagamento para a "Paga": a _Fatura_ fechada sem lançamentos, ou com abatimentos que cobrem as despesas, já é `paid`, e volta a `closed` se uma despesa incluída depois deixar saldo devedor (RN-0093). Com **pagamento**, a despesa incluída depois leva a "Paga" a `partially_paid`.
+
+## Pagamento
+
+O **pagamento** é a entidade `InvoicePayment`: uma operação própria, e não uma _Transação_ "Transferência" (RN-0056). Ele guarda o dono, a _Conta_ pagadora (`accountId`), o **valor** (`Money`, maior que zero), a **data** e a _Fatura_ que paga, por uma data de referência explicada abaixo. Ele não aparece em `/transactions`.
+
+| Rota | Efeito |
+| ---- | ------ |
+| `POST /invoices/:invoiceId/payments` | registra, com `accountId`, `amount` e `date` obrigatórios |
+| `PATCH /invoice-payments/:paymentId` | altera um ou mais dos três; o ausente fica como está (RN-0195) |
+| `DELETE /invoice-payments/:paymentId` | exclui a linha e responde `204` (RN-0195) |
+
+A alteração e a exclusão não passam pela _Fatura_ na rota porque o id dela pode mudar (ADR-0016), e o do **pagamento**, não. A edição não troca a _Fatura_: para isso, o _Usuário_ exclui o **pagamento** e registra outro.
+
+A _Fatura_ aceita vários **pagamentos**, de qualquer valor, em qualquer situação: parcial, antecipado na "Aberta" ou numa futura (RN-0057), e acima do **saldo devedor**, que fica negativo (RN-0091, RN-0092).
+
+| Situação | Resposta |
+| -------- | -------- |
+| _Fatura_, **pagamento** ou _Conta_ pagadora inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| _Conta_ pagadora de grupo "Cartão de Crédito" | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0056) |
+| `date` posterior à data atual no fuso do _Usuário_ (RN-0129) | `422 INVOICE_PAYMENT_WITH_FUTURE_DATE`, provisório (DA-0019) |
+| `amount` zero ou negativo | `422 INVARIANT_VIOLATION` |
+
+Nada do que depende do **pagamento** é gravado: o **saldo devedor**, a situação da _Fatura_ e o **saldo** da _Conta_ pagadora (RN-0021) saem da linha dele na consulta seguinte. Por isso o registro, a alteração e a exclusão são uma escrita só, e a RNF-0008 fica atendida sem coordenar dois saldos. O **ajuste de saldo** da _Conta_ pagadora usa o mesmo cálculo e já desconta os **pagamentos** (RN-0132). Quais dessas operações esperam por um ajuste simultâneo está em [Persistência](../persistence.md#transação-entre-repositórios).
+
+### A qual Fatura o pagamento pertence
+
+O **pagamento** não guarda o id da _Fatura_. Ele guarda a _Conta_ de cartão e a `invoiceReferenceDate`, o dia do meio do período da _Fatura_ no momento do registro (`InvoicePeriod.middleDate`), e pertence à _Fatura_ cujo período contém esse dia. A data do próprio **pagamento** não serve para isso, porque a _Fatura_ costuma ser paga depois de fechar.
+
+Quando a alteração dos dias da _Conta_ refaz as _Faturas_ posteriores à "Aberta", o **pagamento** antecipado passa à _Fatura_ nova que contém a data de referência, e ela é aberta mesmo que não tenha lançamentos. Nenhum **pagamento** é alterado, e o **saldo** da _Conta_ pagadora não muda. Se os dias voltarem antes de ela ficar "Aberta", cada **pagamento** volta à _Fatura_ original. Esse destino é provisório, porque nenhuma RN o define (DA-0018). As alternativas e a trava que protege o registro simultâneo estão no ADR-0017.
 
 ## Consulta
 
 `GET /invoices?accountId=` lista as _Faturas_ de uma _Conta_ de cartão, da mais recente para a mais antiga, sem os lançamentos. `accountId` é obrigatório. Só aparecem as _Faturas_ gravadas: o mês sem nenhum lançamento não tem _Fatura_ (ADR-0013), salvo a "Aberta" que a alteração dos dias grava (ADR-0016). As das parcelas futuras também aparecem, como `open`.
 
-`GET /invoices/:invoiceId` devolve `{ invoice, transactions, refunds }`. A parcela vem em `transactions` com o seu `installment`, e só ela, e não a compra inteira, entra no total. Os _Estornos_ vêm à parte porque não são _Transações_ e porque a compra estornada pode estar em outra _Fatura_; sem eles, a soma das _Transações_ não bateria com o total. As duas listas vêm em ordem de data.
+`GET /invoices/:invoiceId` devolve `{ invoice, transactions, refunds, payments }`. A parcela vem em `transactions` com o seu `installment`, e só ela, e não a compra inteira, entra no total. Os _Estornos_ vêm à parte porque não são _Transações_ e porque a compra estornada pode estar em outra _Fatura_; sem eles, a soma das _Transações_ não bateria com o total. Os **pagamentos** da _Fatura_ vêm em `payments`, com o id que a alteração e a exclusão usam. As três listas vêm em ordem de data.
 
-O `InvoicePresenter` expõe `id`, `accountId`, `periodStart`, `closingDate`, `dueDate`, `totalAmount` (`{ amountInCents, formatted }`) e `status`, sem o dono.
+O `InvoicePresenter` expõe `id`, `accountId`, `periodStart`, `closingDate`, `dueDate`, `totalAmount`, `paidAmount`, `amountDue` (os três como `{ amountInCents, formatted }`) e `status`, sem o dono.
 
 | Situação | Resposta |
 | -------- | -------- |
@@ -118,13 +148,15 @@ O `InvoicePresenter` expõe `id`, `accountId`, `periodStart`, `closingDate`, `du
 
 ## Saldo
 
-O lançamento em _Conta_ de cartão não afeta **saldo** (RN-0052): a _Conta_ de cartão não tem saldo (RN-0022), e `GET /accounts/:accountId/balance` responde `422 ACCOUNT_WITHOUT_BALANCE` para ela. Ver [Transações](transaction.md#saldo-da-conta).
+O lançamento em _Conta_ de cartão não afeta **saldo** (RN-0052): a _Conta_ de cartão não tem saldo (RN-0022), e `GET /accounts/:accountId/balance` responde `422 ACCOUNT_WITHOUT_BALANCE` para ela. O **pagamento** diminui o **saldo** da _Conta_ "Padrão" que o fez, e só dela (RN-0021). Ver [Transações](transaction.md#saldo-da-conta).
 
 ## Persistência
 
 A tabela `invoices` tem `account_id`, `period_start`, `closing_date` e `due_date`, as três datas do tipo `date`, sem horário (ADR-0012). As chaves estrangeiras apontam para `users` e `accounts`. O índice único `invoices_account_id_closing_date_unique`, em `(account_id, closing_date)`, impede duas _Faturas_ da mesma **conta** com o mesmo fechamento e atende às buscas por **conta** e data.
 
-A porta `InvoicesRepository` tem `create`, `deleteManyStartingAfter` (as _Faturas_ que começam depois da data, para a alteração dos dias), `findById`, `findManyByAccountId` (da mais recente para a mais antiga), `findByAccountIdAndDate` (a _Fatura_ que contém a data), `findLastClosingBefore` (a última que fecha antes da data) e `findFirstStartingAfter` (a primeira que começa depois dela). `findLastClosingBefore` e `findFirstStartingAfter` servem ao recorte. O **valor total** fica em outra porta, `InvoiceTotalsRepository`, porque lê as tabelas `transactions` e `refunds`.
+A tabela `invoice_payments` tem `credit_card_account_id`, `invoice_reference_date`, `account_id` (a _Conta_ pagadora), `amount` em `moneyAmount` e `date`. As chaves estrangeiras apontam para `users` e, duas vezes, para `accounts`: o banco recusa a exclusão de uma _Conta_ com **pagamentos** (RN-0024), cuja mensagem é da T46. O índice em `(credit_card_account_id, invoice_reference_date)` atende à busca pela _Fatura_, e o em `account_id`, à soma do **saldo**.
+
+A porta `InvoicesRepository` tem `create`, `deleteManyStartingAfter` (as _Faturas_ que começam depois da data, para a alteração dos dias), `findById`, `findByIdForUpdate` (com trava na linha, para o registro do **pagamento**), `findManyByAccountId` (da mais recente para a mais antiga), `findByAccountIdAndDate` (a _Fatura_ que contém a data), `findLastClosingBefore` (a última que fecha antes da data) e `findFirstStartingAfter` (a primeira que começa depois dela). `findLastClosingBefore` e `findFirstStartingAfter` servem ao recorte. O **valor total** fica em outra porta, `InvoiceTotalsRepository`, porque lê as tabelas `transactions` e `refunds`.
 
 Dois lançamentos simultâneos num período sem _Fatura_, _Transações_ ou _Estornos_, tentam gravar a mesma _Fatura_, e o segundo responde 500 pelo índice único.
 
@@ -132,5 +164,7 @@ A _Fatura_ só é aberta na gravação do lançamento ou na alteração dos dias
 
 ## O que ainda não existe
 
-- O **pagamento**, o desconto dele no **saldo devedor** e a situação "Parcialmente Paga" (RN-0056, RN-0057, RN-0091, RN-0092), que entram na T30.
 - O **saldo anterior** (RN-0094), que entra na T31.
+- O **limite disponível** (RN-0023).
+- A recusa de _Conta_ arquivada como pagadora (RN-0025): o arquivamento de _Conta_ ainda não existe. A condição de **saldo** zero dele (RN-0107) já vai encontrar os **pagamentos** descontados.
+- O **pagamento** importado (RN-0172, RN-0173).

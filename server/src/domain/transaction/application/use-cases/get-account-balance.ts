@@ -4,6 +4,7 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { UseCase } from '@core/use-case'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
+import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { BalanceAdjustmentsRepository } from '@domain/transaction/application/repositories/balance-adjustments-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
@@ -24,6 +25,7 @@ export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceReques
     private readonly transactionsRepository: TransactionsRepository,
     private readonly refundsRepository: RefundsRepository,
     private readonly balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+    private readonly invoicePaymentsRepository: InvoicePaymentsRepository,
     private readonly accountsRepository: AccountsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
@@ -54,6 +56,7 @@ export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceReques
         transactionsRepository: this.transactionsRepository,
         refundsRepository: this.refundsRepository,
         balanceAdjustmentsRepository: this.balanceAdjustmentsRepository,
+        invoicePaymentsRepository: this.invoicePaymentsRepository,
       },
       { accountId, initialBalance, plannedUntil: endOfCurrentMonth },
     )
