@@ -2,9 +2,11 @@ import { Clock } from '@core/clock'
 import { Either, left, right } from '@core/either'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { UseCase } from '@core/use-case'
+import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { InvoiceSummary, summarizeInvoices } from '@domain/invoice/application/use-cases/summarize-invoices'
+import { InvoicePayment } from '@domain/invoice/enterprise/entities/invoice-payment'
 import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
@@ -21,6 +23,7 @@ export interface InvoiceDetails {
   summary: InvoiceSummary
   entries: TransactionListEntry[]
   refunds: Refund[]
+  payments: InvoicePayment[]
 }
 
 export type GetInvoiceResponse = Either<ResourceNotFoundError, InvoiceDetails>
@@ -33,6 +36,7 @@ export class GetInvoiceUseCase implements UseCase<GetInvoiceRequest, GetInvoiceR
     private readonly refundsRepository: RefundsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
+    private readonly invoicePaymentsRepository: InvoicePaymentsRepository,
     private readonly recurrencesRepository: RecurrencesRepository,
   ) {}
 
@@ -51,13 +55,21 @@ export class GetInvoiceUseCase implements UseCase<GetInvoiceRequest, GetInvoiceR
 
     const accountId = invoice.accountId.toString()
     const today = this.clock.today(user.timeZone)
-    const [summary] = await summarizeInvoices(this.invoiceTotalsRepository, this.recurrencesRepository, { ownerId, accountId, invoices: [invoice], today })
-
     const { start: from, closingDate: to } = invoice.period
+
+    const [summary] = await summarizeInvoices(
+      {
+        invoiceTotalsRepository: this.invoiceTotalsRepository,
+        invoicePaymentsRepository: this.invoicePaymentsRepository,
+        recurrencesRepository: this.recurrencesRepository,
+      },
+      { ownerId, accountId, invoices: [invoice], today },
+    )
 
     const entries = await findTransactionEntries(this.transactionsRepository, this.recurrencesRepository, { ownerId, accountId, from, to })
     const refunds = await this.refundsRepository.findManyByAccountIdAndDateRange(accountId, from, to)
+    const payments = await this.invoicePaymentsRepository.findManyByInvoiceId(invoiceId)
 
-    return right({ summary, entries, refunds })
+    return right({ summary, entries, refunds, payments })
   }
 }

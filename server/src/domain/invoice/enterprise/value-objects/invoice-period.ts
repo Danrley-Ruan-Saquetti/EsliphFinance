@@ -40,6 +40,12 @@ export class InvoicePeriod extends ValueObject<InvoicePeriodProps> {
     return this.props.closingDate
   }
 
+  get middleDate(): LocalDate {
+    const { start, closingDate } = this.props
+
+    return start.addDays(Math.floor(start.daysUntil(closingDate) / 2))
+  }
+
   contains(date: LocalDate): boolean {
     return !date.isBefore(this.props.start) && !date.isAfter(this.props.closingDate)
   }

@@ -4,6 +4,7 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { UseCase } from '@core/use-case'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
+import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { InvoiceSummary, summarizeInvoices } from '@domain/invoice/application/use-cases/summarize-invoices'
@@ -26,6 +27,7 @@ export class ListInvoicesUseCase implements UseCase<ListInvoicesRequest, ListInv
     private readonly accountsRepository: AccountsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
+    private readonly invoicePaymentsRepository: InvoicePaymentsRepository,
     private readonly recurrencesRepository: RecurrencesRepository,
   ) {}
 
@@ -48,7 +50,15 @@ export class ListInvoicesUseCase implements UseCase<ListInvoicesRequest, ListInv
 
     const invoices = await this.invoicesRepository.findManyByAccountId(accountId)
     const today = this.clock.today(user.timeZone)
-    const summaries = await summarizeInvoices(this.invoiceTotalsRepository, this.recurrencesRepository, { ownerId, accountId, invoices, today })
+
+    const summaries = await summarizeInvoices(
+      {
+        invoiceTotalsRepository: this.invoiceTotalsRepository,
+        invoicePaymentsRepository: this.invoicePaymentsRepository,
+        recurrencesRepository: this.recurrencesRepository,
+      },
+      { ownerId, accountId, invoices, today },
+    )
 
     return right({ invoices: summaries })
   }

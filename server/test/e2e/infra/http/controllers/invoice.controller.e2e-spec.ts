@@ -93,6 +93,8 @@ describe('InvoiceController (e2e)', () => {
           closingDate: '2026-02-03',
           dueDate: '2026-02-10',
           totalAmount: { amountInCents: -3000, formatted: '-30.00' },
+          paidAmount: { amountInCents: 0, formatted: '0.00' },
+          amountDue: { amountInCents: -3000, formatted: '-30.00' },
           status: 'paid',
         },
         {
@@ -102,6 +104,8 @@ describe('InvoiceController (e2e)', () => {
           closingDate: '2026-01-03',
           dueDate: '2026-01-10',
           totalAmount: { amountInCents: 8500, formatted: '85.00' },
+          paidAmount: { amountInCents: 0, formatted: '0.00' },
+          amountDue: { amountInCents: 8500, formatted: '85.00' },
           status: 'closed',
         },
       ])
@@ -196,6 +200,7 @@ describe('InvoiceController (e2e)', () => {
       expect(response.body.invoice).toMatchObject({ id: purchaseInvoiceId, totalAmount: { amountInCents: 8500 }, status: 'closed' })
       expect(response.body.transactions.map((transaction: { date: string }) => transaction.date)).toEqual(['2026-01-02', '2026-01-03'])
       expect(response.body.refunds).toEqual([])
+      expect(response.body.payments).toEqual([])
     })
 
     it('GET /invoices/:invoiceId detalha o estorno na fatura que contém a data dele', async () => {

@@ -8,6 +8,8 @@ import { EditBalanceAdjustmentUseCase } from '@domain/transaction/application/us
 import { RegisterBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/register-balance-adjustment'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
+import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
@@ -35,6 +37,7 @@ describe('BalanceAdjustmentController', () => {
         balanceAdjustmentsRepository,
         transactionsRepository,
         new InMemoryRefundsRepository(transactionsRepository),
+        new InMemoryInvoicePaymentsRepository(new InMemoryInvoicesRepository()),
         accountsRepository,
         usersRepository,
         new FakeClock(new Date('2026-12-17T15:00:00Z')),

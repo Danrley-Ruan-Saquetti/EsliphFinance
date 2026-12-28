@@ -12,12 +12,15 @@ import { BalanceAdjustment } from '@domain/transaction/enterprise/entities/balan
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
+import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeBalanceAdjustment } from '@tests/factories/make-balance-adjustment'
+import { makeInvoicePayment } from '@tests/factories/make-invoice-payment'
 import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
@@ -34,6 +37,7 @@ const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 let balanceAdjustmentsRepository: InMemoryBalanceAdjustmentsRepository
 let transactionsRepository: InMemoryTransactionsRepository
 let refundsRepository: InMemoryRefundsRepository
+let invoicePaymentsRepository: InMemoryInvoicePaymentsRepository
 let recurrencesRepository: InMemoryRecurrencesRepository
 let accountsRepository: InMemoryAccountsRepository
 let usersRepository: InMemoryUsersRepository
@@ -46,6 +50,7 @@ describe('Registrar ajuste de saldo', () => {
     balanceAdjustmentsRepository = new InMemoryBalanceAdjustmentsRepository()
     transactionsRepository = new InMemoryTransactionsRepository()
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(new InMemoryInvoicesRepository())
     recurrencesRepository = new InMemoryRecurrencesRepository()
     accountsRepository = new InMemoryAccountsRepository()
     usersRepository = new InMemoryUsersRepository()
@@ -55,6 +60,7 @@ describe('Registrar ajuste de saldo', () => {
       balanceAdjustmentsRepository,
       transactionsRepository,
       refundsRepository,
+      invoicePaymentsRepository,
       accountsRepository,
       usersRepository,
       clock,
@@ -80,6 +86,7 @@ describe('Registrar ajuste de saldo', () => {
       transactionsRepository,
       refundsRepository,
       balanceAdjustmentsRepository,
+      invoicePaymentsRepository,
       accountsRepository,
       usersRepository,
       clock,
@@ -124,6 +131,15 @@ describe('Registrar ajuste de saldo', () => {
     const balanceAdjustment = await adjustTo(100000)
 
     expect(balanceAdjustment.amount.amountInCents).toBe(100000 - (100000 - 10000 + 4000 - 500))
+  })
+
+  it('deve descontar da diferença os pagamentos de Fatura da conta e igualar o saldo calculado ao informado (RN-0021, RN-0132)', async () => {
+    await invoicePaymentsRepository.create(makeInvoicePayment({ ownerId, accountId, amount: Money.fromCents(30000) }))
+
+    const balanceAdjustment = await adjustTo(65000)
+
+    expect(balanceAdjustment.amount.amountInCents).toBe(65000 - (100000 - 30000))
+    expect(await currentBalanceInCents()).toBe(65000)
   })
 
   it('deve igualar o saldo calculado ao saldo informado, também em ajustes seguidos (RN-0021, RN-0132)', async () => {

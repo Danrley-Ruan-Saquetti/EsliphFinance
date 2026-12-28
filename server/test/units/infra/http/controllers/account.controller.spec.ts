@@ -14,6 +14,7 @@ import { TransactionType } from '@domain/transaction/enterprise/entities/transac
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
+import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
@@ -43,16 +44,28 @@ describe('AccountController', () => {
     usersRepository = new InMemoryUsersRepository()
 
     const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
+    const invoicesRepository = new InMemoryInvoicesRepository()
+    const invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(invoicesRepository)
 
     sut = new AccountController(
       new CreateAccountUseCase(accountsRepository, accountGroupsRepository),
       new ListAccountsUseCase(accountsRepository),
       new GetAccountUseCase(accountsRepository),
-      new UpdateAccountUseCase(accountsRepository, accountGroupsRepository, usersRepository, clock, new InMemoryInvoicesRepository(), transactionsRepository, new InMemoryUnitOfWork()),
+      new UpdateAccountUseCase(
+        accountsRepository,
+        accountGroupsRepository,
+        usersRepository,
+        clock,
+        invoicesRepository,
+        transactionsRepository,
+        new InMemoryUnitOfWork(),
+        invoicePaymentsRepository,
+      ),
       new GetAccountBalanceUseCase(
         transactionsRepository,
         new InMemoryRefundsRepository(transactionsRepository),
         new InMemoryBalanceAdjustmentsRepository(),
+        invoicePaymentsRepository,
         accountsRepository,
         usersRepository,
         clock,

@@ -93,6 +93,17 @@ describe('InvoicePeriod', () => {
     })
   })
 
+  describe('middleDate', () => {
+    it.each([
+      ['2027-01-11', '2027-02-10', '2027-01-26'],
+      ['2027-01-11', '2027-01-20', '2027-01-15'],
+      ['2027-01-11', '2027-01-12', '2027-01-11'],
+      ['2027-01-11', '2027-01-11', '2027-01-11'],
+    ])('deve devolver um dia do meio do período de %s a %s', (start, closingDate, middleDate) => {
+      expect(period(start, closingDate).middleDate.toString()).toBe(middleDate)
+    })
+  })
+
   describe('clampedBetween', () => {
     const computed = period('2026-11-21', '2026-12-20')
 

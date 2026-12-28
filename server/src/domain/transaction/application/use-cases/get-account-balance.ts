@@ -5,6 +5,7 @@ import { UseCase } from '@core/use-case'
 import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
+import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { BalanceAdjustmentsRepository } from '@domain/transaction/application/repositories/balance-adjustments-repository'
 import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
@@ -26,6 +27,7 @@ export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceReques
     private readonly transactionsRepository: TransactionsRepository,
     private readonly refundsRepository: RefundsRepository,
     private readonly balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+    private readonly invoicePaymentsRepository: InvoicePaymentsRepository,
     private readonly accountsRepository: AccountsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
@@ -57,6 +59,7 @@ export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceReques
         transactionsRepository: this.transactionsRepository,
         refundsRepository: this.refundsRepository,
         balanceAdjustmentsRepository: this.balanceAdjustmentsRepository,
+        invoicePaymentsRepository: this.invoicePaymentsRepository,
       },
       { accountId, initialBalance, plannedUntil: endOfCurrentMonth },
     )

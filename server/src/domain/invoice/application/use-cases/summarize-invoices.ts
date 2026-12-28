@@ -1,5 +1,6 @@
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
+import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { Invoice } from '@domain/invoice/enterprise/entities/invoice'
 import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-status'
@@ -9,7 +10,15 @@ import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 export interface InvoiceSummary {
   invoice: Invoice
   totalAmount: Money
+  paidAmount: Money
+  amountDue: Money
   status: InvoiceStatus
+}
+
+export interface InvoiceSummaryRepositories {
+  invoiceTotalsRepository: InvoiceTotalsRepository
+  invoicePaymentsRepository: InvoicePaymentsRepository
+  recurrencesRepository: RecurrencesRepository
 }
 
 export interface AccountInvoices {
@@ -20,23 +29,25 @@ export interface AccountInvoices {
 }
 
 export async function summarizeInvoices(
-  invoiceTotalsRepository: InvoiceTotalsRepository,
-  recurrencesRepository: RecurrencesRepository,
+  { invoiceTotalsRepository, invoicePaymentsRepository, recurrencesRepository }: InvoiceSummaryRepositories,
   { ownerId, accountId, invoices, today }: AccountInvoices,
 ): Promise<InvoiceSummary[]> {
   if (invoices.length === 0) {
     return []
   }
 
-  const totals = await invoiceTotalsRepository.sumByInvoiceIds(invoices.map(invoice => invoice.id.toString()))
+  const invoiceIds = invoices.map(invoice => invoice.id.toString())
+  const totals = await invoiceTotalsRepository.sumByInvoiceIds(invoiceIds)
+  const payments = await invoicePaymentsRepository.sumAmountsByInvoiceIds(invoiceIds)
   const recurrences = await recurrencesRepository.findManyStandard({ ownerId, accountId, to: lastClosingDate(invoices) })
 
   return invoices.map(invoice => {
     const persistedAmount = totals.get(invoice.id.toString()) ?? Money.zero()
     const totalAmount = persistedAmount.subtract(sumOccurrences(recurrences, invoice))
-    const amountDue = totalAmount
+    const paidAmount = payments.get(invoice.id.toString()) ?? Money.zero()
+    const amountDue = totalAmount.subtract(paidAmount)
 
-    return { invoice, totalAmount, status: invoice.statusOn(today, amountDue) }
+    return { invoice, totalAmount, paidAmount, amountDue, status: invoice.statusOn(today, amountDue, paidAmount) }
   })
 }
 
