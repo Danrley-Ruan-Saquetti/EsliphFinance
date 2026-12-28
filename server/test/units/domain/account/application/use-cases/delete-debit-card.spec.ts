@@ -5,21 +5,25 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { DeleteDebitCardUseCase } from '@domain/account/application/use-cases/delete-debit-card'
 import { DebitCardHasTransactionsError } from '@domain/account/application/use-cases/errors/debit-card-has-transactions-error'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { makeDebitCard } from '@tests/factories/make-debit-card'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeTransaction } from '@tests/factories/make-transaction'
 
 const ownerId = new UniqueEntityID('owner-a')
 
 let debitCardsRepository: InMemoryDebitCardsRepository
 let transactionsRepository: InMemoryTransactionsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let sut: DeleteDebitCardUseCase
 
 describe('Excluir cartão de débito', () => {
   beforeEach(async () => {
     debitCardsRepository = new InMemoryDebitCardsRepository()
     transactionsRepository = new InMemoryTransactionsRepository()
-    sut = new DeleteDebitCardUseCase(debitCardsRepository, transactionsRepository)
+    recurrencesRepository = new InMemoryRecurrencesRepository()
+    sut = new DeleteDebitCardUseCase(debitCardsRepository, transactionsRepository, recurrencesRepository)
 
     await debitCardsRepository.create(makeDebitCard({ ownerId }, new UniqueEntityID('card-1')))
   })
@@ -63,6 +67,15 @@ describe('Excluir cartão de débito', () => {
 
     expect(result.isRight()).toBe(true)
     expect(debitCardsRepository.items).toHaveLength(0)
+  })
+
+  it('deve recusar a exclusão do cartão de débito usado só pelas ocorrências de uma repetição (RN-0103, RN-0204)', async () => {
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, debitCardId: new UniqueEntityID('card-1') }))
+
+    const result = await sut.execute({ debitCardId: 'card-1', ownerId: 'owner-a' })
+
+    expect(result.value).toBeInstanceOf(DebitCardHasTransactionsError)
+    expect(debitCardsRepository.items).toHaveLength(1)
   })
 
   it('deve responder ResourceNotFoundError quando o cartão de débito não existe', async () => {

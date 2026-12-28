@@ -256,7 +256,7 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 **Recomendação do analista**: Alternativa 1. A **data** da _Transação_ é um fato que o _Usuário_ informou, e a repetição só diz o que vem depois dela. A alternativa 2 impede o _Usuário_ de registrar hoje uma despesa que passa a se repetir no fim do mês, e a 3 altera um lançamento que pode já estar "Efetivado".
 
-**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, `listOccurrenceDates` devolve só os dias que a frequência gera, e a criação da repetição (LIPH-87) é quem depende da resposta.
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a criação da repetição (LIPH-87) recusa essa **data**, de forma provisória, com `422 RECURRENCE_START_OUTSIDE_FREQUENCY`. A recusa não é uma regra: ela só evita gravar séries que a resposta possa contradizer, e sai de um ponto só, `validateRecurrenceStart`.
 
 ## DA-0015 — Quantidade máxima de parcelas
 

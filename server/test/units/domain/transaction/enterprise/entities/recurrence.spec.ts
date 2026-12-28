@@ -5,7 +5,12 @@ import { InvariantError } from '@core/errors/invariant-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
+import { RecurrenceFrequency } from '@domain/transaction/enterprise/entities/recurrence-frequency'
 import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
+import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
+import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 
 const JANUARY_31 = LocalDate.parse('2027-01-31')
 
@@ -38,13 +43,110 @@ describe('Recurrence', () => {
   })
 
   it('deve recusar a quantidade de parcelas na repetição do tipo "Padrão" (RN-0060, RN-0064)', () => {
+    const { ownerId, series } = makeStandardRecurrence()
+
+    expect(() => Recurrence.create({ ownerId, type: RecurrenceType.Standard, installmentCount: 2, series })).toThrow(InvariantError)
+  })
+
+  it('deve recusar a repetição do tipo "Padrão" sem a frequência e os dados das ocorrências (RN-0061)', () => {
     const ownerId = new UniqueEntityID('owner-a')
 
-    expect(() => Recurrence.create({ ownerId, type: RecurrenceType.Standard, installmentCount: 2 })).toThrow(InvariantError)
+    expect(() => Recurrence.create({ ownerId, type: RecurrenceType.Standard, installmentCount: null })).toThrow(InvariantError)
+  })
+
+  it('deve recusar a frequência na repetição do tipo "Parcelas" (RN-0060, RN-0061)', () => {
+    const { ownerId, series } = makeStandardRecurrence()
+
+    expect(() => Recurrence.create({ ownerId, type: RecurrenceType.Installments, installmentCount: 2, series })).toThrow(InvariantError)
+  })
+
+  it('deve recusar a data final anterior à data da transação e aceitar a do mesmo dia (RN-0062)', () => {
+    const startDate = LocalDate.parse('2026-12-10')
+
+    expect(() => makeStandardRecurrence({ startDate, endDate: LocalDate.parse('2026-12-09') })).toThrow(InvariantError)
+    expect(makeStandardRecurrence({ startDate, endDate: startDate }).listOccurrences({ to: LocalDate.parse('2027-12-31') })).toEqual([])
+  })
+
+  it('deve calcular as ocorrências como transações "Previstas" com os dados da série, vinculadas a ela (RN-0063, RN-0204)', () => {
+    const recurrence = makeStandardRecurrence(
+      {
+        ownerId: new UniqueEntityID('owner-a'),
+        startDate: JANUARY_31,
+        accountId: new UniqueEntityID('account-1'),
+        categoryId: new UniqueEntityID('category-1'),
+        debitCardId: new UniqueEntityID('debit-card-1'),
+        amount: Money.fromCents(120000),
+        description: 'Aluguel',
+        tagIds: [new UniqueEntityID('tag-1')],
+        createdAt: new Date('2027-01-31T12:00:00Z'),
+      },
+      new UniqueEntityID('recurrence-1'),
+    )
+
+    const [occurrence] = recurrence.listOccurrences({ from: LocalDate.parse('2027-02-01'), to: LocalDate.parse('2027-02-28') })
+
+    expect(occurrence.isOwnedBy('owner-a')).toBe(true)
+    expect(occurrence.recurrenceId?.toString()).toBe('recurrence-1')
+    expect(occurrence.installment).toBeNull()
+    expect(occurrence.date.toString()).toBe('2027-02-28')
+    expect(occurrence.status).toBe(TransactionStatus.Planned)
+    expect(occurrence.origin).toBe(TransactionOrigin.Manual)
+    expect(occurrence.accountId.toString()).toBe('account-1')
+    expect(occurrence.categoryId?.toString()).toBe('category-1')
+    expect(occurrence.debitCardId?.toString()).toBe('debit-card-1')
+    expect(occurrence.type).toBe(TransactionType.Expense)
+    expect(occurrence.amount.amountInCents).toBe(120000)
+    expect(occurrence.description).toBe('Aluguel')
+    expect(occurrence.tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
+    expect(occurrence.createdAt).toEqual(new Date('2027-01-31T12:00:00Z'))
+  })
+
+  it('deve deixar fora das ocorrências calculadas a data da transação marcada, que já está gravada (RN-0063)', () => {
+    const recurrence = makeStandardRecurrence({ startDate: JANUARY_31 })
+
+    const occurrences = recurrence.listOccurrences({ from: LocalDate.parse('2027-01-01'), to: LocalDate.parse('2027-03-31') })
+
+    expect(occurrences.map(({ date }) => date.toString())).toEqual(['2027-02-28', '2027-03-31'])
+  })
+
+  it('deve calcular as ocorrências até a data final, inclusive (RN-0062)', () => {
+    const recurrence = makeStandardRecurrence({ startDate: JANUARY_31, frequency: RecurrenceFrequency.Weekly, endDate: LocalDate.parse('2027-02-14') })
+
+    const occurrences = recurrence.listOccurrences({ to: LocalDate.parse('2027-12-31') })
+
+    expect(occurrences.map(({ date }) => date.toString())).toEqual(['2027-02-07', '2027-02-14'])
+  })
+
+  it('deve responder sem ocorrências na repetição do tipo "Parcelas", que as grava na criação (RN-0064)', () => {
+    const recurrence = createInstallments(2)
+    const to = LocalDate.parse('2027-12-31')
+
+    recurrence.removeTag(new UniqueEntityID('tag-1'))
+
+    expect(recurrence.listOccurrences({ to })).toEqual([])
+    expect(recurrence.sumOccurrencesFor(new UniqueEntityID('account-1'), to).amountInCents).toBe(0)
+  })
+
+  it('deve somar as ocorrências com o sinal que elas têm para cada conta da transferência (RN-0044, RN-0205)', () => {
+    const accountId = new UniqueEntityID('account-1')
+    const destinationAccountId = new UniqueEntityID('account-2')
+    const until = LocalDate.parse('2027-03-31')
+
+    const recurrence = makeStandardRecurrence({
+      startDate: JANUARY_31,
+      type: TransactionType.Transfer,
+      categoryId: null,
+      accountId,
+      destinationAccountId,
+      amount: Money.fromCents(1000),
+    })
+
+    expect(recurrence.sumOccurrencesFor(accountId, until).amountInCents).toBe(-2000)
+    expect(recurrence.sumOccurrencesFor(destinationAccountId, until).amountInCents).toBe(2000)
   })
 
   it('deve recusar a divisão em parcelas da repetição do tipo "Padrão" (RN-0060)', () => {
-    const recurrence = Recurrence.create({ ownerId: new UniqueEntityID('owner-a'), type: RecurrenceType.Standard, installmentCount: null })
+    const recurrence = makeStandardRecurrence()
 
     expect(() => recurrence.planInstallments(Money.fromCents(10000), JANUARY_31)).toThrow(InvariantError)
   })

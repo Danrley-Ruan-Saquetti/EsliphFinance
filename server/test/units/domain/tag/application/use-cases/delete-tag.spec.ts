@@ -3,21 +3,25 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryTagsRepository } from '@infra/database/in-memory/in-memory-tags-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeTag } from '@tests/factories/make-tag'
 import { makeTransaction } from '@tests/factories/make-transaction'
 
 let tagsRepository: InMemoryTagsRepository
 let transactionsRepository: InMemoryTransactionsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let sut: DeleteTagUseCase
 
 describe('Excluir tag', () => {
   beforeEach(() => {
     tagsRepository = new InMemoryTagsRepository()
     transactionsRepository = new InMemoryTransactionsRepository()
-    sut = new DeleteTagUseCase(tagsRepository, transactionsRepository, new InMemoryUnitOfWork())
+    recurrencesRepository = new InMemoryRecurrencesRepository()
+    sut = new DeleteTagUseCase(tagsRepository, transactionsRepository, new InMemoryUnitOfWork(), recurrencesRepository)
   })
 
   it('deve remover a tag do próprio usuário do repositório (RN-0010)', async () => {
@@ -52,6 +56,19 @@ describe('Excluir tag', () => {
     expect(result.isLeft()).toBe(true)
     expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     expect(tagsRepository.items).toHaveLength(1)
+  })
+
+  it('deve remover a tag das ocorrências da repetição que a possui (RN-0115, RN-0204)', async () => {
+    const ownerId = new UniqueEntityID('owner-a')
+    const tagId = new UniqueEntityID('tag-1')
+    const otherTagId = new UniqueEntityID('tag-2')
+
+    await tagsRepository.create(makeTag({ ownerId }, tagId))
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, tagIds: [tagId, otherTagId] }))
+
+    await sut.execute({ tagId: 'tag-1', ownerId: 'owner-a' })
+
+    expect(recurrencesRepository.items[0].series?.template.tagIds).toEqual([otherTagId])
   })
 
   it('deve remover a tag de todas as transações que a possuem e manter as transações (RN-0115)', async () => {

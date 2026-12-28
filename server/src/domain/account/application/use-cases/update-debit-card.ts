@@ -9,6 +9,7 @@ import { DebitCardNameAlreadyInUseError } from '@domain/account/application/use-
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { findLinkableAccount } from '@domain/account/application/use-cases/find-linkable-account'
 import { DebitCard } from '@domain/account/enterprise/entities/debit-card'
+import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 
 export interface UpdateDebitCardRequest {
@@ -27,6 +28,7 @@ export class UpdateDebitCardUseCase implements UseCase<UpdateDebitCardRequest, U
     private readonly debitCardsRepository: DebitCardsRepository,
     private readonly accountsRepository: AccountsRepository,
     private readonly transactionsRepository: TransactionsRepository,
+    private readonly recurrencesRepository: RecurrencesRepository,
   ) {}
 
   async execute({ debitCardId, ownerId, accountId, name }: UpdateDebitCardRequest): Promise<UpdateDebitCardResponse> {
@@ -72,7 +74,10 @@ export class UpdateDebitCardUseCase implements UseCase<UpdateDebitCardRequest, U
       return left(accountResult.value)
     }
 
-    const hasTransactions = await this.transactionsRepository.existsByDebitCardId(debitCard.id.toString())
+    const debitCardId = debitCard.id.toString()
+
+    const hasTransactions =
+      (await this.transactionsRepository.existsByDebitCardId(debitCardId)) || (await this.recurrencesRepository.existsByDebitCardId(debitCardId))
 
     if (hasTransactions) {
       return left(new DebitCardHasTransactionsError('A conta vinculada do cartão de débito não pode ser alterada porque ele possui transações vinculadas'))

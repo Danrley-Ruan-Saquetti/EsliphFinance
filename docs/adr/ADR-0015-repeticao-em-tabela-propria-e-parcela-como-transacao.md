@@ -14,7 +14,7 @@ revisit-when: Uma regra passar a permitir que a quantidade de parcelas mude depo
 
 A RN-0060 dá à repetição da _Transação_ dois **tipos**. O "Parcelas" gera todas as _Transações_ na criação, vinculadas e identificadas pelo número da parcela e pelo total (RN-0064). O "Padrão" é indefinido, e as ocorrências só são gravadas quando editadas ou efetivadas (RN-0063), então ele precisa de um lugar para a configuração que não seja uma _Transação_.
 
-Só o "Parcelas" é construído agora (LIPH-84). O "Padrão" (LIPH-87), o escopo de edição e de exclusão da série (RN-0066), a antecipação (RN-0068) e o encerramento das repetições da _Conta_ (RN-0110) vêm depois, e todos partem de "quais _Transações_ são desta repetição".
+Esta decisão nasceu com o "Parcelas" (LIPH-84). O "Padrão" (LIPH-87), o escopo de edição e de exclusão da série (RN-0066), a antecipação (RN-0068) e o encerramento das repetições da _Conta_ (RN-0110) vêm depois, e todos partem de "quais _Transações_ são desta repetição".
 
 A parcela é uma _Transação_ como as outras: tem **data**, **valor** e **situação** próprios, compõe o saldo, entra na _Fatura_ e recebe _Estorno_. A parcela pode ser excluída, e as que ficam continuam identificadas pelo total original.
 
@@ -32,7 +32,7 @@ O total mora só em `recurrences.installment_count`. O `DrizzleTransactionsRepos
 
 A repetição e as parcelas são gravadas na mesma `UnitOfWork` (RNF-0008).
 
-O enum tem os dois tipos da RN-0060, mas a API só aceita `installments` enquanto a repetição "Padrão" não existe.
+O enum tem os dois tipos da RN-0060. A configuração da repetição "Padrão" e o cálculo das suas ocorrências estão no ADR-0017.
 
 ## Consequências
 

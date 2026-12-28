@@ -1,15 +1,13 @@
-import { date, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 import { accounts } from './accounts'
 import { categories } from './categories'
 import { debitCards } from './debit-cards'
 import { moneyAmount } from './money-amount'
 import { recurrences } from './recurrences'
+import { transactionOrigin, transactionStatus, transactionType } from './transaction-enums'
 import { users } from './users'
 
-export const transactionType = pgEnum('transaction_type', ['income', 'expense', 'transfer'])
-export const transactionStatus = pgEnum('transaction_status', ['planned', 'settled'])
-export const transactionOrigin = pgEnum('transaction_origin', ['manual', 'assistant', 'open_finance'])
 
 export const transactions = pgTable(
   'transactions',

@@ -14,6 +14,7 @@ import { TransactionType } from '@domain/transaction/enterprise/entities/transac
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
@@ -47,7 +48,7 @@ describe('AccountController', () => {
       new ListAccountsUseCase(accountsRepository),
       new GetAccountUseCase(accountsRepository),
       new UpdateAccountUseCase(accountsRepository, accountGroupsRepository, usersRepository, clock, new InMemoryInvoicesRepository(), transactionsRepository, new InMemoryUnitOfWork()),
-      new GetAccountBalanceUseCase(transactionsRepository, new InMemoryRefundsRepository(transactionsRepository), accountsRepository, usersRepository, clock),
+      new GetAccountBalanceUseCase(transactionsRepository, new InMemoryRefundsRepository(transactionsRepository), accountsRepository, usersRepository, clock, new InMemoryRecurrencesRepository()),
     )
 
     await accountGroupsRepository.create(makeAccountGroup({ ownerId: ownerA }, new UniqueEntityID('group-1')))

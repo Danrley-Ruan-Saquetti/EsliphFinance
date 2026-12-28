@@ -59,6 +59,10 @@ export function listOccurrenceDates({ startDate, frequency, endDate, from, to }:
   return dates
 }
 
+export function isOccurrenceDate(date: LocalDate, frequency: RecurrenceFrequency): boolean {
+  return listOccurrenceDates({ startDate: date, frequency, endDate: null, from: date, to: date }).length > 0
+}
+
 function everyDays(interval: number): OccurrenceSeries {
   return {
     stepsUntil: (startDate, date) => Math.floor(startDate.daysUntil(date) / interval),

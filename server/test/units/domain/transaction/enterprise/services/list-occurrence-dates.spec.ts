@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { RecurrenceFrequency } from '@domain/transaction/enterprise/entities/recurrence-frequency'
-import { listOccurrenceDates } from '@domain/transaction/enterprise/services/list-occurrence-dates'
+import { isOccurrenceDate, listOccurrenceDates } from '@domain/transaction/enterprise/services/list-occurrence-dates'
 
 interface Scenario {
   startDate: string
@@ -23,6 +23,20 @@ function occurrences({ startDate, frequency, endDate, from, to }: Scenario): str
 
   return dates.map(date => date.toString())
 }
+
+describe('isOccurrenceDate', () => {
+  it.each([
+    ['2026-12-18', RecurrenceFrequency.Weekdays, true],
+    ['2026-12-19', RecurrenceFrequency.Weekdays, false],
+    ['2026-12-19', RecurrenceFrequency.Weekends, true],
+    ['2026-12-18', RecurrenceFrequency.Weekends, false],
+    ['2027-02-28', RecurrenceFrequency.EndOfMonth, true],
+    ['2027-02-27', RecurrenceFrequency.EndOfMonth, false],
+    ['2027-01-31', RecurrenceFrequency.Monthly, true],
+  ])('deve dizer se %s é uma data da frequência %s (RN-0061, RN-0198, RN-0199)', (date, frequency, expected) => {
+    expect(isOccurrenceDate(LocalDate.parse(date), frequency)).toBe(expected)
+  })
+})
 
 describe('listOccurrenceDates', () => {
   afterEach(() => {
