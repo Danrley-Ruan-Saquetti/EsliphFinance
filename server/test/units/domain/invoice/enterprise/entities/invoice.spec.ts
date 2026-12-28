@@ -4,6 +4,7 @@ import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { InvariantError } from '@core/errors/invariant-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Invoice } from '@domain/invoice/enterprise/entities/invoice'
+import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-status'
 import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
 
 const ownerId = new UniqueEntityID('owner-a')
@@ -31,5 +32,22 @@ describe('Invoice', () => {
 
   it.each(['2026-12-03', '2026-12-02'])('deve recusar o vencimento em %s, que não é posterior ao fechamento (RN-0181)', dueDate => {
     expect(() => Invoice.create({ ownerId, accountId, period, dueDate: LocalDate.parse(dueDate) })).toThrow(InvariantError)
+  })
+
+  it.each([
+    ['2026-11-03', InvoiceStatus.Open],
+    ['2026-12-03', InvoiceStatus.Open],
+    ['2026-12-04', InvoiceStatus.Closed],
+  ])('deve ter em %s a situação %s quando fecha em 2026-12-03 (RN-0055, RN-0090)', (today, status) => {
+    const invoice = Invoice.create({ ownerId, accountId, period, dueDate: LocalDate.parse('2026-12-10') })
+
+    expect(invoice.statusOn(LocalDate.parse(today))).toBe(status)
+  })
+
+  it('deve reconhecer só o próprio dono (RN-0010)', () => {
+    const invoice = Invoice.create({ ownerId, accountId, period, dueDate: LocalDate.parse('2026-12-10') })
+
+    expect(invoice.isOwnedBy('owner-a')).toBe(true)
+    expect(invoice.isOwnedBy('owner-b')).toBe(false)
   })
 })

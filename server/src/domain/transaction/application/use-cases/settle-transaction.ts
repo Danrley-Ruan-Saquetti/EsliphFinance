@@ -4,6 +4,9 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { UnitOfWork } from '@core/unit-of-work'
 import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
+import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
+import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
+import { openInvoiceForEntry } from '@domain/invoice/application/use-cases/open-invoice-for-entry'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionStatusConflictError } from '@domain/transaction/application/use-cases/errors/transaction-status-conflict-error'
@@ -27,6 +30,8 @@ export class SettleTransactionUseCase implements UseCase<SettleTransactionReques
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
     private readonly unitOfWork: UnitOfWork,
+    private readonly accountsRepository: AccountsRepository,
+    private readonly invoicesRepository: InvoicesRepository,
   ) {}
 
   async execute({ transactionId, ownerId, date }: SettleTransactionRequest): Promise<SettleTransactionResponse> {
@@ -55,6 +60,10 @@ export class SettleTransactionUseCase implements UseCase<SettleTransactionReques
     transaction.settle(settledOn)
 
     return this.unitOfWork.run(async () => {
+      if (date !== undefined) {
+        await openInvoiceForEntry(this.accountsRepository, this.invoicesRepository, transaction.accountId.toString(), date)
+      }
+
       await this.transactionsRepository.save(transaction)
 
       return right({ transaction })

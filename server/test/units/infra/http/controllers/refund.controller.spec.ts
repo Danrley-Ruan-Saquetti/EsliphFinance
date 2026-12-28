@@ -6,6 +6,8 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { RefundsExceedTransactionAmountError } from '@domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error'
 import { RegisterRefundUseCase } from '@domain/transaction/application/use-cases/register-refund'
+import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
@@ -27,7 +29,18 @@ describe('RefundController', () => {
     const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
 
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
-    sut = new RefundController(new RegisterRefundUseCase(transactionsRepository, refundsRepository, usersRepository, clock, new InMemoryUnitOfWork()))
+    sut = new RefundController(
+      new RegisterRefundUseCase(
+        transactionsRepository,
+        refundsRepository,
+        usersRepository,
+        clock,
+        new InMemoryUnitOfWork(),
+        new InMemoryAccountsRepository(),
+        new InMemoryInvoicesRepository(),
+      ),
+    )
+
 
     await usersRepository.create(makeUser({}, new UniqueEntityID('owner-a')))
     await transactionsRepository.create(

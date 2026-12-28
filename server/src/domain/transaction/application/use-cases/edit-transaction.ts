@@ -13,7 +13,7 @@ import { ArchivedCategoryError } from '@domain/category/application/use-cases/er
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { isCategorySelectable } from '@domain/category/application/use-cases/is-category-selectable'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
-import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
+import { openInvoiceForEntry } from '@domain/invoice/application/use-cases/open-invoice-for-entry'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
@@ -121,7 +121,11 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
 
     return this.unitOfWork.run(async () => {
       if (accountId !== undefined || date !== undefined) {
-        await this.attributeToInvoice(transaction)
+        await openInvoiceForEntry(this.accountsRepository, this.invoicesRepository, targetAccountId, transaction.date)
+      }
+
+      if (accountId !== undefined) {
+        await this.attributeRefundsToInvoices(transactionId, accountId)
       }
 
       await this.transactionsRepository.save(transaction)
@@ -130,11 +134,11 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     })
   }
 
-  private async attributeToInvoice(transaction: Transaction): Promise<void> {
-    const account = await this.accountsRepository.findById(transaction.accountId.toString())
+  private async attributeRefundsToInvoices(transactionId: string, accountId: string): Promise<void> {
+    const refunds = await this.refundsRepository.findManyByTransactionId(transactionId)
 
-    if (account) {
-      await findOrOpenInvoice(this.invoicesRepository, account, transaction.date)
+    for (const refund of refunds) {
+      await openInvoiceForEntry(this.accountsRepository, this.invoicesRepository, accountId, refund.date)
     }
   }
 

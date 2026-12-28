@@ -169,7 +169,7 @@ O cartão de débito é conferido contra o tipo, a _Conta_ e o cartão resultant
 
 A recusa do cartão de débito arquivado só vale quando a requisição troca o cartão, como na categoria: a _Transação_ que já usa um cartão arquivado continua editável nos demais campos, e reenviar o mesmo `debitCardId` não é troca (RN-0188). `validateDebitCard` recebe essa decisão em `rejectArchived`, que a criação passa sempre como `true`.
 
-Quando a edição traz `accountId` ou `date` e a _Conta_ resultante é de cartão, a _Transação_ passa à _Fatura_ da nova **data**, que é aberta se ainda não existir (RN-0053, RN-0093). A gravação é atômica com a da _Transação_.
+Quando a edição traz `accountId` ou `date` e a _Conta_ resultante é de cartão, a _Transação_ passa à _Fatura_ da nova **data**, que é aberta se ainda não existir (RN-0053, RN-0093). Quando ela traz `accountId`, os _Estornos_ vão junto para a nova _Conta_ (RN-0095), e a _Fatura_ da **data** de cada um também é aberta (RN-0058). A gravação é atômica com a da _Transação_.
 
 A data atual da RN-0131 é a do fuso do _Usuário_ (RN-0129), e o caso de uso só lê o _Usuário_ quando a requisição traz `date` e a transação está `settled`. A transação `planned` aceita data futura e continua `planned`: a edição não recalcula a situação, que é decidida na criação (RN-0049) e muda pela efetivação e pela reversão.
 
@@ -177,7 +177,7 @@ A data atual da RN-0131 é a do fuso do _Usuário_ (RN-0129), e o caso de uso s�
 
 `PATCH /transactions/:transactionId/settle` passa a transação de `planned` a `settled`, e `PATCH /transactions/:transactionId/revert` faz o caminho de volta. As duas respondem `200 { transaction }`.
 
-A efetivação aceita, opcionalmente, `date`: a data em que a transação de fato ocorreu, que substitui a **data** dela (RN-0088). Sem `date`, a data fica como está. O corpo pode ser omitido.
+A efetivação aceita, opcionalmente, `date`: a data em que a transação de fato ocorreu, que substitui a **data** dela (RN-0088). Sem `date`, a data fica como está. O corpo pode ser omitido. Na _Conta_ de cartão, a data informada leva a _Transação_ à _Fatura_ dessa data, que é aberta se ainda não existir (RN-0053, RN-0093).
 
 | Situação | Resposta |
 | -------- | -------- |
@@ -216,7 +216,7 @@ As restrições de quem tem _Estornos_ só leem a soma deles quando a requisiç�
 
 A soma pode chegar exatamente ao valor da despesa, no estorno total, e o centavo a mais é recusado. O registro inteiro roda numa `UnitOfWork`, e a primeira leitura é `TransactionsRepository.findByIdForUpdate`, que no Drizzle faz `SELECT ... FOR UPDATE` na linha da despesa. O segundo registro simultâneo na mesma despesa espera o primeiro confirmar e só então soma os _Estornos_ gravados, então dois registros ao mesmo tempo não ultrapassam o valor juntos (RN-0098). A trava vale só para a mesma despesa: registros em despesas diferentes não esperam um pelo outro. No in-memory a leitura é a mesma do `findById`, porque os testes unitários não exercitam concorrência; quem prova a trava é o e2e, com dez registros simultâneos.
 
-A **data** do _Estorno_ vai da **data** da despesa até a data atual, com os dois extremos aceitos (RN-0215). A data atual é a do fuso do _Usuário_ (RN-0129), lido só depois de a data passar pela conferência com a da despesa. Como o _Estorno_ não tem data futura, todo _Estorno_ gravado entra no saldo. A edição e a exclusão do _Estorno_ (RN-0193) e a listagem não têm rota ainda.
+A **data** do _Estorno_ vai da **data** da despesa até a data atual, com os dois extremos aceitos (RN-0215). A data atual é a do fuso do _Usuário_ (RN-0129), lido só depois de a data passar pela conferência com a da despesa. Como o _Estorno_ não tem data futura, todo _Estorno_ gravado entra no saldo. Na _Conta_ de cartão, ele abate a _Fatura_ cujo período contém a sua **data**, que é aberta no registro se ainda não existir (RN-0058). Ver [Faturas](invoice.md#valor-total). A edição e a exclusão do _Estorno_ (RN-0193) e a listagem não têm rota ainda.
 
 ## Saldo da Conta
 

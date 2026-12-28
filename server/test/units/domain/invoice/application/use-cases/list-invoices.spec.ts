@@ -1,0 +1,159 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { TimeZone } from '@core/value-objects/time-zone'
+import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
+import { ListInvoicesUseCase } from '@domain/invoice/application/use-cases/list-invoices'
+import { InvoiceSummary } from '@domain/invoice/application/use-cases/summarize-invoices'
+import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-status'
+import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
+import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryInvoiceTotalsRepository } from '@infra/database/in-memory/in-memory-invoice-totals-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
+import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
+import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
+import { makeInvoice } from '@tests/factories/make-invoice'
+import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeUser } from '@tests/factories/make-user'
+import { FakeClock } from '@tests/fakes/fake-clock'
+
+const ownerId = new UniqueEntityID('owner-a')
+const accountId = new UniqueEntityID('credit-card')
+const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
+
+let invoicesRepository: InMemoryInvoicesRepository
+let transactionsRepository: InMemoryTransactionsRepository
+let accountsRepository: InMemoryAccountsRepository
+let usersRepository: InMemoryUsersRepository
+let clock: FakeClock
+let sut: ListInvoicesUseCase
+
+describe('Listar faturas', () => {
+  beforeEach(async () => {
+    invoicesRepository = new InMemoryInvoicesRepository()
+    transactionsRepository = new InMemoryTransactionsRepository()
+    accountsRepository = new InMemoryAccountsRepository()
+    usersRepository = new InMemoryUsersRepository()
+    clock = new FakeClock(SAO_PAULO_NOON)
+
+    const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    const invoiceTotalsRepository = new InMemoryInvoiceTotalsRepository(invoicesRepository, transactionsRepository, refundsRepository)
+
+    sut = new ListInvoicesUseCase(invoicesRepository, invoiceTotalsRepository, accountsRepository, usersRepository, clock)
+
+    await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
+    await accountsRepository.create(makeCreditCardAccount({ ownerId }, accountId))
+  })
+
+  async function addDecemberAndJanuaryInvoices(): Promise<void> {
+    const januaryPeriod = InvoicePeriod.create({ start: LocalDate.parse('2026-12-04'), closingDate: LocalDate.parse('2027-01-03') })
+
+    await invoicesRepository.create(makeInvoice({ ownerId, accountId }, new UniqueEntityID('december')))
+    await invoicesRepository.create(
+      makeInvoice({ ownerId, accountId, period: januaryPeriod, dueDate: LocalDate.parse('2027-01-10') }, new UniqueEntityID('january')),
+    )
+  }
+
+  async function listInvoices(): Promise<InvoiceSummary[]> {
+    const result = await sut.execute({ accountId: 'credit-card', ownerId: 'owner-a' })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return result.value.invoices
+  }
+
+  it('deve listar as Faturas da Conta da mais recente para a mais antiga, com o valor total e a situação de cada uma (RN-0054, RN-0055)', async () => {
+    await addDecemberAndJanuaryInvoices()
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId, amount: Money.fromCents(1000), date: LocalDate.parse('2026-12-03') }))
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId, amount: Money.fromCents(2500), date: LocalDate.parse('2026-12-04') }))
+
+    const invoices = await listInvoices()
+
+    expect(invoices.map(({ invoice }) => invoice.id.toString())).toEqual(['january', 'december'])
+    expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([2500, 1000])
+    expect(invoices.map(({ status }) => status)).toEqual([InvoiceStatus.Open, InvoiceStatus.Closed])
+  })
+
+  it('deve listar com valor total zero a Fatura que ficou sem lançamentos (RN-0054, RN-0093)', async () => {
+    await addDecemberAndJanuaryInvoices()
+
+    const invoices = await listInvoices()
+
+    expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([0, 0])
+  })
+
+  it('deve listar só as Faturas da Conta pedida', async () => {
+    await invoicesRepository.create(makeInvoice({ ownerId }))
+
+    const invoices = await listInvoices()
+
+    expect(invoices).toEqual([])
+  })
+
+  it('deve manter a Fatura "Aberta" no dia de fechamento do fuso do usuário, ainda que já seja o dia seguinte em UTC (RN-0090, RN-0129)', async () => {
+    await invoicesRepository.create(makeInvoice({ ownerId, accountId }))
+    clock.setNow(new Date('2026-12-04T02:59:00Z'))
+
+    const [invoice] = await listInvoices()
+
+    expect(invoice.status).toBe(InvoiceStatus.Open)
+  })
+
+  it('deve passar a Fatura a "Fechada" à meia-noite do dia seguinte ao fechamento no fuso do usuário (RN-0090, RN-0129)', async () => {
+    await invoicesRepository.create(makeInvoice({ ownerId, accountId }))
+    clock.setNow(new Date('2026-12-04T03:00:00Z'))
+
+    const [invoice] = await listInvoices()
+
+    expect(invoice.status).toBe(InvoiceStatus.Closed)
+  })
+
+  it('deve recusar a Conta de grupo "Padrão", que não possui Faturas (RN-0022)', async () => {
+    await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('default-account')))
+
+    const result = await sut.execute({ accountId: 'default-account', ownerId: 'owner-a' })
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleAccountGroupTypeError)
+    }
+  })
+
+  it('deve responder ResourceNotFoundError quando a Conta é de outro usuário (RN-0010, RN-0011)', async () => {
+    await usersRepository.create(makeUser({ email: 'bia@example.com' }, new UniqueEntityID('owner-b')))
+
+    const result = await sut.execute({ accountId: 'credit-card', ownerId: 'owner-b' })
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+      expect(result.value.message).toBe('Conta não encontrada')
+    }
+  })
+
+  it('deve responder ResourceNotFoundError quando a Conta não existe', async () => {
+    const result = await sut.execute({ accountId: 'missing-account', ownerId: 'owner-a' })
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+  })
+
+  it('deve responder ResourceNotFoundError quando o usuário não existe', async () => {
+    const result = await sut.execute({ accountId: 'credit-card', ownerId: 'missing-user' })
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+      expect(result.value.message).toBe('Usuário não encontrado')
+    }
+  })
+})

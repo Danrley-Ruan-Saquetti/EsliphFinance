@@ -5,6 +5,7 @@ import { AccountGroupsRepository } from '@domain/account/application/repositorie
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
+import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
@@ -18,6 +19,7 @@ import { DrizzleAccountGroupsRepository } from '@infra/database/drizzle/reposito
 import { DrizzleAccountsRepository } from '@infra/database/drizzle/repositories/drizzle-accounts-repository'
 import { DrizzleCategoriesRepository } from '@infra/database/drizzle/repositories/drizzle-categories-repository'
 import { DrizzleDebitCardsRepository } from '@infra/database/drizzle/repositories/drizzle-debit-cards-repository'
+import { DrizzleInvoiceTotalsRepository } from '@infra/database/drizzle/repositories/drizzle-invoice-totals-repository'
 import { DrizzleInvoicesRepository } from '@infra/database/drizzle/repositories/drizzle-invoices-repository'
 import { DrizzleRefundsRepository } from '@infra/database/drizzle/repositories/drizzle-refunds-repository'
 import { DrizzleRefreshTokensRepository } from '@infra/database/drizzle/repositories/drizzle-refresh-tokens-repository'
@@ -41,6 +43,7 @@ import { EnvModule } from '@infra/env/env.module'
     { provide: TagsRepository, useClass: DrizzleTagsRepository },
     { provide: TransactionsRepository, useClass: DrizzleTransactionsRepository },
     { provide: InvoicesRepository, useClass: DrizzleInvoicesRepository },
+    { provide: InvoiceTotalsRepository, useClass: DrizzleInvoiceTotalsRepository },
     { provide: RefundsRepository, useClass: DrizzleRefundsRepository },
   ],
   exports: [
@@ -56,6 +59,7 @@ import { EnvModule } from '@infra/env/env.module'
     TagsRepository,
     TransactionsRepository,
     InvoicesRepository,
+    InvoiceTotalsRepository,
     RefundsRepository,
   ],
 })

@@ -8,8 +8,12 @@ import { SettledTransactionWithFutureDateError } from '@domain/transaction/appli
 import { TransactionStatusConflictError } from '@domain/transaction/application/use-cases/errors/transaction-status-conflict-error'
 import { SettleTransactionRequest, SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
+import { makeCreditCardAccount } from '@tests/factories/make-account'
+import { makeInvoice } from '@tests/factories/make-invoice'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -21,6 +25,8 @@ const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
 let usersRepository: InMemoryUsersRepository
+let accountsRepository: InMemoryAccountsRepository
+let invoicesRepository: InMemoryInvoicesRepository
 let clock: FakeClock
 let unitOfWork: RecordingUnitOfWork
 let sut: SettleTransactionUseCase
@@ -29,9 +35,11 @@ describe('Efetivar transação', () => {
   beforeEach(async () => {
     transactionsRepository = new InMemoryTransactionsRepository()
     usersRepository = new InMemoryUsersRepository()
+    accountsRepository = new InMemoryAccountsRepository()
+    invoicesRepository = new InMemoryInvoicesRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
     unitOfWork = new RecordingUnitOfWork()
-    sut = new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork)
+    sut = new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork, accountsRepository, invoicesRepository)
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await transactionsRepository.create(
@@ -73,6 +81,22 @@ describe('Efetivar transação', () => {
     expect(result.isRight()).toBe(true)
     expect(storedTransaction().date.toString()).toBe('2026-12-12')
     expect(storedTransaction().status).toBe(TransactionStatus.Settled)
+  })
+
+  it('deve abrir a Fatura da data informada quando a Conta é de cartão (RN-0053, RN-0088, RN-0093)', async () => {
+    const accountId = new UniqueEntityID('credit-card')
+
+    await accountsRepository.create(makeCreditCardAccount({ ownerId }, accountId))
+    await invoicesRepository.create(makeInvoice({ ownerId, accountId }))
+    await transactionsRepository.create(
+      makeTransaction({ ownerId, accountId, date: LocalDate.parse('2026-12-03'), status: TransactionStatus.Planned }, new UniqueEntityID('card-transaction')),
+    )
+
+    const result = await sut.execute(request({ transactionId: 'card-transaction', date: LocalDate.parse('2026-12-04') }))
+
+    expect(result.isRight()).toBe(true)
+    expect(invoicesRepository.items).toHaveLength(2)
+    expect(invoicesRepository.items[1].period.start.toString()).toBe('2026-12-04')
   })
 
   it('deve aceitar a data de hoje na efetivação (RN-0088, RN-0131)', async () => {
