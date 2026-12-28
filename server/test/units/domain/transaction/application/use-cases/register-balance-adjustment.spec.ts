@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
 import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
@@ -11,11 +12,13 @@ import { BalanceAdjustment } from '@domain/transaction/enterprise/entities/balan
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeBalanceAdjustment } from '@tests/factories/make-balance-adjustment'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
@@ -31,6 +34,7 @@ const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 let balanceAdjustmentsRepository: InMemoryBalanceAdjustmentsRepository
 let transactionsRepository: InMemoryTransactionsRepository
 let refundsRepository: InMemoryRefundsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let accountsRepository: InMemoryAccountsRepository
 let usersRepository: InMemoryUsersRepository
 let clock: FakeClock
@@ -42,6 +46,7 @@ describe('Registrar ajuste de saldo', () => {
     balanceAdjustmentsRepository = new InMemoryBalanceAdjustmentsRepository()
     transactionsRepository = new InMemoryTransactionsRepository()
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    recurrencesRepository = new InMemoryRecurrencesRepository()
     accountsRepository = new InMemoryAccountsRepository()
     usersRepository = new InMemoryUsersRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
@@ -78,6 +83,7 @@ describe('Registrar ajuste de saldo', () => {
       accountsRepository,
       usersRepository,
       clock,
+      recurrencesRepository,
     )
 
     const result = await getAccountBalance.execute({ accountId: ACCOUNT_ID, ownerId: OWNER_ID })
@@ -130,6 +136,14 @@ describe('Registrar ajuste de saldo', () => {
     await adjustTo(98765)
 
     expect(await currentBalanceInCents()).toBe(98765)
+  })
+
+  it('deve igualar o saldo ao informado sem contar as ocorrências não gravadas da repetição (RN-0050, RN-0132, RN-0204)', async () => {
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, accountId, startDate: LocalDate.parse('2026-10-10') }))
+
+    await adjustTo(123456)
+
+    expect(await currentBalanceInCents()).toBe(123456)
   })
 
   it('deve aceitar o saldo real negativo (RN-0136)', async () => {
