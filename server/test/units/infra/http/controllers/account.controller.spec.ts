@@ -13,6 +13,7 @@ import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-ca
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
@@ -62,10 +63,11 @@ describe('AccountController', () => {
       new GetAccountBalanceUseCase(
         transactionsRepository,
         new InMemoryRefundsRepository(transactionsRepository),
+        new InMemoryBalanceAdjustmentsRepository(),
+        invoicePaymentsRepository,
         accountsRepository,
         usersRepository,
         clock,
-        invoicePaymentsRepository,
       ),
     )
 

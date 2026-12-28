@@ -1,8 +1,8 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0059 · RN-0060 · RN-0061 · RN-0062 · RN-0064 · RN-0065 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0197 · RN-0198 · RN-0199 · RN-0200 · RN-0205 · RN-0215
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RF-0017 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0059 · RN-0060 · RN-0061 · RN-0062 · RN-0064 · RN-0065 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0132 · RN-0133 · RN-0134 · RN-0135 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0194 · RN-0197 · RN-0198 · RN-0199 · RN-0200 · RN-0205 · RN-0215
 
-A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", o parcelamento, o registro de _Estornos_ da "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas.
+A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", o parcelamento, o registro de _Estornos_ da "Despesa", o **ajuste de saldo** da _Conta_, e o **saldo** e o **saldo projetado** que saem deles.
 
 ## Modelo
 
@@ -247,7 +247,7 @@ A **data** do _Estorno_ vai da **data** da despesa até a data atual, com os doi
 
 | Valor | Cálculo |
 | ----- | ------- |
-| `balance` | **saldo inicial** + "Receitas" "Efetivadas" − "Despesas" "Efetivadas" ± _Transferências_ "Efetivadas" + _Estornos_ − **pagamentos** de _Fatura_ (RN-0021, RN-0050) |
+| `balance` | **saldo inicial** + "Receitas" "Efetivadas" − "Despesas" "Efetivadas" ± _Transferências_ "Efetivadas" + _Estornos_ + **ajustes de saldo**, cada um com o seu sinal − **pagamentos** de _Fatura_ (RN-0021, RN-0050) |
 | `projectedBalance` | `balance` + "Receitas" "Previstas" − "Despesas" "Previstas" ± _Transferências_ "Previstas" com **data** até o fim do mês corrente (RN-0050, RN-0205) |
 
 A _Transferência_ subtrai da conta de origem e soma na de destino, então a soma dos saldos das duas _Contas_ não muda (RN-0021, RN-0044).
@@ -264,9 +264,33 @@ A _Conta_ de cartão responde erro, e não `balance: null`, porque a rota existe
 
 A soma é feita no banco, numa consulta só: a porta `TransactionsRepository.sumSignedAmountsByAccountId(accountId, plannedUntil)` devolve `{ settled, plannedUntil }`, as somas assinadas das "Efetivadas" e das "Previstas" até a data, sobre as _Transações_ em que a _Conta_ é `account_id` ou `destination_account_id`. O sinal é o de `signedAmountFor`: positivo na "Receita" e na _Transferência_ em que a _Conta_ é o destino, negativo no resto. O Drizzle usa `sum(...) filter (where ...)` sobre a expressão `case` do sinal, e o in-memory percorre a lista com `signedAmountFor`. Carregar as _Transações_ para somar na aplicação custaria uma linha transferida por lançamento, a cada consulta de saldo.
 
-Os _Estornos_ entram por uma segunda consulta, `RefundsRepository.sumAmountsByAccountId(accountId)`, que soma os _Estornos_ das _Transações_ da _Conta_ por um `join` com `transactions`. Como só a "Despesa" "Efetivada" recebe _Estorno_ e a reversão dela fica bloqueada (RN-0190), todo _Estorno_ somado é de uma despesa que já está no `balance`. O `projectedBalance` parte do `balance` e herda os _Estornos_.
+Os _Estornos_ entram por uma segunda consulta, `RefundsRepository.sumAmountsByAccountId(accountId)`, que soma os _Estornos_ das _Transações_ da _Conta_ por um `join` com `transactions`. Como só a "Despesa" "Efetivada" recebe _Estorno_ e a reversão dela fica bloqueada (RN-0190), todo _Estorno_ somado é de uma despesa que já está no `balance`. Os **ajustes de saldo** entram por uma terceira, `BalanceAdjustmentsRepository.sumAmountsByAccountId(accountId)`. Os **pagamentos** de _Fatura_ debitados na _Conta_ saem por uma quarta, `InvoicePaymentsRepository.sumAmountsByAccountId(accountId)`, e todos já diminuem o `balance`, porque o **pagamento** não tem data futura (DA-0019); ver [Faturas](invoice.md#pagamento). O `projectedBalance` parte do `balance` e herda os três.
 
-Os **pagamentos** de _Fatura_ debitados na _Conta_ saem por uma terceira consulta, `InvoicePaymentsRepository.sumAmountsByAccountId(accountId)`. Como o **pagamento** não tem data futura (DA-0019), todos já diminuem o `balance`, e o `projectedBalance` os herda. Ver [Faturas](invoice.md#pagamento).
+O cálculo inteiro fica na função `calculateAccountBalance`, chamada pela consulta do saldo e pelo registro do **ajuste de saldo**. O ajuste é a diferença para o saldo que a consulta mostra, então os dois precisam do mesmo cálculo: uma parcela nova do saldo entra ali e vale para ambos.
+
+## Ajuste de saldo
+
+O **ajuste de saldo** corrige a _Conta_ "Padrão" cujo saldo calculado não bate com o real (RF-0017). `POST /balance-adjustments` recebe `accountId` e `actualBalance`, o saldo real em centavos, e responde `201 { balanceAdjustment }`. O valor gravado é `actualBalance` menos o `balance` calculado (RN-0132), então o `balance` seguinte é igual ao informado. As "Previstas" ficam fora da diferença, porque não estão no `balance` (RN-0050).
+
+A entidade é `BalanceAdjustment`, com o dono, a _Conta_, o **valor** (`Money`, positivo, negativo ou zero) e a **data** (`LocalDate`) (RN-0133). A **data** do registro é a atual no fuso do _Usuário_ (RN-0129), e não vem no corpo: o saldo comparado é o de agora. O ajuste não é uma _Transação_, não tem categoria e não reescreve o **saldo inicial**. É isso que o deixa fora de receitas e despesas (RN-0134) e do _Orçamento_ (RN-0135), que vão ser somados a partir das _Transações_ nas T56 e T49.
+
+| Situação | Resposta |
+| -------- | -------- |
+| _Conta_ inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| _Conta_ de grupo "Cartão de Crédito" | `422 ACCOUNT_WITHOUT_BALANCE` (RN-0132, RN-0022) |
+| `actualBalance` negativo | aceito (RN-0136) |
+| `actualBalance` igual ao saldo calculado | grava o ajuste de valor zero |
+| `actualBalance` não inteiro ou `accountId` que não é UUID | `422 VALIDATION_FAILED` |
+
+O registro roda numa `UnitOfWork` e lê a _Conta_ por `AccountsRepository.findByIdForUpdate`, que no Drizzle faz `SELECT ... FOR UPDATE`. Sem a trava, dois pedidos simultâneos com o mesmo saldo real calculariam a mesma diferença, e o saldo terminaria com ela em dobro. Com ela, o segundo espera o primeiro, encontra o saldo já ajustado e grava zero. O e2e prova isso com dez pedidos simultâneos.
+
+### Edição e exclusão
+
+`PATCH /balance-adjustments/:balanceAdjustmentId` altera o **valor** (`amount`), a **data** (`date`) ou os dois, e o campo ausente fica como está. O `amount` é a diferença gravada, com sinal, e não um novo saldo real. `DELETE` na mesma rota apaga a linha e responde `204`. O ajuste de outro usuário responde `404` nas duas (RN-0010, RN-0011).
+
+Nenhum total é gravado: o saldo soma os ajustes a cada consulta, então a alteração e a exclusão já o recalculam (RN-0194). Os ajustes posteriores não mudam, porque cada um guarda a sua diferença. Depois de alterar ou excluir um ajuste antigo, o saldo atual se desloca pela mesma quantia.
+
+Dois pontos não têm regra. Nenhuma RN limita a **data** informada na edição, e uma data futura é aceita sem tirar o ajuste do saldo (DA-0016). A troca da _Conta_ do ajuste não existe na rota (DA-0017).
 
 ## Ocorrências da Repetição
 
@@ -300,6 +324,8 @@ A tabela `refunds` tem `amount` em `moneyAmount`, `date` do tipo `date` e chaves
 
 A tabela `transaction_tags` guarda o vínculo entre a _Transação_ e a _Tag_, com a chave primária composta `(transaction_id, tag_id)`, que impede o vínculo repetido, e chaves estrangeiras para `transactions` e `tags`, sem `ON DELETE CASCADE`. O índice `transaction_tags_tag_id_index` atende à remoção da _Tag_ de todas as _Transações_ (RN-0115); a busca pela _Transação_ usa o início da chave primária. O `DrizzleTransactionsRepository` grava os vínculos junto com a _Transação_: `create` os insere, `save` apaga os da _Transação_ e insere os atuais, e `delete` os apaga antes da linha. Por isso as três rodam dentro da `UnitOfWork` do caso de uso, inclusive na efetivação e na reversão, que só mudam a situação e a data mas regravam os vínculos pelo mesmo `save`. A leitura busca os vínculos numa segunda consulta, uma só para a lista inteira em `findMany`, em vez de um `join` que repetiria a linha da _Transação_ por _Tag_. Os `tagIds` lidos do banco vêm ordenados pelo id da _Tag_, e não pela ordem enviada: o vínculo não guarda posição, e nenhuma RN pede uma.
 
+A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` do tipo `date` e chaves estrangeiras para `users` e `accounts`. O índice `balance_adjustments_account_id_index` atende à soma do saldo.
+
 ## O que ainda não existe
 
 - A _Repetição_ do tipo "Padrão" (RN-0060, RN-0063): só o cálculo das datas existe, e a API recusa `standard`. A criação e a listagem com as _Ocorrências_ entram na T35.
@@ -308,7 +334,8 @@ A tabela `transaction_tags` guarda o vínculo entre a _Transação_ e a _Tag_, c
 - A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067), a antecipação (RN-0068) e o encerramento das repetições da _Conta_ (RN-0110).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
-- No saldo (RN-0021): os **ajustes de saldo** (T42).
+- A consulta e a listagem dos **ajustes de saldo**: o `id` só sai na resposta do registro e da edição.
+- O **ajuste de saldo** da primeira importação (RN-0162, T75).
 - A recusa de _Conta_ arquivada como origem ou destino da _Transferência_ (RN-0188), pelo mesmo motivo da criação: o arquivamento de _Conta_ ainda não existe.
 - A remoção dos **anexos** na exclusão (RN-0101), que entra com eles na T54.
 - A edição e a exclusão do _Estorno_ (RN-0193), e a listagem dos _Estornos_ de uma _Transação_.

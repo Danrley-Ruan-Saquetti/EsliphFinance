@@ -1,5 +1,5 @@
 {
-  "id": "254568b1-8e23-4ada-a06d-aa211a897af8",
+  "id": "6616461d-e01f-41d4-9c6e-22da8b7f11b8",
   "prevId": "8db601a5-a13d-47ab-bd30-18bb261c0ee1",
   "version": "7",
   "dialect": "postgresql",
@@ -1316,8 +1316,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.invoice_payments": {
-      "name": "invoice_payments",
+    "public.balance_adjustments": {
+      "name": "balance_adjustments",
       "schema": "",
       "columns": {
         "id": {
@@ -1329,18 +1329,6 @@
         "owner_id": {
           "name": "owner_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "credit_card_account_id": {
-          "name": "credit_card_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "invoice_reference_date": {
-          "name": "invoice_reference_date",
-          "type": "date",
           "primaryKey": false,
           "notNull": true
         },
@@ -1370,29 +1358,8 @@
         }
       },
       "indexes": {
-        "invoice_payments_credit_card_account_id_reference_date_index": {
-          "name": "invoice_payments_credit_card_account_id_reference_date_index",
-          "columns": [
-            {
-              "expression": "credit_card_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "invoice_reference_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "invoice_payments_account_id_index": {
-          "name": "invoice_payments_account_id_index",
+        "balance_adjustments_account_id_index": {
+          "name": "balance_adjustments_account_id_index",
           "columns": [
             {
               "expression": "account_id",
@@ -1408,9 +1375,9 @@
         }
       },
       "foreignKeys": {
-        "invoice_payments_owner_id_users_id_fk": {
-          "name": "invoice_payments_owner_id_users_id_fk",
-          "tableFrom": "invoice_payments",
+        "balance_adjustments_owner_id_users_id_fk": {
+          "name": "balance_adjustments_owner_id_users_id_fk",
+          "tableFrom": "balance_adjustments",
           "tableTo": "users",
           "columnsFrom": [
             "owner_id"
@@ -1421,22 +1388,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "invoice_payments_credit_card_account_id_accounts_id_fk": {
-          "name": "invoice_payments_credit_card_account_id_accounts_id_fk",
-          "tableFrom": "invoice_payments",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "credit_card_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "invoice_payments_account_id_accounts_id_fk": {
-          "name": "invoice_payments_account_id_accounts_id_fk",
-          "tableFrom": "invoice_payments",
+        "balance_adjustments_account_id_accounts_id_fk": {
+          "name": "balance_adjustments_account_id_accounts_id_fk",
+          "tableFrom": "balance_adjustments",
           "tableTo": "accounts",
           "columnsFrom": [
             "account_id"

@@ -10,12 +10,14 @@ import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-ca
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
+import { makeBalanceAdjustment } from '@tests/factories/make-balance-adjustment'
 import { makeInvoicePayment } from '@tests/factories/make-invoice-payment'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
@@ -31,6 +33,7 @@ const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
 let refundsRepository: InMemoryRefundsRepository
+let balanceAdjustmentsRepository: InMemoryBalanceAdjustmentsRepository
 let invoicePaymentsRepository: InMemoryInvoicePaymentsRepository
 let accountsRepository: InMemoryAccountsRepository
 let usersRepository: InMemoryUsersRepository
@@ -44,8 +47,17 @@ describe('Consultar saldo da conta', () => {
     usersRepository = new InMemoryUsersRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    balanceAdjustmentsRepository = new InMemoryBalanceAdjustmentsRepository()
     invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(new InMemoryInvoicesRepository())
-    sut = new GetAccountBalanceUseCase(transactionsRepository, refundsRepository, accountsRepository, usersRepository, clock, invoicePaymentsRepository)
+    sut = new GetAccountBalanceUseCase(
+      transactionsRepository,
+      refundsRepository,
+      balanceAdjustmentsRepository,
+      invoicePaymentsRepository,
+      accountsRepository,
+      usersRepository,
+      clock,
+    )
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId, initialBalance: Money.fromCents(100000) }, accountId))
@@ -111,6 +123,23 @@ describe('Consultar saldo da conta', () => {
 
     await transactionsRepository.create(otherAccountExpense)
     await refundsRepository.create(makeRefund({ ownerId, transactionId: otherAccountExpense.id, amount: Money.fromCents(6000) }))
+
+    const result = await balanceInCents()
+
+    expect(result.balance).toBe(100000)
+  })
+
+  it('deve acrescer ao saldo e ao saldo projetado os ajustes de saldo da conta, positivos e negativos (RN-0021)', async () => {
+    await balanceAdjustmentsRepository.create(makeBalanceAdjustment({ ownerId, accountId, amount: Money.fromCents(5000) }))
+    await balanceAdjustmentsRepository.create(makeBalanceAdjustment({ ownerId, accountId, amount: Money.fromCents(-1200) }))
+
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: 100000 + 5000 - 1200, projectedBalance: 100000 + 5000 - 1200 })
+  })
+
+  it('deve ignorar os ajustes de saldo de outras contas (RN-0021)', async () => {
+    await balanceAdjustmentsRepository.create(makeBalanceAdjustment({ ownerId, accountId: savingsId, amount: Money.fromCents(5000) }))
 
     const result = await balanceInCents()
 

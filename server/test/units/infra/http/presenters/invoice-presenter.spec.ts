@@ -10,7 +10,13 @@ describe('InvoicePresenter', () => {
   it('deve expor a Fatura sem o dono, com o valor total, o valor pago e o saldo devedor em centavos e as datas sem horário (RN-0054, RN-0091, RNF-0004)', () => {
     const invoice = makeInvoice({ accountId: new UniqueEntityID('account-1') }, new UniqueEntityID('invoice-1'))
 
-    const body = InvoicePresenter.toHTTP({ invoice, totalAmount: Money.fromCents(-500), paidAmount: Money.fromCents(1000), amountDue: Money.fromCents(-1500), status: InvoiceStatus.Paid })
+    const body = InvoicePresenter.toHTTP({
+      invoice,
+      totalAmount: Money.fromCents(-500),
+      paidAmount: Money.fromCents(1000),
+      amountDue: Money.fromCents(-1500),
+      status: InvoiceStatus.Paid,
+    })
 
     expect(body).toEqual({
       id: 'invoice-1',

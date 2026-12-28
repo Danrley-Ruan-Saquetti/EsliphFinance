@@ -43,7 +43,11 @@ describe('Refazer as Faturas posteriores à "Aberta"', () => {
     await rescheduleInvoicesAfter(invoicesRepository, invoicePaymentsRepository, account, openInvoice, dates)
 
     expect(invoicesRepository.items[0]).toBe(openInvoice)
-    expect(invoicesRepository.items.slice(1).map(({ period, dueDate }) => [period.start.toString(), period.closingDate.toString(), dueDate.toString()])).toEqual([
+    const rescheduled = invoicesRepository.items.slice(1).map(({ period, dueDate }) => {
+      return [period.start, period.closingDate, dueDate].map(date => date.toString())
+    })
+
+    expect(rescheduled).toEqual([
       ['2027-01-11', '2027-01-20', '2027-01-27'],
       ['2027-01-21', '2027-02-20', '2027-02-27'],
     ])

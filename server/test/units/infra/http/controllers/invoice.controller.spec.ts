@@ -41,7 +41,15 @@ describe('InvoiceController', () => {
 
     sut = new InvoiceController(
       new ListInvoicesUseCase(invoicesRepository, invoiceTotalsRepository, accountsRepository, usersRepository, clock, invoicePaymentsRepository),
-      new GetInvoiceUseCase(invoicesRepository, invoiceTotalsRepository, transactionsRepository, refundsRepository, usersRepository, clock, invoicePaymentsRepository),
+      new GetInvoiceUseCase(
+        invoicesRepository,
+        invoiceTotalsRepository,
+        transactionsRepository,
+        refundsRepository,
+        usersRepository,
+        clock,
+        invoicePaymentsRepository,
+      ),
     )
 
     await usersRepository.create(makeUser({}, ownerId))

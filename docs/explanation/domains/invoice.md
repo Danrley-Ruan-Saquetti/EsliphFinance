@@ -124,7 +124,7 @@ A _Fatura_ aceita vários **pagamentos**, de qualquer valor, em qualquer situaç
 | `date` posterior à data atual no fuso do _Usuário_ (RN-0129) | `422 INVOICE_PAYMENT_WITH_FUTURE_DATE`, provisório (DA-0019) |
 | `amount` zero ou negativo | `422 INVARIANT_VIOLATION` |
 
-Nada do que depende do **pagamento** é gravado: o **saldo devedor**, a situação da _Fatura_ e o **saldo** da _Conta_ pagadora (RN-0021) saem da linha dele na consulta seguinte. Por isso o registro, a alteração e a exclusão são uma escrita só, e a RNF-0008 fica atendida sem coordenar dois saldos.
+Nada do que depende do **pagamento** é gravado: o **saldo devedor**, a situação da _Fatura_ e o **saldo** da _Conta_ pagadora (RN-0021) saem da linha dele na consulta seguinte. Por isso o registro, a alteração e a exclusão são uma escrita só, e a RNF-0008 fica atendida sem coordenar dois saldos. O **ajuste de saldo** da _Conta_ pagadora usa o mesmo cálculo e já desconta os **pagamentos** (RN-0132). Quais dessas operações esperam por um ajuste simultâneo está em [Persistência](../persistence.md#transação-entre-repositórios).
 
 ### A qual Fatura o pagamento pertence
 
