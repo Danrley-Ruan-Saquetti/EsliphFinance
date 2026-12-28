@@ -97,9 +97,7 @@ A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo perí
 
 `validateTransferAccounts`, neste contexto, decide a RN-0045 e a RN-0046 para a criação e a edição, nesta ordem: as duas _Contas_ existem e são do _Usuário_, não são a mesma, e as duas são de grupo "Padrão". A mesma conta responde `TRANSFER_SAME_ACCOUNT` antes da conferência do grupo, porque é a causa mais direta.
 
-A _Transferência_ é **uma linha só** em `transactions`: `account_id` é a origem e `destination_account_id` é o destino. A alternativa, duas linhas ligadas (uma saída e uma entrada), exigiria manter o par consistente em toda edição, exclusão, efetivação e reversão. Com uma linha, essas operações valem para a _Transferência_ sem nenhum código a mais, e o débito e o crédito não podem divergir: o valor, a data e a situação são os mesmos por construção.
-
-Uma linha também é uma gravação só, então a atomicidade da RNF-0008 vem do próprio `INSERT`: ou as duas _Contas_ veem a _Transferência_, ou nenhuma vê. A gravação passa pela `UnitOfWork` mesmo assim, para que a garantia não dependa de a escrita continuar sendo uma só.
+A _Transferência_ é **uma linha só** em `transactions`: `account_id` é a origem e `destination_account_id` é o destino. Por isso a efetivação, a reversão e a exclusão valem para ela sem código a mais, e a gravação é atômica pelo próprio `INSERT` (RNF-0008). O porquê, as alternativas descartadas e o custo aceito estão no ADR-0014.
 
 A _Transferência_ não tem categoria (RN-0043) e não entra nos totais de receita e despesa (RN-0047), que ainda não existem: os relatórios são de outro épico.
 
