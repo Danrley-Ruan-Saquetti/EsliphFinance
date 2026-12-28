@@ -13,8 +13,10 @@ import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-ca
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { AccountController } from '@infra/http/controllers/account.controller'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
@@ -37,12 +39,15 @@ describe('AccountController', () => {
     accountGroupsRepository = new InMemoryAccountGroupsRepository()
     transactionsRepository = new InMemoryTransactionsRepository()
     usersRepository = new InMemoryUsersRepository()
+
+    const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
+
     sut = new AccountController(
       new CreateAccountUseCase(accountsRepository, accountGroupsRepository),
       new ListAccountsUseCase(accountsRepository),
       new GetAccountUseCase(accountsRepository),
-      new UpdateAccountUseCase(accountsRepository, accountGroupsRepository),
-      new GetAccountBalanceUseCase(transactionsRepository, new InMemoryRefundsRepository(transactionsRepository), accountsRepository, usersRepository, new FakeClock(new Date('2026-12-17T15:00:00Z'))),
+      new UpdateAccountUseCase(accountsRepository, accountGroupsRepository, usersRepository, clock, new InMemoryInvoicesRepository(), transactionsRepository, new InMemoryUnitOfWork()),
+      new GetAccountBalanceUseCase(transactionsRepository, new InMemoryRefundsRepository(transactionsRepository), accountsRepository, usersRepository, clock),
     )
 
     await accountGroupsRepository.create(makeAccountGroup({ ownerId: ownerA }, new UniqueEntityID('group-1')))
@@ -94,6 +99,7 @@ describe('AccountController', () => {
 
   describe('update', () => {
     beforeEach(async () => {
+      await usersRepository.create(makeUser({}, ownerA))
       await accountsRepository.create(makeAccount({ ownerId: ownerA, name: 'Nubank' }, new UniqueEntityID('account-1')))
     })
 

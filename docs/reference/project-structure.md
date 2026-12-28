@@ -62,7 +62,7 @@ Contextos de domínio em `src/domain/`:
 | `category` | `Category`, `CategoryNature`, `CategoriesRepository`, `CreateCategoryUseCase`, `GetCategoryUseCase`, `ListCategoriesUseCase`, `UpdateCategoryUseCase`, `ArchiveCategoryUseCase`, `UnarchiveCategoryUseCase` | [Categorias](../explanation/domains/category.md) |
 | `tag` | `Tag`, `TagsRepository`, `TagNameAlreadyInUseError`, `CreateTagUseCase`, `GetTagUseCase`, `ListTagsUseCase`, `EditTagUseCase`, `DeleteTagUseCase` | [Tags](../explanation/domains/tag.md) |
 | `transaction` | `Transaction`, `TransactionType`, `TransactionStatus`, `TransactionOrigin`, `Recurrence`, `RecurrenceType`, `Installment`, `TransactionsRepository`, `RecurrencesRepository`, `CreateTransactionUseCase`, `CreateTransferUseCase`, `GetTransactionUseCase`, `ListTransactionsUseCase`, `EditTransactionUseCase`, `DeleteTransactionUseCase`, `SettleTransactionUseCase`, `RevertTransactionUseCase`, `Refund`, `RefundsRepository`, `RegisterRefundUseCase`, `GetAccountBalanceUseCase` | [Transações](../explanation/domains/transaction.md) |
-| `invoice` | `Invoice`, `InvoicePeriod`, `InvoicesRepository`, `findOrOpenInvoice` | [Faturas](../explanation/domains/invoice.md) |
+| `invoice` | `Invoice`, `InvoicePeriod`, `InvoicesRepository`, `findOrOpenInvoice`, `rescheduleInvoicesAfter` | [Faturas](../explanation/domains/invoice.md) |
 
 ## `server/test`
 

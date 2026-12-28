@@ -1,6 +1,6 @@
 # Grupos de Contas, Contas e Cartões de Débito
 
-> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RF-0005 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0026 · RN-0027 · RN-0085 · RN-0103 · RN-0104 · RN-0105 · RN-0137 · RN-0138 · RN-0139 · RN-0180 · RN-0183 · RN-0185 · RN-0186 · RN-0188 · RN-0212
+> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RF-0005 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0026 · RN-0027 · RN-0085 · RN-0103 · RN-0104 · RN-0105 · RN-0137 · RN-0138 · RN-0139 · RN-0180 · RN-0182 · RN-0183 · RN-0185 · RN-0186 · RN-0188 · RN-0212 · RN-0213
 
 O _Grupo de Contas_ define a natureza operacional das _Contas_ que ficam nele: com saldo, no tipo "Padrão", ou com limite e _Faturas_, no tipo "Cartão de Crédito" (RN-0015). Este contexto guarda o grupo (nome, tipo e dono), as _Contas_ que ficam nele e os _Cartões de Débito_ vinculados a elas.
 
@@ -69,6 +69,8 @@ O nome é único entre as _Contas_ do usuário, sem distinguir maiúsculas (RN-0
 ### Edição
 
 `PATCH /accounts/:accountId` aceita os mesmos campos, todos opcionais, e o ausente fica como está. Na _Conta_ de cartão, mudar um só dos três dados mantém os outros dois. Os campos do outro tipo respondem `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE`, como no cadastro.
+
+Mudar o **dia de fechamento** ou o **dia de vencimento** refaz as _Faturas_ posteriores à "Aberta", na mesma `UnitOfWork` (RN-0182, RN-0213). Ver [Faturas](invoice.md#depois-de-alterar-o-dia-de-fechamento-ou-de-vencimento).
 
 O `groupId` move a _Conta_ para outro grupo do mesmo usuário. A troca para um grupo de outro tipo responde `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0186). A edição valida tudo antes de alterar a entidade, então um erro não deixa a _Conta_ alterada pela metade.
 

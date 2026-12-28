@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, getTableColumns, gte, inArray, lte, or, SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gt, gte, inArray, lte, or, SQL, sql } from 'drizzle-orm'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
@@ -69,6 +69,16 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     const tagIdsByTransactionId = await this.findTagIdsByTransactionIds(records.map(record => record.id))
 
     return records.map(record => DrizzleTransactionMapper.toDomain(record, tagIdsByTransactionId.get(record.id)))
+  }
+
+  async findDatesByAccountIdAfter(accountId: string, date: LocalDate): Promise<LocalDate[]> {
+    const records = await this.txHost.tx
+      .selectDistinct({ date: transactions.date })
+      .from(transactions)
+      .where(and(eq(transactions.accountId, accountId), gt(transactions.date, date.toString())))
+      .orderBy(asc(transactions.date))
+
+    return records.map(record => LocalDate.parse(record.date))
   }
 
   async existsByDebitCardId(debitCardId: string): Promise<boolean> {

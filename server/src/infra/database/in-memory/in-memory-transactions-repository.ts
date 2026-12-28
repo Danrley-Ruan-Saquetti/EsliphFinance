@@ -50,6 +50,14 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve(matches.sort(compareByDateThenCreationThenId))
   }
 
+  findDatesByAccountIdAfter(accountId: string, date: LocalDate): Promise<LocalDate[]> {
+    const dates = this.items
+      .filter(transaction => transaction.accountId.toString() === accountId && transaction.date.isAfter(date))
+      .map(transaction => transaction.date.toString())
+
+    return Promise.resolve([...new Set(dates)].sort().map(text => LocalDate.parse(text)))
+  }
+
   existsByDebitCardId(debitCardId: string): Promise<boolean> {
     return Promise.resolve(this.items.some(transaction => transaction.debitCardId?.toString() === debitCardId))
   }

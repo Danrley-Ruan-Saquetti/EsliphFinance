@@ -203,9 +203,16 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: UpdateAccountUseCase,
-      useFactory: (accountsRepository: AccountsRepository, accountGroupsRepository: AccountGroupsRepository) =>
-        new UpdateAccountUseCase(accountsRepository, accountGroupsRepository),
-      inject: [AccountsRepository, AccountGroupsRepository],
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        accountGroupsRepository: AccountGroupsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        invoicesRepository: InvoicesRepository,
+        transactionsRepository: TransactionsRepository,
+        unitOfWork: UnitOfWork,
+      ) => new UpdateAccountUseCase(accountsRepository, accountGroupsRepository, usersRepository, clock, invoicesRepository, transactionsRepository, unitOfWork),
+      inject: [AccountsRepository, AccountGroupsRepository, UsersRepository, Clock, InvoicesRepository, TransactionsRepository, UnitOfWork],
     },
     {
       provide: CreateDebitCardUseCase,
