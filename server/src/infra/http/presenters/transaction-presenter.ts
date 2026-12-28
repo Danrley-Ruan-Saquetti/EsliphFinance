@@ -3,6 +3,8 @@ import { MoneyPresenter } from '@infra/http/presenters/money-presenter'
 
 export class TransactionPresenter {
   static toHTTP(transaction: Transaction) {
+    const { installment } = transaction
+
     return {
       id: transaction.id.toString(),
       accountId: transaction.accountId.toString(),
@@ -16,6 +18,7 @@ export class TransactionPresenter {
       status: transaction.status,
       origin: transaction.origin,
       tagIds: transaction.tagIds.map(tagId => tagId.toString()),
+      installment: installment && { recurrenceId: installment.recurrenceId, number: installment.number, total: installment.total },
       createdAt: transaction.createdAt.toISOString(),
     }
   }

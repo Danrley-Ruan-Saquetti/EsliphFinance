@@ -36,6 +36,7 @@ import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
 import { EditTagUseCase } from '@domain/tag/application/use-cases/edit-tag'
 import { GetTagUseCase } from '@domain/tag/application/use-cases/get-tag'
 import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
+import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
@@ -202,9 +203,16 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: UpdateAccountUseCase,
-      useFactory: (accountsRepository: AccountsRepository, accountGroupsRepository: AccountGroupsRepository) =>
-        new UpdateAccountUseCase(accountsRepository, accountGroupsRepository),
-      inject: [AccountsRepository, AccountGroupsRepository],
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        accountGroupsRepository: AccountGroupsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        invoicesRepository: InvoicesRepository,
+        transactionsRepository: TransactionsRepository,
+        unitOfWork: UnitOfWork,
+      ) => new UpdateAccountUseCase(accountsRepository, accountGroupsRepository, usersRepository, clock, invoicesRepository, transactionsRepository, unitOfWork),
+      inject: [AccountsRepository, AccountGroupsRepository, UsersRepository, Clock, InvoicesRepository, TransactionsRepository, UnitOfWork],
     },
     {
       provide: CreateDebitCardUseCase,
@@ -312,6 +320,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         invoicesRepository: InvoicesRepository,
         unitOfWork: UnitOfWork,
         tagsRepository: TagsRepository,
+        recurrencesRepository: RecurrencesRepository,
       ) =>
         new CreateTransactionUseCase(
           transactionsRepository,
@@ -323,8 +332,9 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
           invoicesRepository,
           unitOfWork,
           tagsRepository,
+          recurrencesRepository,
         ),
-      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, DebitCardsRepository, UsersRepository, Clock, InvoicesRepository, UnitOfWork, TagsRepository],
+      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, DebitCardsRepository, UsersRepository, Clock, InvoicesRepository, UnitOfWork, TagsRepository, RecurrencesRepository],
     },
     {
       provide: CreateTransferUseCase,
@@ -335,8 +345,9 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         clock: Clock,
         unitOfWork: UnitOfWork,
         tagsRepository: TagsRepository,
-      ) => new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository),
-      inject: [TransactionsRepository, AccountsRepository, UsersRepository, Clock, UnitOfWork, TagsRepository],
+        recurrencesRepository: RecurrencesRepository,
+      ) => new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository, recurrencesRepository),
+      inject: [TransactionsRepository, AccountsRepository, UsersRepository, Clock, UnitOfWork, TagsRepository, RecurrencesRepository],
     },
     {
       provide: GetTransactionUseCase,

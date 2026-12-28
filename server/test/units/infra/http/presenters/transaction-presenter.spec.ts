@@ -5,6 +5,7 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { Installment } from '@domain/transaction/enterprise/value-objects/installment'
 import { TransactionPresenter } from '@infra/http/presenters/transaction-presenter'
 import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 
@@ -42,6 +43,7 @@ describe('TransactionPresenter', () => {
       status: 'settled',
       origin: 'manual',
       tagIds: [],
+      installment: null,
       createdAt: '2026-12-01T12:00:00.000Z',
     })
   })
@@ -76,5 +78,13 @@ describe('TransactionPresenter', () => {
     const body = TransactionPresenter.toHTTP(transaction)
 
     expect(body.tagIds).toEqual(['tag-1', 'tag-2'])
+  })
+
+  it('deve expor a parcela pelo número, pelo total e pela repetição (RN-0064)', () => {
+    const transaction = makeTransaction({ installment: Installment.create({ recurrenceId: 'recurrence-1', number: 2, total: 3 }) })
+
+    const body = TransactionPresenter.toHTTP(transaction)
+
+    expect(body.installment).toEqual({ recurrenceId: 'recurrence-1', number: 2, total: 3 })
   })
 })

@@ -2,11 +2,12 @@ import { INestApplication } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
 import request from 'supertest'
 import { App } from 'supertest/types'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { AppModule } from '@app.module'
+import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
-import { invoices } from '@infra/database/drizzle/schemas'
+import { invoices, recurrences, transactions } from '@infra/database/drizzle/schemas'
 import { cleanDatabase } from '@tests/database/clean-database'
 
 describe('TransactionController (e2e)', () => {
@@ -210,6 +211,67 @@ describe('TransactionController (e2e)', () => {
         { accountId: cardId, periodStart: '2025-12-04', closingDate: '2026-01-03', dueDate: '2026-01-10' },
         { accountId: cardId, periodStart: '2026-01-04', closingDate: '2026-02-03', dueDate: '2026-02-10' },
       ])
+    })
+  })
+
+  describe('Create installments', () => {
+    beforeAll(resetData)
+
+    it('POST /transactions grava as parcelas e as devolve na consulta', async () => {
+      const recurrence = { type: 'installments', installmentCount: 3 }
+
+      const response = await postTransaction({ ...expenseBody(), amount: 10000, date: '2026-01-31', recurrence })
+      const stored = await getTransaction(response.body.installments[1].id)
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body.transaction).toEqual(response.body.installments[0])
+      expect(response.body.installments).toMatchObject([
+        { amount: { amountInCents: 3334 }, date: '2026-01-31', installment: { number: 1, total: 3 } },
+        { amount: { amountInCents: 3333 }, date: '2026-02-28', installment: { number: 2, total: 3 } },
+        { amount: { amountInCents: 3333 }, date: '2026-03-31', installment: { number: 3, total: 3 } },
+      ])
+      expect(stored.body.transaction).toEqual(response.body.installments[1])
+    })
+
+    it('POST /transactions registra o estorno e mantém o vínculo da parcela', async () => {
+      const response = await postTransaction({ ...expenseBody(), recurrence: { type: 'installments', installmentCount: 2 } })
+      const { id, installment } = response.body.transaction
+
+      const refund = await postRefund(id)
+      const stored = await getTransaction(id)
+
+      expect(refund.statusCode).toBe(201)
+      expect(stored.body.transaction.installment).toEqual(installment)
+    })
+
+    it('POST /transactions não grava nenhuma parcela quando uma delas falha', async () => {
+      const { db } = app.get(DrizzleService)
+      const recurrencesBefore = await db.$count(recurrences)
+      const transactionsBefore = await db.$count(transactions)
+      const transactionsRepository = app.get(TransactionsRepository)
+      const createForReal = transactionsRepository.create.bind(transactionsRepository)
+
+      const create = vi.spyOn(transactionsRepository, 'create').mockImplementation(transaction =>
+        transaction.installment?.number === 3 ? Promise.reject(new Error('falha simulada')) : createForReal(transaction),
+      )
+
+      const response = await postTransaction({ ...expenseBody(), recurrence: { type: 'installments', installmentCount: 3 } })
+
+      create.mockRestore()
+
+      expect(response.statusCode).toBe(500)
+      expect(await db.$count(recurrences)).toBe(recurrencesBefore)
+      expect(await db.$count(transactions)).toBe(transactionsBefore)
+    })
+
+    it.each([
+      { type: 'installments', installmentCount: 1 },
+      { type: 'weekly', installmentCount: 3 },
+    ])('POST /transactions responde 422 para a repetição %o', async recurrence => {
+      const response = await postTransaction({ ...expenseBody(), recurrence })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
     })
   })
 

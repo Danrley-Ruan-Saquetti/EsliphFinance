@@ -1,16 +1,14 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, gte, inArray, lte, or, SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gt, gte, inArray, lte, or, SQL, sql } from 'drizzle-orm'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountTransactionTotals, TransactionsListFilter, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
-import { DrizzleTransactionMapper } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
-import { transactions, transactionTags } from '@infra/database/drizzle/schemas'
-
-type TransactionRecord = typeof transactions.$inferSelect
+import { DrizzleTransactionMapper, TransactionRecord } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
+import { recurrences, transactions, transactionTags } from '@infra/database/drizzle/schemas'
 
 function involvesAccount(accountId: string): SQL | undefined {
   return or(eq(transactions.accountId, accountId), eq(transactions.destinationAccountId, accountId))
@@ -46,21 +44,19 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
   }
 
   async findById(id: string): Promise<Transaction | null> {
-    const [record] = await this.txHost.tx.select().from(transactions).where(eq(transactions.id, id))
+    const [record] = await this.selectRecords().where(eq(transactions.id, id))
 
     return record ? this.toDomainWithTags(record) : null
   }
 
   async findByIdForUpdate(id: string): Promise<Transaction | null> {
-    const [record] = await this.txHost.tx.select().from(transactions).where(eq(transactions.id, id)).for('update')
+    const [record] = await this.selectRecords().where(eq(transactions.id, id)).for('update', { of: transactions })
 
     return record ? this.toDomainWithTags(record) : null
   }
 
   async findMany({ ownerId, from, to, accountId }: TransactionsListFilter): Promise<Transaction[]> {
-    const records = await this.txHost.tx
-      .select()
-      .from(transactions)
+    const records = await this.selectRecords()
       .where(
         and(
           eq(transactions.ownerId, ownerId),
@@ -73,6 +69,16 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     const tagIdsByTransactionId = await this.findTagIdsByTransactionIds(records.map(record => record.id))
 
     return records.map(record => DrizzleTransactionMapper.toDomain(record, tagIdsByTransactionId.get(record.id)))
+  }
+
+  async findDatesByAccountIdAfter(accountId: string, date: LocalDate): Promise<LocalDate[]> {
+    const records = await this.txHost.tx
+      .selectDistinct({ date: transactions.date })
+      .from(transactions)
+      .where(and(eq(transactions.accountId, accountId), gt(transactions.date, date.toString())))
+      .orderBy(asc(transactions.date))
+
+    return records.map(record => LocalDate.parse(record.date))
   }
 
   async existsByDebitCardId(debitCardId: string): Promise<boolean> {
@@ -97,6 +103,13 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
       .where(involvesAccount(accountId))
 
     return { settled: Money.fromCents(totals.settled), plannedUntil: Money.fromCents(totals.plannedUntil) }
+  }
+
+  private selectRecords() {
+    return this.txHost.tx
+      .select({ ...getTableColumns(transactions), installmentCount: recurrences.installmentCount })
+      .from(transactions)
+      .leftJoin(recurrences, eq(recurrences.id, transactions.recurrenceId))
   }
 
   private async insertTags(transaction: Transaction): Promise<void> {

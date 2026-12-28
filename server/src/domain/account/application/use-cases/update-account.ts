@@ -1,6 +1,8 @@
+import { Clock } from '@core/clock'
 import { Either, left, right } from '@core/either'
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { UnitOfWork } from '@core/unit-of-work'
 import { UseCase } from '@core/use-case'
 import { AccountGroupsRepository } from '@domain/account/application/repositories/account-groups-repository'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
@@ -9,6 +11,11 @@ import { AccountNameAlreadyInUseError } from '@domain/account/application/use-ca
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { Account } from '@domain/account/enterprise/entities/account'
 import { CreditCardTerms } from '@domain/account/enterprise/value-objects/credit-card-terms'
+import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
+import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
+import { rescheduleInvoicesAfter } from '@domain/invoice/application/use-cases/reschedule-invoices-after'
+import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 
 export interface UpdateAccountRequest extends AccountFieldsByGroupType {
   accountId: string
@@ -27,6 +34,11 @@ export class UpdateAccountUseCase implements UseCase<UpdateAccountRequest, Updat
   constructor(
     private readonly accountsRepository: AccountsRepository,
     private readonly accountGroupsRepository: AccountGroupsRepository,
+    private readonly usersRepository: UsersRepository,
+    private readonly clock: Clock,
+    private readonly invoicesRepository: InvoicesRepository,
+    private readonly transactionsRepository: TransactionsRepository,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async execute({ accountId, ownerId, groupId, name, icon, color, ...groupTypeFields }: UpdateAccountRequest): Promise<UpdateAccountResponse> {
@@ -56,15 +68,44 @@ export class UpdateAccountUseCase implements UseCase<UpdateAccountRequest, Updat
       }
     }
 
-    account.moveTo(targetGroupResult.value)
-    account.rename(name ?? account.name)
-    account.changeIcon(icon ?? account.icon)
-    account.changeColor(color ?? account.color)
-    this.applyGroupTypeFields(account, groupTypeFields)
+    const user = await this.usersRepository.findById(ownerId)
 
-    await this.accountsRepository.save(account)
+    if (!user || user.isDeleted()) {
+      return left(new ResourceNotFoundError('Usuário não encontrado'))
+    }
 
-    return right({ account })
+    const today = this.clock.today(user.timeZone)
+    const invoiceDaysChanged = this.changesInvoiceDays(account, groupTypeFields)
+
+    return this.unitOfWork.run(async () => {
+      const openInvoice = invoiceDaysChanged ? await findOrOpenInvoice(this.invoicesRepository, account, today) : null
+
+      account.moveTo(targetGroupResult.value)
+      account.rename(name ?? account.name)
+      account.changeIcon(icon ?? account.icon)
+      account.changeColor(color ?? account.color)
+      this.applyGroupTypeFields(account, groupTypeFields)
+
+      await this.accountsRepository.save(account)
+
+      if (openInvoice) {
+        const laterEntryDates = await this.transactionsRepository.findDatesByAccountIdAfter(accountId, openInvoice.period.closingDate)
+
+        await rescheduleInvoicesAfter(this.invoicesRepository, account, openInvoice, laterEntryDates)
+      }
+
+      return right({ account })
+    })
+  }
+
+  private changesInvoiceDays(account: Account, { closingDay, dueDay }: AccountFieldsByGroupType): boolean {
+    const terms = account.creditCardTerms
+
+    if (terms === null) {
+      return false
+    }
+
+    return (closingDay ?? terms.closingDay) !== terms.closingDay || (dueDay ?? terms.dueDay) !== terms.dueDay
   }
 
   private async resolveTargetGroupId(account: Account, groupId: string | undefined): Promise<Either<ResourceNotFoundError | IncompatibleAccountGroupTypeError, UniqueEntityID>> {

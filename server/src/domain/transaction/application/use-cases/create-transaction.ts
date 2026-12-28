@@ -15,9 +15,12 @@ import { isCategorySelectable } from '@domain/category/application/use-cases/is-
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
+import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { validateDebitCard, ValidateDebitCardError } from '@domain/transaction/application/use-cases/validate-debit-card'
 import { validateTags } from '@domain/transaction/application/use-cases/validate-tags'
+import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
+import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -33,11 +36,12 @@ export interface CreateTransactionRequest {
   description?: string
   date: LocalDate
   tagIds?: string[]
+  recurrence?: { type: RecurrenceType.Installments; installmentCount: number }
 }
 
 type CreateTransactionError = ResourceNotFoundError | IncompatibleCategoryNatureError | ArchivedCategoryError | ValidateDebitCardError
 
-export type CreateTransactionResponse = Either<CreateTransactionError, { transaction: Transaction }>
+export type CreateTransactionResponse = Either<CreateTransactionError, { transaction: Transaction; installments: Transaction[] }>
 
 export class CreateTransactionUseCase implements UseCase<CreateTransactionRequest, CreateTransactionResponse> {
   constructor(
@@ -50,9 +54,10 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
     private readonly invoicesRepository: InvoicesRepository,
     private readonly unitOfWork: UnitOfWork,
     private readonly tagsRepository: TagsRepository,
+    private readonly recurrencesRepository: RecurrencesRepository,
   ) {}
 
-  async execute({ ownerId, accountId, categoryId, debitCardId, type, amount, description, date, tagIds = [] }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
+  async execute({ ownerId, accountId, categoryId, debitCardId, type, amount, description, date, tagIds = [], recurrence: recurrenceRequest }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
     const user = await this.usersRepository.findById(ownerId)
 
     if (!user || user.isDeleted()) {
@@ -92,26 +97,36 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
     }
 
     const today = this.clock.today(user.timeZone)
-    const transaction = Transaction.create({
-      ownerId: new UniqueEntityID(ownerId),
-      accountId: account.id,
-      destinationAccountId: null,
-      categoryId: category.id,
-      debitCardId: debitCardId === undefined ? null : new UniqueEntityID(debitCardId),
-      type,
-      amount,
-      description: description ?? null,
-      date,
-      status: Transaction.statusOnCreation(date, today, user.createPastTransactionsAsPlanned),
-      origin: TransactionOrigin.Manual,
-      tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
-    })
+    const recurrence = recurrenceRequest === undefined ? null : Recurrence.create({ ...recurrenceRequest, ownerId: new UniqueEntityID(ownerId) })
+    const entries = recurrence?.planInstallments(amount, date) ?? [{ amount, date, installment: null }]
+
+    const transactions = entries.map(entry =>
+      Transaction.create({
+        ownerId: new UniqueEntityID(ownerId),
+        accountId: account.id,
+        destinationAccountId: null,
+        categoryId: category.id,
+        debitCardId: debitCardId === undefined ? null : new UniqueEntityID(debitCardId),
+        type,
+        description: description ?? null,
+        status: Transaction.statusOnCreation(entry.date, today, user.createPastTransactionsAsPlanned),
+        origin: TransactionOrigin.Manual,
+        tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
+        ...entry,
+      }),
+    )
 
     return this.unitOfWork.run(async () => {
-      await findOrOpenInvoice(this.invoicesRepository, account, date)
-      await this.transactionsRepository.create(transaction)
+      if (recurrence) {
+        await this.recurrencesRepository.create(recurrence)
+      }
 
-      return right({ transaction })
+      for (const transaction of transactions) {
+        await findOrOpenInvoice(this.invoicesRepository, account, transaction.date)
+        await this.transactionsRepository.create(transaction)
+      }
+
+      return right({ transaction: transactions[0], installments: recurrence ? transactions : [] })
     })
   }
 }

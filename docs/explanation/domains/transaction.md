@@ -1,12 +1,12 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0061 · RN-0062 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0198 · RN-0199 · RN-0200 · RN-0205 · RN-0215
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0059 · RN-0060 · RN-0061 · RN-0062 · RN-0064 · RN-0065 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0197 · RN-0198 · RN-0199 · RN-0200 · RN-0205 · RN-0215
 
-A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", o registro de _Estornos_ da "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas.
+A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", o parcelamento, o registro de _Estornos_ da "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas.
 
 ## Modelo
 
-A entidade `Transaction` guarda o dono, a **conta** (na _Transferência_, a **conta de origem**), a **conta de destino** da _Transferência_ (RN-0044), a **categoria**, o **cartão de débito** opcional (RN-0102), o **tipo**, o **valor**, a **descrição** opcional, a **data**, a **situação**, a **origem** (RN-0040) e as _Tags_ (RN-0037). Os três enums usam o valor em inglês na API e no banco:
+A entidade `Transaction` guarda o dono, a **conta** (na _Transferência_, a **conta de origem**), a **conta de destino** da _Transferência_ (RN-0044), a **categoria**, o **cartão de débito** opcional (RN-0102), o **tipo**, o **valor**, a **descrição** opcional, a **data**, a **situação**, a **origem** (RN-0040), as _Tags_ (RN-0037) e, quando ela é uma parcela, o número e o total (RN-0064). Os três enums usam o valor em inglês na API e no banco:
 
 | Na regra | Enum | Valores na API e no banco |
 | -------- | ---- | ------------------------- |
@@ -31,7 +31,7 @@ A entidade não tem método que altere a origem ou o dono: a origem é fixada na
 
 ## Criação
 
-`POST /transactions` recebe `accountId`, `categoryId`, `type`, `amount`, `date` e, opcionalmente, `description`, `debitCardId` e `tagIds`. A situação e a origem não vêm do cliente: o schema descarta os campos que não declara, então um `origin` enviado é ignorado.
+`POST /transactions` recebe `accountId`, `categoryId`, `type`, `amount`, `date` e, opcionalmente, `description`, `debitCardId`, `tagIds` e `recurrence`, que a [divide em parcelas](#parcelamento). A resposta é `201 { transaction, installments }`, com `installments` vazio na _Transação_ que não se repete. A situação e a origem não vêm do cliente: o schema descarta os campos que não declara, então um `origin` enviado é ignorado.
 
 | Situação | Resposta |
 | -------- | -------- |
@@ -85,7 +85,7 @@ A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo perí
 
 ## Transferência
 
-`POST /transactions/transfers` recebe `accountId` (a conta de origem), `destinationAccountId`, `amount`, `date` e, opcionalmente, `description` e `tagIds`, e responde `201 { transaction }`. O tipo não vem do cliente: a rota só cria `transfer`. A situação inicial segue a mesma [regra da criação](#situação-inicial), e a origem é sempre "Manual".
+`POST /transactions/transfers` recebe `accountId` (a conta de origem), `destinationAccountId`, `amount`, `date` e, opcionalmente, `description`, `tagIds` e `recurrence`, e responde `201 { transaction, installments }`, como a criação. O tipo não vem do cliente: a rota só cria `transfer`. A situação inicial segue a mesma [regra da criação](#situação-inicial), e a origem é sempre "Manual".
 
 | Situação | Resposta |
 | -------- | -------- |
@@ -97,9 +97,32 @@ A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo perí
 
 `validateTransferAccounts`, neste contexto, decide a RN-0045 e a RN-0046 para a criação e a edição, nesta ordem: as duas _Contas_ existem e são do _Usuário_, não são a mesma, e as duas são de grupo "Padrão". A mesma conta responde `TRANSFER_SAME_ACCOUNT` antes da conferência do grupo, porque é a causa mais direta.
 
-A _Transferência_ é **uma linha só** em `transactions`: `account_id` é a origem e `destination_account_id` é o destino. Por isso a efetivação, a reversão e a exclusão valem para ela sem código a mais, e a gravação é atômica pelo próprio `INSERT` (RNF-0008). O porquê, as alternativas descartadas e o custo aceito estão no ADR-0014.
+A _Transferência_ é **uma linha** em `transactions`, e a parcelada, uma linha por parcela: `account_id` é a origem e `destination_account_id` é o destino. Por isso a efetivação, a reversão e a exclusão valem para ela sem código a mais. O débito e o crédito de cada linha são atômicos pelo próprio `INSERT`, e a gravação de todas as parcelas é atômica pela `UnitOfWork` (RNF-0008). O porquê, as alternativas descartadas e o custo aceito estão no ADR-0014.
 
 A _Transferência_ não tem categoria (RN-0043) e não entra nos totais de receita e despesa (RN-0047), que ainda não existem: os relatórios são de outro épico.
+
+## Parcelamento
+
+A criação e a _Transferência_ aceitam `recurrence: { type: "installments", installmentCount }`, que faz a _Transação_ se repetir em parcelas (RN-0059, RN-0060). O `amount` é o valor total, e a `date`, a da primeira parcela. A resposta traz as parcelas em `installments`, em ordem, e `transaction` é a primeira delas.
+
+| Situação | Resposta |
+| -------- | -------- |
+| `type` diferente de `installments` | `422 VALIDATION_FAILED` (RN-0060) |
+| `installmentCount` ausente, não inteiro ou menor que 2 | `422 VALIDATION_FAILED` (RN-0064) |
+| `installmentCount` maior que 480 | `422 VALIDATION_FAILED`: limite técnico, não regra (DA-0015) |
+| `amount` menor que um centavo por parcela | `422 INVARIANT_VIOLATION` (RN-0041) |
+
+`Recurrence.planInstallments(amount, firstDate)` decide o que muda de uma parcela para a outra:
+
+- o **valor**, por `Money.allocate`, com a diferença de arredondamento na primeira (RN-0065): R$ 100,00 em 3 vezes dá 33,34 + 33,33 + 33,33;
+- a **data**, no mesmo dia do mês subsequente (RN-0197). Cada data parte da primeira, e não da anterior, então a série de 31/01 passa por 28/02 e volta a 31/03;
+- a identificação, no Value Object `Installment`: a repetição, o número e o total (RN-0064).
+
+O resto é igual em todas: _Contas_, categoria, cartão de débito, descrição e _Tags_. A situação sai da data de cada parcela, pela mesma [regra da criação](#situação-inicial) (RN-0049). Na _Conta_ de cartão, cada parcela é atribuída à _Fatura_ do seu período, que é aberta se ainda não existir (RN-0053).
+
+A repetição, as parcelas e as _Faturas_ são gravadas na mesma `UnitOfWork`: se uma falha, nenhuma fica (RNF-0008).
+
+Cada parcela é uma _Transação_ comum, com `installment: { recurrenceId, number, total }` na resposta de toda rota que a devolve, e `installment: null` nas outras. Editar, efetivar, reverter, estornar ou excluir uma parcela alcança só ela, e as demais mantêm o número e o total. O porquê da tabela própria está no ADR-0015.
 
 ## Tags
 
@@ -269,15 +292,18 @@ A função devolve só as datas que a frequência gera. A data inicial que não 
 
 A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_, e `debit_card_id` aceita nulo porque o cartão de débito é opcional (RN-0102). `destination_account_id` aceita nulo porque só a _Transferência_ tem conta de destino (RN-0044), e a entidade garante que ele é preenchido se, e somente se, o tipo é `transfer`. As chaves estrangeiras apontam para `users`, `accounts` (por `account_id` e por `destination_account_id`), `categories` e `debit_cards`. O índice `transactions_account_id_index`, em `account_id`, atende à soma do saldo, que filtra as _Transações_ de uma _Conta_, e o `transactions_destination_account_id_index` atende à soma do saldo e à listagem, que procuram a _Conta_ também na ponta de destino. O `transactions_debit_card_id_index`, em `debit_card_id`, atende à consulta de vínculo da exclusão do _Cartão de Débito_ e da troca da conta vinculada dele (RN-0103, RN-0212).
 
+A tabela `recurrences` guarda o dono, o tipo (`recurrence_type`) e `installment_count`, nulo no tipo "Padrão". A parcela a referencia por `transactions.recurrence_id` e guarda o seu `installment_number`; os dois são nulos na _Transação_ que não se repete. O índice único `transactions_recurrence_id_installment_number_unique` impede a parcela repetida. O total vem de `recurrences` por um `left join` em toda leitura, e a leitura com trava usa `FOR UPDATE OF transactions`, porque o Postgres não trava o lado opcional do `join`.
+
 A tabela `refunds` tem `amount` em `moneyAmount`, `date` do tipo `date` e chaves estrangeiras para `users` e `transactions`. O índice `refunds_transaction_id_index` atende às somas por _Transação_ (RN-0098, RN-0192) e ao `join` do saldo, e à remoção na exclusão.
 
 A tabela `transaction_tags` guarda o vínculo entre a _Transação_ e a _Tag_, com a chave primária composta `(transaction_id, tag_id)`, que impede o vínculo repetido, e chaves estrangeiras para `transactions` e `tags`, sem `ON DELETE CASCADE`. O índice `transaction_tags_tag_id_index` atende à remoção da _Tag_ de todas as _Transações_ (RN-0115); a busca pela _Transação_ usa o início da chave primária. O `DrizzleTransactionsRepository` grava os vínculos junto com a _Transação_: `create` os insere, `save` apaga os da _Transação_ e insere os atuais, e `delete` os apaga antes da linha. Por isso as três rodam dentro da `UnitOfWork` do caso de uso, inclusive na efetivação e na reversão, que só mudam a situação e a data mas regravam os vínculos pelo mesmo `save`. A leitura busca os vínculos numa segunda consulta, uma só para a lista inteira em `findMany`, em vez de um `join` que repetiria a linha da _Transação_ por _Tag_. Os `tagIds` lidos do banco vêm ordenados pelo id da _Tag_, e não pela ordem enviada: o vínculo não guarda posição, e nenhuma RN pede uma.
 
 ## O que ainda não existe
 
-- A _Repetição_ em si (RN-0059, RN-0060, RN-0063): só o cálculo das datas existe. A criação e a listagem com as _Ocorrências_ entram na T35.
+- A _Repetição_ do tipo "Padrão" (RN-0060, RN-0063): só o cálculo das datas existe, e a API recusa `standard`. A criação e a listagem com as _Ocorrências_ entram na T35.
 - A recusa de _Conta_ arquivada (RN-0188): o arquivamento de _Conta_ ainda não existe.
 - Os **anexos** (RN-0051).
+- A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067), a antecipação (RN-0068) e o encerramento das repetições da _Conta_ (RN-0110).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
 - No saldo (RN-0021): os **pagamentos** de _Fatura_ (T30) e os **ajustes de saldo** (T42).
