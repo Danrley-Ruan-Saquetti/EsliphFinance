@@ -84,6 +84,26 @@ describe('listOccurrenceDates', () => {
     })
   })
 
+  describe('data inicial fora da frequência', () => {
+    it('deve começar na segunda-feira quando "Dias da Semana" inicia no sábado (RN-0061, RN-0198)', () => {
+      const dates = occurrences({ startDate: '2026-12-26', frequency: RecurrenceFrequency.Weekdays, from: '2026-12-26', to: '2026-12-29' })
+
+      expect(dates).toEqual(['2026-12-28', '2026-12-29'])
+    })
+
+    it('deve começar no sábado quando "Fim de Semana" inicia em dia útil (RN-0061, RN-0199)', () => {
+      const dates = occurrences({ startDate: '2026-12-30', frequency: RecurrenceFrequency.Weekends, from: '2026-12-30', to: '2027-01-04' })
+
+      expect(dates).toEqual(['2027-01-02', '2027-01-03'])
+    })
+
+    it('deve começar no último dia do mês da data inicial quando "Fim do mês" inicia no meio do mês (RN-0061)', () => {
+      const dates = occurrences({ startDate: '2027-01-10', frequency: RecurrenceFrequency.EndOfMonth, from: '2027-01-10', to: '2027-02-28' })
+
+      expect(dates).toEqual(['2027-01-31', '2027-02-28'])
+    })
+  })
+
   describe('dia que não existe no mês', () => {
     it('deve ajustar para o último dia do mês e manter o dia original nas seguintes (RN-0200)', () => {
       const dates = occurrences({ startDate: '2027-01-31', frequency: RecurrenceFrequency.Monthly, from: '2027-01-31', to: '2027-05-31' })
