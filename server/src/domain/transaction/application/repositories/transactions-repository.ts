@@ -21,6 +21,7 @@ export abstract class TransactionsRepository {
   abstract findById(id: string): Promise<Transaction | null>
   abstract findByIdForUpdate(id: string): Promise<Transaction | null>
   abstract findMany(filter: TransactionsListFilter): Promise<Transaction[]>
+  abstract findDatesByAccountIdAfter(accountId: string, date: LocalDate): Promise<LocalDate[]>
   abstract existsByDebitCardId(debitCardId: string): Promise<boolean>
   abstract removeTagFromAll(tagId: string): Promise<void>
   abstract sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals>

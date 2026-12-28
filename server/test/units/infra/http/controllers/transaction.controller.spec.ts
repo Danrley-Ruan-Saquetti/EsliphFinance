@@ -15,6 +15,7 @@ import { GetTransactionUseCase } from '@domain/transaction/application/use-cases
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
 import { SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
+import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
@@ -22,6 +23,7 @@ import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memor
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryTagsRepository } from '@infra/database/in-memory/in-memory-tags-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
@@ -48,20 +50,21 @@ describe('TransactionController', () => {
     const invoicesRepository = new InMemoryInvoicesRepository()
     const unitOfWork = new InMemoryUnitOfWork()
     const tagsRepository = new InMemoryTagsRepository()
+    const recurrencesRepository = new InMemoryRecurrencesRepository()
 
     transactionsRepository = new InMemoryTransactionsRepository()
 
     const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
 
     sut = new TransactionController(
-      new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, tagsRepository),
+      new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, tagsRepository, recurrencesRepository),
       new GetTransactionUseCase(transactionsRepository),
       new ListTransactionsUseCase(transactionsRepository, accountsRepository),
       new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, refundsRepository, tagsRepository),
       new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
       new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork, accountsRepository, invoicesRepository),
       new RevertTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
-      new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository),
+      new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository, recurrencesRepository),
     )
 
     await usersRepository.create(makeUser({}, ownerA))
@@ -90,6 +93,16 @@ describe('TransactionController', () => {
         origin: 'manual',
       })
       expect(transactionsRepository.items[0].ownerId.toString()).toBe('owner-a')
+    })
+
+    it('deve responder as parcelas criadas, com a primeira como a transação (RN-0064)', async () => {
+      const response = await sut.create({ ...body, recurrence: { type: RecurrenceType.Installments, installmentCount: 2 } }, { id: 'owner-a' })
+
+      expect(response.transaction).toEqual(response.installments[0])
+      expect(response.installments.map(({ installment }) => installment)).toMatchObject([
+        { number: 1, total: 2 },
+        { number: 2, total: 2 },
+      ])
     })
 
     it('deve lançar o erro do caso de uso quando a natureza da categoria é incompatível (RN-0042)', async () => {

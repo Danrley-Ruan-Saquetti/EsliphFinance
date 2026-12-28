@@ -1,6 +1,6 @@
 # Faturas
 
-> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RN-0020 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0058 · RN-0090 · RN-0091 · RN-0092 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0196 · RN-0213 · RN-0214 · **Decisões** ADR-0013
+> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RN-0020 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0058 · RN-0090 · RN-0091 · RN-0092 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0196 · RN-0213 · RN-0214 · **Decisões** ADR-0013 · ADR-0016
 
 A _Fatura_ junta os lançamentos de uma _Conta_ de cartão num período de fechamento. Este contexto cobre o cálculo do **período** e da **data de vencimento**, a atribuição do lançamento à _Fatura_ e a consulta, com o **valor total** e a **situação**. O **pagamento** entra na T30.
 
@@ -48,21 +48,27 @@ O lançamento pertence à _Fatura_ da sua **conta** cujo período contém a sua 
 A _Fatura_ é gravada quando o primeiro lançamento cai no seu período. `findOrOpenInvoice(invoicesRepository, account, date)`:
 
 1. devolve `null` para a _Conta_ de grupo "Padrão", que não tem _Fatura_ (RN-0052);
-2. devolve a _Fatura_ gravada cujo período contém a data, se houver. O período gravado vale mesmo que o **dia de fechamento** da _Conta_ tenha mudado depois (RN-0182);
+2. devolve a _Fatura_ gravada cujo período contém a data, se houver. O período gravado da "Aberta" e das fechadas vale mesmo que o **dia de fechamento** da _Conta_ tenha mudado depois (RN-0182), e as posteriores são refeitas na alteração, como descrito abaixo;
 3. senão, abre uma _Fatura_ com o período dos dias atuais da _Conta_ e o vencimento da RN-0181, e a grava.
 
 O _Estorno_ segue a mesma regra, com a data dele: ele pertence à _Fatura_ cujo período contém a **data** do _Estorno_, e não à da compra (RN-0058). Por isso o registro de um _Estorno_ também abre a _Fatura_ que faltar.
 
 | Caso de uso | Quando abre a _Fatura_ |
 | ----------- | ---------------------- |
-| `CreateTransactionUseCase` | Em toda criação, pela **data** da _Transação_ |
+| `CreateTransactionUseCase` | Em toda criação, pela **data** da _Transação_, uma vez por parcela quando ela é parcelada (RN-0064) |
 | `EditTransactionUseCase` | Quando a edição traz `accountId` ou `date`, pela **data** resultante; com `accountId`, também pela **data** de cada _Estorno_, que acompanha a _Conta_ da despesa (RN-0095) |
 | `SettleTransactionUseCase` | Quando a efetivação traz `date` (RN-0088) |
 | `RegisterRefundUseCase` | Em todo registro, pela **data** do _Estorno_ (RN-0058) |
 
 A criação já tem a _Conta_ em mãos e chama `findOrOpenInvoice`. Os outros três usam `openInvoiceForEntry`, que lê a _Conta_ antes. Todos gravam a _Fatura_ e o lançamento na mesma `UnitOfWork`, então a recusa do lançamento não deixa _Fatura_ gravada.
 
-### Depois de alterar o dia de fechamento
+### Depois de alterar o dia de fechamento ou de vencimento
+
+A alteração vale a partir da _Fatura_ seguinte à "Aberta" (RN-0182), e a "Aberta" é a que contém a data atual no fuso do _Usuário_ (RN-0090, RN-0129). Quando um dos dois dias muda, o `UpdateAccountUseCase` encontra a "Aberta", ou a grava com os dias anteriores, e chama `rescheduleInvoicesAfter`, que apaga as _Faturas_ posteriores e as abre de novo, com os dias novos, para as datas dos lançamentos que existem nelas. A "Aberta" e as fechadas não mudam. Tudo é gravado na mesma `UnitOfWork` da _Conta_. O porquê está no ADR-0016.
+
+O total das _Faturas_ refeitas acompanha os lançamentos, porque sai da **data** de cada um. O id delas muda, e consultar o id antigo responde `404`. Os _Estornos_ não entram na busca das datas porque a data deles não passa da atual (RN-0215), então caem na "Aberta" ou antes dela. A exceção é o _Usuário_ que registra o _Estorno_, passa para um fuso em que ainda é o dia anterior e altera os dias da _Conta_ justamente na virada do fechamento: a _Fatura_ desse _Estorno_ só volta a existir com outro lançamento no período.
+
+Com compra em 12 parcelas em 28/12/2026 e fechamento alterado do dia 10 para o 20 no mesmo dia, a "Aberta" continua de 11/12 a 10/01, e a parcela de 28/01 passa para a _Fatura_ de 21/01 a 20/02. Um lançamento em 15/01 ficaria na de 11/01 a 20/01 (RN-0213).
 
 Quando o período calculado com o dia atual invade uma _Fatura_ gravada vizinha, ele é recortado por `InvoicePeriod.clampedBetween`: começa no dia seguinte ao fechamento da anterior (RN-0213), ou fecha no dia anterior ao início da seguinte (RN-0214). Com fechamento alterado do dia 10 para o 20 e a _Fatura_ de 11/11 a 10/12 gravada, uma compra em 15/12 abre a _Fatura_ de 11/12 a 20/12.
 
@@ -98,9 +104,9 @@ O **saldo devedor** é o **valor total** menos os **pagamentos** (RN-0091). Como
 
 ## Consulta
 
-`GET /invoices?accountId=` lista as _Faturas_ de uma _Conta_ de cartão, da mais recente para a mais antiga, sem os lançamentos. `accountId` é obrigatório. Só aparecem as _Faturas_ gravadas: o mês sem nenhum lançamento não tem _Fatura_ (ADR-0013).
+`GET /invoices?accountId=` lista as _Faturas_ de uma _Conta_ de cartão, da mais recente para a mais antiga, sem os lançamentos. `accountId` é obrigatório. Só aparecem as _Faturas_ gravadas: o mês sem nenhum lançamento não tem _Fatura_ (ADR-0013), salvo a "Aberta" que a alteração dos dias grava (ADR-0016). As das parcelas futuras também aparecem, como `open`.
 
-`GET /invoices/:invoiceId` devolve `{ invoice, transactions, refunds }`. Os _Estornos_ vêm à parte porque não são _Transações_ e porque a compra estornada pode estar em outra _Fatura_; sem eles, a soma das _Transações_ não bateria com o total. As duas listas vêm em ordem de data.
+`GET /invoices/:invoiceId` devolve `{ invoice, transactions, refunds }`. A parcela vem em `transactions` com o seu `installment`, e só ela, e não a compra inteira, entra no total. Os _Estornos_ vêm à parte porque não são _Transações_ e porque a compra estornada pode estar em outra _Fatura_; sem eles, a soma das _Transações_ não bateria com o total. As duas listas vêm em ordem de data.
 
 O `InvoicePresenter` expõe `id`, `accountId`, `periodStart`, `closingDate`, `dueDate`, `totalAmount` (`{ amountInCents, formatted }`) e `status`, sem o dono.
 
@@ -118,11 +124,11 @@ O lançamento em _Conta_ de cartão não afeta **saldo** (RN-0052): a _Conta_ de
 
 A tabela `invoices` tem `account_id`, `period_start`, `closing_date` e `due_date`, as três datas do tipo `date`, sem horário (ADR-0012). As chaves estrangeiras apontam para `users` e `accounts`. O índice único `invoices_account_id_closing_date_unique`, em `(account_id, closing_date)`, impede duas _Faturas_ da mesma **conta** com o mesmo fechamento e atende às buscas por **conta** e data.
 
-A porta `InvoicesRepository` tem `create`, `findById`, `findManyByAccountId` (da mais recente para a mais antiga), `findByAccountIdAndDate` (a _Fatura_ que contém a data), `findLastClosingBefore` (a última que fecha antes da data) e `findFirstStartingAfter` (a primeira que começa depois dela). As duas últimas servem ao recorte. O **valor total** fica em outra porta, `InvoiceTotalsRepository`, porque lê as tabelas `transactions` e `refunds`.
+A porta `InvoicesRepository` tem `create`, `deleteManyStartingAfter` (as _Faturas_ que começam depois da data, para a alteração dos dias), `findById`, `findManyByAccountId` (da mais recente para a mais antiga), `findByAccountIdAndDate` (a _Fatura_ que contém a data), `findLastClosingBefore` (a última que fecha antes da data) e `findFirstStartingAfter` (a primeira que começa depois dela). `findLastClosingBefore` e `findFirstStartingAfter` servem ao recorte. O **valor total** fica em outra porta, `InvoiceTotalsRepository`, porque lê as tabelas `transactions` e `refunds`.
 
 Dois lançamentos simultâneos num período sem _Fatura_, _Transações_ ou _Estornos_, tentam gravar a mesma _Fatura_, e o segundo responde 500 pelo índice único.
 
-A _Fatura_ só é aberta na gravação do lançamento, e a consulta não abre nenhuma. O _Estorno_, a efetivação com `date` e a troca de _Conta_ de despesa com _Estornos_ só passaram a abri-la na LIPH-81: o que foi gravado antes disso num período sem _Fatura_ fica fora da consulta até que outro lançamento abra a _Fatura_ desse período. Não há migration que as crie retroativamente.
+A _Fatura_ só é aberta na gravação do lançamento ou na alteração dos dias da _Conta_, e a consulta não abre nenhuma. O _Estorno_, a efetivação com `date` e a troca de _Conta_ de despesa com _Estornos_ só passaram a abri-la na LIPH-81: o que foi gravado antes disso num período sem _Fatura_ fica fora da consulta até que outro lançamento abra a _Fatura_ desse período. Não há migration que as crie retroativamente.
 
 ## O que ainda não existe
 

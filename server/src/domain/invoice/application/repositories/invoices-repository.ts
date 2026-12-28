@@ -8,4 +8,5 @@ export abstract class InvoicesRepository {
   abstract findByAccountIdAndDate(accountId: string, date: LocalDate): Promise<Invoice | null>
   abstract findLastClosingBefore(accountId: string, date: LocalDate): Promise<Invoice | null>
   abstract findFirstStartingAfter(accountId: string, date: LocalDate): Promise<Invoice | null>
+  abstract deleteManyStartingAfter(accountId: string, date: LocalDate): Promise<void>
 }

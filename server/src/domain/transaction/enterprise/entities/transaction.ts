@@ -8,6 +8,7 @@ import { CategoryNature } from '@domain/category/enterprise/entities/category-na
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { Installment } from '@domain/transaction/enterprise/value-objects/installment'
 
 export interface TransactionProps {
   ownerId: UniqueEntityID
@@ -22,6 +23,7 @@ export interface TransactionProps {
   status: TransactionStatus
   origin: TransactionOrigin
   tagIds: UniqueEntityID[]
+  installment: Installment | null
   createdAt: Date
 }
 
@@ -33,10 +35,13 @@ export type TransactionEditableProps = Pick<
 type TransactionValidatedProps = Pick<TransactionProps, 'accountId' | 'destinationAccountId' | 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description'>
 
 export class Transaction extends Entity<TransactionProps> {
-  static create(props: Optional<TransactionProps, 'createdAt' | 'tagIds'>, id?: UniqueEntityID): Transaction {
+  static create(props: Optional<TransactionProps, 'createdAt' | 'tagIds' | 'installment'>, id?: UniqueEntityID): Transaction {
     Transaction.assertValid(props)
 
-    return new Transaction({ ...props, tagIds: Transaction.distinct(props.tagIds ?? []), createdAt: props.createdAt ?? new Date() }, id)
+    return new Transaction(
+      { ...props, tagIds: Transaction.distinct(props.tagIds ?? []), installment: props.installment ?? null, createdAt: props.createdAt ?? new Date() },
+      id,
+    )
   }
 
   private static distinct(ids: UniqueEntityID[]): UniqueEntityID[] {
@@ -122,6 +127,10 @@ export class Transaction extends Entity<TransactionProps> {
 
   get tagIds(): UniqueEntityID[] {
     return this.props.tagIds
+  }
+
+  get installment(): Installment | null {
+    return this.props.installment
   }
 
   get createdAt(): Date {

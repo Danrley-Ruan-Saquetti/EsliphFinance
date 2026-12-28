@@ -6,18 +6,25 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
+import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
+import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
 import { ListInvoicesUseCase } from '@domain/invoice/application/use-cases/list-invoices'
 import { InvoiceSummary } from '@domain/invoice/application/use-cases/summarize-invoices'
 import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-status'
 import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
+import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
+import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
+import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryInvoiceTotalsRepository } from '@infra/database/in-memory/in-memory-invoice-totals-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeInvoice } from '@tests/factories/make-invoice'
+import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -28,6 +35,7 @@ const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 
 let invoicesRepository: InMemoryInvoicesRepository
 let transactionsRepository: InMemoryTransactionsRepository
+let refundsRepository: InMemoryRefundsRepository
 let accountsRepository: InMemoryAccountsRepository
 let usersRepository: InMemoryUsersRepository
 let clock: FakeClock
@@ -37,11 +45,11 @@ describe('Listar faturas', () => {
   beforeEach(async () => {
     invoicesRepository = new InMemoryInvoicesRepository()
     transactionsRepository = new InMemoryTransactionsRepository()
+    refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
     accountsRepository = new InMemoryAccountsRepository()
     usersRepository = new InMemoryUsersRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
 
-    const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
     const invoiceTotalsRepository = new InMemoryInvoiceTotalsRepository(invoicesRepository, transactionsRepository, refundsRepository)
 
     sut = new ListInvoicesUseCase(invoicesRepository, invoiceTotalsRepository, accountsRepository, usersRepository, clock)
@@ -57,6 +65,30 @@ describe('Listar faturas', () => {
     await invoicesRepository.create(
       makeInvoice({ ownerId, accountId, period: januaryPeriod, dueDate: LocalDate.parse('2027-01-10') }, new UniqueEntityID('january')),
     )
+  }
+
+  async function addPurchaseInThreeInstallments(): Promise<void> {
+    const account = accountsRepository.items[0]
+    const recurrence = Recurrence.create({ ownerId, type: RecurrenceType.Installments, installmentCount: 3 })
+
+    for (const entry of recurrence.planInstallments(Money.fromCents(10000), LocalDate.parse('2026-12-10'))) {
+      await findOrOpenInvoice(invoicesRepository, account, entry.date)
+      await transactionsRepository.create(makeTransaction({ ownerId, accountId, ...entry }))
+    }
+  }
+
+  async function changeInvoiceDays(closingDay: number, dueDay: number): Promise<void> {
+    const updateAccount = new UpdateAccountUseCase(
+      accountsRepository,
+      new InMemoryAccountGroupsRepository(),
+      usersRepository,
+      clock,
+      invoicesRepository,
+      transactionsRepository,
+      new InMemoryUnitOfWork(),
+    )
+
+    await updateAccount.execute({ accountId: 'credit-card', ownerId: 'owner-a', closingDay, dueDay })
   }
 
   async function listInvoices(): Promise<InvoiceSummary[]> {
@@ -87,6 +119,29 @@ describe('Listar faturas', () => {
     const invoices = await listInvoices()
 
     expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([0, 0])
+  })
+
+  it('deve somar em cada Fatura só a parcela que cai no seu período (RN-0053, RN-0064, RN-0065)', async () => {
+    await addPurchaseInThreeInstallments()
+
+    const invoices = await listInvoices()
+
+    expect(invoices.map(({ invoice }) => invoice.period.closingDate.toString())).toEqual(['2027-03-03', '2027-02-03', '2027-01-03'])
+    expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([3333, 3333, 3334])
+  })
+
+  it('deve manter todas as parcelas e o estorno nas Faturas refeitas pela alteração dos dias da Conta (RN-0058, RN-0182, RN-0213)', async () => {
+    await addPurchaseInThreeInstallments()
+    await refundsRepository.create(
+      makeRefund({ ownerId, transactionId: transactionsRepository.items[0].id, amount: Money.fromCents(1000), date: LocalDate.parse('2026-12-17') }),
+    )
+
+    await changeInvoiceDays(20, 27)
+
+    const invoices = await listInvoices()
+
+    expect(invoices.map(({ invoice }) => invoice.period.closingDate.toString())).toEqual(['2027-02-20', '2027-01-20', '2027-01-03'])
+    expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([3333, 3333, 2334])
   })
 
   it('deve listar só as Faturas da Conta pedida', async () => {

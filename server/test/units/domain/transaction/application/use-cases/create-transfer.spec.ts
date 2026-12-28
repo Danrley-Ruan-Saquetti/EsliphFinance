@@ -9,11 +9,13 @@ import { TimeZone } from '@core/value-objects/time-zone'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { CreateTransferRequest, CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { TransferSameAccountError } from '@domain/transaction/application/use-cases/errors/transfer-same-account-error'
+import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryTagsRepository } from '@infra/database/in-memory/in-memory-tags-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
@@ -39,6 +41,7 @@ let transactionsRepository: InMemoryTransactionsRepository
 let accountsRepository: InMemoryAccountsRepository
 let usersRepository: InMemoryUsersRepository
 let tagsRepository: InMemoryTagsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let clock: FakeClock
 let unitOfWork: RecordingUnitOfWork
 let sut: CreateTransferUseCase
@@ -49,9 +52,10 @@ describe('Criar transferência', () => {
     accountsRepository = new InMemoryAccountsRepository()
     usersRepository = new InMemoryUsersRepository()
     tagsRepository = new InMemoryTagsRepository()
+    recurrencesRepository = new InMemoryRecurrencesRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
     unitOfWork = new RecordingUnitOfWork()
-    sut = new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository)
+    sut = new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository, recurrencesRepository)
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId, initialBalance: Money.fromCents(100000) }, new UniqueEntityID('account-1')))
@@ -202,7 +206,7 @@ describe('Criar transferência', () => {
 
   it('não deve alterar o saldo de nenhuma das contas quando a gravação falha (RNF-0008)', async () => {
     transactionsRepository = new FailingTransactionsRepository()
-    sut = new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository)
+    sut = new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository, recurrencesRepository)
 
     await expect(sut.execute(request())).rejects.toThrow('falha simulada na gravação')
     expect(await settledSum('account-1')).toBe(0)
@@ -221,5 +225,33 @@ describe('Criar transferência', () => {
     expect(result.isLeft()).toBe(true)
     expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  it('deve gerar as parcelas da transferência com as duas contas, a data e a situação de cada uma (RN-0059, RN-0064, RN-0065, RN-0197, RN-0049)', async () => {
+    const recurrence = { type: RecurrenceType.Installments, installmentCount: 3 } as const
+
+    const result = await sut.execute(request({ amount: Money.fromCents(10000), recurrence }))
+
+    expect(result.isRight()).toBe(true)
+    if (result.isRight()) {
+      expect(result.value.installments).toEqual(transactionsRepository.items)
+    }
+
+    expect(recurrencesRepository.items).toHaveLength(1)
+    expect(unitOfWork.runs).toBe(1)
+
+    expect(
+      transactionsRepository.items.map(transaction => [
+        transaction.destinationAccountId?.toString(),
+        transaction.installment?.number,
+        transaction.amount.amountInCents,
+        transaction.date.toString(),
+        transaction.status,
+      ]),
+    ).toEqual([
+      ['account-2', 1, 3334, '2026-12-10', TransactionStatus.Settled],
+      ['account-2', 2, 3333, '2027-01-10', TransactionStatus.Planned],
+      ['account-2', 3, 3333, '2027-02-10', TransactionStatus.Planned],
+    ])
   })
 })

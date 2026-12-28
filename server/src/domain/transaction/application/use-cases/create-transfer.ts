@@ -8,9 +8,12 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
+import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { validateTags } from '@domain/transaction/application/use-cases/validate-tags'
 import { validateTransferAccounts, ValidateTransferAccountsError } from '@domain/transaction/application/use-cases/validate-transfer-accounts'
+import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
+import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -24,9 +27,10 @@ export interface CreateTransferRequest {
   description?: string
   date: LocalDate
   tagIds?: string[]
+  recurrence?: { type: RecurrenceType.Installments; installmentCount: number }
 }
 
-export type CreateTransferResponse = Either<ValidateTransferAccountsError, { transaction: Transaction }>
+export type CreateTransferResponse = Either<ValidateTransferAccountsError, { transaction: Transaction; installments: Transaction[] }>
 
 export class CreateTransferUseCase implements UseCase<CreateTransferRequest, CreateTransferResponse> {
   constructor(
@@ -36,9 +40,10 @@ export class CreateTransferUseCase implements UseCase<CreateTransferRequest, Cre
     private readonly clock: Clock,
     private readonly unitOfWork: UnitOfWork,
     private readonly tagsRepository: TagsRepository,
+    private readonly recurrencesRepository: RecurrencesRepository,
   ) {}
 
-  async execute({ ownerId, accountId, destinationAccountId, amount, description, date, tagIds = [] }: CreateTransferRequest): Promise<CreateTransferResponse> {
+  async execute({ ownerId, accountId, destinationAccountId, amount, description, date, tagIds = [], recurrence: recurrenceRequest }: CreateTransferRequest): Promise<CreateTransferResponse> {
     const user = await this.usersRepository.findById(ownerId)
 
     if (!user || user.isDeleted()) {
@@ -58,25 +63,35 @@ export class CreateTransferUseCase implements UseCase<CreateTransferRequest, Cre
     }
 
     const today = this.clock.today(user.timeZone)
-    const transaction = Transaction.create({
-      ownerId: new UniqueEntityID(ownerId),
-      accountId: new UniqueEntityID(accountId),
-      destinationAccountId: new UniqueEntityID(destinationAccountId),
-      categoryId: null,
-      debitCardId: null,
-      type: TransactionType.Transfer,
-      amount,
-      description: description ?? null,
-      date,
-      status: Transaction.statusOnCreation(date, today, user.createPastTransactionsAsPlanned),
-      origin: TransactionOrigin.Manual,
-      tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
-    })
+    const recurrence = recurrenceRequest === undefined ? null : Recurrence.create({ ...recurrenceRequest, ownerId: new UniqueEntityID(ownerId) })
+    const entries = recurrence?.planInstallments(amount, date) ?? [{ amount, date, installment: null }]
+
+    const transactions = entries.map(entry =>
+      Transaction.create({
+        ownerId: new UniqueEntityID(ownerId),
+        accountId: new UniqueEntityID(accountId),
+        destinationAccountId: new UniqueEntityID(destinationAccountId),
+        categoryId: null,
+        debitCardId: null,
+        type: TransactionType.Transfer,
+        description: description ?? null,
+        status: Transaction.statusOnCreation(entry.date, today, user.createPastTransactionsAsPlanned),
+        origin: TransactionOrigin.Manual,
+        tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
+        ...entry,
+      }),
+    )
 
     return this.unitOfWork.run(async () => {
-      await this.transactionsRepository.create(transaction)
+      if (recurrence) {
+        await this.recurrencesRepository.create(recurrence)
+      }
 
-      return right({ transaction })
+      for (const transaction of transactions) {
+        await this.transactionsRepository.create(transaction)
+      }
+
+      return right({ transaction: transactions[0], installments: recurrence ? transactions : [] })
     })
   }
 }

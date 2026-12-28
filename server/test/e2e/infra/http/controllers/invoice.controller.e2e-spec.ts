@@ -128,6 +128,35 @@ describe('InvoiceController (e2e)', () => {
     })
   })
 
+  describe('Invoices of installments', () => {
+    beforeAll(resetData)
+
+    it('GET /invoices mantém cada parcela na sua fatura depois de alterados os dias da conta', async () => {
+      await createResource('/transactions', 'transaction', {
+        accountId: creditCardAccountId,
+        categoryId,
+        type: 'expense',
+        amount: 10000,
+        date: '2099-01-05',
+        recurrence: { type: 'installments', installmentCount: 3 },
+      })
+      await request(app.getHttpServer())
+        .patch(`/accounts/${creditCardAccountId}`)
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ closingDay: 20, dueDay: 27 })
+
+      const list = await get(`/invoices?accountId=${creditCardAccountId}`)
+      const [thirdInvoice, secondInvoice, firstInvoice] = list.body.invoices
+      const details = await get(`/invoices/${secondInvoice.id}`)
+
+      expect(thirdInvoice).toMatchObject({ closingDate: '2099-03-20', totalAmount: { amountInCents: 3333 }, status: 'open' })
+      expect(secondInvoice).toMatchObject({ closingDate: '2099-02-20', totalAmount: { amountInCents: 3333 }, status: 'open' })
+      expect(firstInvoice).toMatchObject({ closingDate: '2099-01-20', totalAmount: { amountInCents: 3334 }, status: 'open' })
+
+      expect(details.body.transactions).toMatchObject([{ date: '2099-02-05', installment: { number: 2, total: 3 } }])
+    })
+  })
+
   describe('Get invoice', () => {
     let refundInvoiceId: string
     let purchaseInvoiceId: string

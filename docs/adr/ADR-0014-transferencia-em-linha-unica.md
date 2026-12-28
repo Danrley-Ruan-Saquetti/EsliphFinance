@@ -30,7 +30,7 @@ A _Transferência_ é uma linha de `transactions` com `type = 'transfer'`. `acco
 
 O sinal do valor depende da _Conta_ que se olha: `Transaction.signedAmountFor(accountId)` é negativo na origem e positivo no destino. Toda consulta por _Conta_ procura a _Conta_ nas duas colunas: a soma do saldo usa `account_id = X or destination_account_id = X`, com uma expressão `case` para o sinal, e o filtro por _Conta_ da listagem faz o mesmo. O índice `transactions_destination_account_id_index` atende à metade nova da condição.
 
-A gravação é um `INSERT` só, e por isso a RNF-0008 vem do próprio banco: ou as duas _Contas_ veem a _Transferência_, ou nenhuma vê. O caso de uso grava pela `UnitOfWork` mesmo assim, para que a garantia não dependa de a escrita continuar sendo uma só.
+A gravação é um `INSERT` só, e por isso a RNF-0008 vem do próprio banco: ou as duas _Contas_ veem a _Transferência_, ou nenhuma vê. O caso de uso grava pela `UnitOfWork` mesmo assim, para que a garantia não dependa de a escrita continuar sendo uma só. É o que acontece na _Transferência_ parcelada (RN-0064, ADR-0015), que grava uma linha por parcela.
 
 ## Consequências
 
@@ -38,7 +38,7 @@ A gravação é um `INSERT` só, e por isso a RNF-0008 vem do próprio banco: ou
 
 - A saída e a entrada não podem divergir: o valor, a data e a situação são uma coluna cada, e a soma dos saldos das duas _Contas_ não muda com a _Transferência_ (RN-0021).
 - A efetivação, a reversão, a exclusão e a consulta valem para a _Transferência_ sem código novo, e a _Transferência_ tem um id só.
-- A atomicidade da RNF-0008 não depende de nenhuma coordenação entre gravações.
+- A atomicidade da RNF-0008 entre as duas _Contas_ não depende de nenhuma coordenação entre gravações.
 - A RN-0089 já se cumpre na entidade, que recusa a troca de tipo de ou para "Transferência".
 
 ### O que se aceita perder

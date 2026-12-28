@@ -13,6 +13,7 @@ import { IncompatibleCategoryNatureError } from '@domain/category/application/us
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { CreateTransactionRequest, CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { IncompatibleDebitCardError } from '@domain/transaction/application/use-cases/errors/incompatible-debit-card-error'
+import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -20,6 +21,7 @@ import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryTagsRepository } from '@infra/database/in-memory/in-memory-tags-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
@@ -30,6 +32,7 @@ import { makeDebitCard } from '@tests/factories/make-debit-card'
 import { makeTag } from '@tests/factories/make-tag'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
+import { RecordingUnitOfWork } from '@tests/fakes/recording-unit-of-work'
 
 const OWNER_ID = 'owner-a'
 const ownerId = new UniqueEntityID(OWNER_ID)
@@ -44,6 +47,7 @@ let debitCardsRepository: InMemoryDebitCardsRepository
 let usersRepository: InMemoryUsersRepository
 let invoicesRepository: InMemoryInvoicesRepository
 let tagsRepository: InMemoryTagsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let clock: FakeClock
 let sut: CreateTransactionUseCase
 
@@ -56,8 +60,9 @@ describe('Criar transação', () => {
     usersRepository = new InMemoryUsersRepository()
     invoicesRepository = new InMemoryInvoicesRepository()
     tagsRepository = new InMemoryTagsRepository()
+    recurrencesRepository = new InMemoryRecurrencesRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
-    sut = new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, new InMemoryUnitOfWork(), tagsRepository)
+    sut = new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, new InMemoryUnitOfWork(), tagsRepository, recurrencesRepository)
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('account-1')))
@@ -419,5 +424,139 @@ describe('Criar transação', () => {
     expect(result.isLeft()).toBe(true)
     expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  describe('parcelada', () => {
+    const inThreeInstallments = { type: RecurrenceType.Installments, installmentCount: 3 } as const
+
+    function storedDates(): string[] {
+      return transactionsRepository.items.map(transaction => transaction.date.toString())
+    }
+
+    it('deve gerar as parcelas vinculadas à mesma repetição do usuário, identificadas pelo número e pelo total (RN-0059, RN-0064, RN-0010)', async () => {
+      const result = await sut.execute(request({ amount: Money.fromCents(10000), recurrence: inThreeInstallments }))
+
+      expect(result.isRight()).toBe(true)
+      if (result.isRight()) {
+        expect(result.value.transaction).toBe(transactionsRepository.items[0])
+        expect(result.value.installments).toEqual(transactionsRepository.items)
+      }
+
+      expect(recurrencesRepository.items).toHaveLength(1)
+      expect(recurrencesRepository.items[0].ownerId.toString()).toBe(OWNER_ID)
+      expect(recurrencesRepository.items[0].type).toBe(RecurrenceType.Installments)
+
+      const recurrenceId = recurrencesRepository.items[0].id.toString()
+
+      expect(transactionsRepository.items.map(({ installment }) => [installment?.recurrenceId, installment?.number, installment?.total])).toEqual([
+        [recurrenceId, 1, 3],
+        [recurrenceId, 2, 3],
+        [recurrenceId, 3, 3],
+      ])
+    })
+
+    it('deve dividir o valor com a diferença de arredondamento na primeira parcela (RN-0065, RNF-0004)', async () => {
+      await sut.execute(request({ amount: Money.fromCents(10000), recurrence: inThreeInstallments }))
+
+      expect(transactionsRepository.items.map(transaction => transaction.amount.amountInCents)).toEqual([3334, 3333, 3333])
+    })
+
+    it('deve repetir em cada parcela a conta, a categoria, o cartão de débito, a descrição e as tags (RN-0037, RN-0040, RN-0102)', async () => {
+      await sut.execute(request({ debitCardId: 'debit-card-1', tagIds: ['tag-1'], recurrence: inThreeInstallments }))
+
+      expect(transactionsRepository.items).toHaveLength(3)
+      for (const transaction of transactionsRepository.items) {
+        expect(transaction.accountId.toString()).toBe('account-1')
+        expect(transaction.categoryId?.toString()).toBe('expense-category')
+        expect(transaction.debitCardId?.toString()).toBe('debit-card-1')
+        expect(transaction.description).toBe('Almoço')
+        expect(transaction.tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
+      }
+    })
+
+    it('deve definir a data de cada parcela no mesmo dia do mês subsequente, ajustado ao último dia (RN-0197)', async () => {
+      await sut.execute(request({ date: LocalDate.parse('2026-12-31'), recurrence: inThreeInstallments }))
+
+      expect(storedDates()).toEqual(['2026-12-31', '2027-01-31', '2027-02-28'])
+    })
+
+    it('deve definir a situação de cada parcela pela própria data, com a de hoje "Efetivada" (RN-0049, RN-0131)', async () => {
+      await sut.execute(request({ date: LocalDate.parse('2026-11-17'), recurrence: inThreeInstallments }))
+
+      expect(transactionsRepository.items.map(transaction => transaction.status)).toEqual([TransactionStatus.Settled, TransactionStatus.Settled, TransactionStatus.Planned])
+    })
+
+    it('deve criar todas as parcelas "Previstas" quando o usuário configurou assim (RN-0130)', async () => {
+      const plannerId = new UniqueEntityID('planner')
+
+      await usersRepository.create(makeUser({ createPastTransactionsAsPlanned: true }, plannerId))
+      await accountsRepository.create(makeAccount({ ownerId: plannerId }, new UniqueEntityID('planner-account')))
+      await categoriesRepository.create(makeCategory({ ownerId: plannerId, nature: CategoryNature.Expense }, new UniqueEntityID('planner-category')))
+
+      await sut.execute(request({ ownerId: 'planner', accountId: 'planner-account', categoryId: 'planner-category', recurrence: inThreeInstallments }))
+
+      expect(transactionsRepository.items.map(transaction => transaction.status)).toEqual([TransactionStatus.Planned, TransactionStatus.Planned, TransactionStatus.Planned])
+    })
+
+    it('deve atribuir cada parcela à Fatura do seu período na Conta de cartão (RN-0053)', async () => {
+      await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card')))
+
+      await sut.execute(request({ accountId: 'credit-card', recurrence: inThreeInstallments }))
+
+      expect(invoicesRepository.items).toHaveLength(3)
+      for (const [index, invoice] of invoicesRepository.items.entries()) {
+        expect(invoice.period.contains(transactionsRepository.items[index].date)).toBe(true)
+      }
+    })
+
+    it('deve recusar uma parcela só sem gravar nada (RN-0064)', async () => {
+      const recurrence = { type: RecurrenceType.Installments, installmentCount: 1 } as const
+
+      await expect(sut.execute(request({ recurrence }))).rejects.toThrow(InvariantError)
+
+      expect(recurrencesRepository.items).toHaveLength(0)
+      expect(transactionsRepository.items).toHaveLength(0)
+    })
+
+    it('deve recusar o valor que deixaria uma parcela zerada sem gravar nada (RN-0041)', async () => {
+      await expect(sut.execute(request({ amount: Money.fromCents(2), recurrence: inThreeInstallments }))).rejects.toThrow(InvariantError)
+
+      expect(recurrencesRepository.items).toHaveLength(0)
+      expect(transactionsRepository.items).toHaveLength(0)
+    })
+
+    it('deve gravar a repetição e todas as parcelas numa única UnitOfWork (RNF-0008)', async () => {
+      const unitOfWork = new RecordingUnitOfWork()
+
+      sut = new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, tagsRepository, recurrencesRepository)
+
+      await sut.execute(request({ recurrence: inThreeInstallments }))
+
+      expect(unitOfWork.runs).toBe(1)
+      expect(transactionsRepository.items).toHaveLength(3)
+    })
+
+    it('deve responder como inexistente a conta de outro usuário e não gravar nenhuma parcela (RN-0010, RN-0011)', async () => {
+      await accountsRepository.create(makeAccount({ ownerId: otherOwnerId }, new UniqueEntityID('other-account')))
+
+      const result = await sut.execute(request({ accountId: 'other-account', recurrence: inThreeInstallments }))
+
+      expect(result.isLeft()).toBe(true)
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+      expect(recurrencesRepository.items).toHaveLength(0)
+      expect(transactionsRepository.items).toHaveLength(0)
+    })
+
+    it('não deve criar repetição nem parcelas na transação que não se repete (RN-0059)', async () => {
+      const result = await sut.execute(request())
+
+      expect(result.isRight()).toBe(true)
+      if (result.isRight()) {
+        expect(result.value.installments).toEqual([])
+      }
+
+      expect(recurrencesRepository.items).toHaveLength(0)
+      expect(transactionsRepository.items[0].installment).toBeNull()
+    })
   })
 })

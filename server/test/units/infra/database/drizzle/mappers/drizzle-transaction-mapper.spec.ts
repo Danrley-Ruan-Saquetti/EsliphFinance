@@ -6,7 +6,8 @@ import { Money } from '@core/value-objects/money'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
-import { DrizzleTransactionMapper } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
+import { Installment } from '@domain/transaction/enterprise/value-objects/installment'
+import { DrizzleTransactionMapper, TransactionRecord } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
 import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 
 const TRANSACTION_ID = '0b4d6c1e-7f2a-4c3b-9d8e-1a2b3c4d5e6f'
@@ -17,6 +18,7 @@ const CATEGORY_ID = '3e7a9f4b-0c5d-4f6e-8a1b-4d5e6f708192'
 const DEBIT_CARD_ID = '4f8b0a5c-1d6e-4a7f-9b2c-5e6f708192a3'
 const TAG_ID = '6b0d2c7e-3f8a-4c9b-9d4e-708192a3b4c5'
 const OTHER_TAG_ID = '7c1e3d8f-4a9b-4dac-8e5f-8192a3b4c5d6'
+const RECURRENCE_ID = '8d2f4e9a-5bac-4ebd-9f60-92a3b4c5d6e7'
 const CREATED_AT = new Date('2026-12-01T12:00:00Z')
 
 describe('DrizzleTransactionMapper', () => {
@@ -34,6 +36,9 @@ describe('DrizzleTransactionMapper', () => {
       date: '2026-12-05',
       status: 'planned' as const,
       origin: 'manual' as const,
+      recurrenceId: null,
+      installmentNumber: null,
+      installmentCount: null,
       createdAt: CREATED_AT,
     }
 
@@ -68,6 +73,9 @@ describe('DrizzleTransactionMapper', () => {
       date: '2026-12-05',
       status: 'settled' as const,
       origin: 'manual' as const,
+      recurrenceId: null,
+      installmentNumber: null,
+      installmentCount: null,
       createdAt: CREATED_AT,
     }
 
@@ -90,6 +98,9 @@ describe('DrizzleTransactionMapper', () => {
       date: '2026-12-05',
       status: 'settled' as const,
       origin: 'manual' as const,
+      recurrenceId: null,
+      installmentNumber: null,
+      installmentCount: null,
       createdAt: CREATED_AT,
     }
 
@@ -140,6 +151,8 @@ describe('DrizzleTransactionMapper', () => {
       date: '2026-02-28',
       status: 'settled',
       origin: 'manual',
+      recurrenceId: null,
+      installmentNumber: null,
       createdAt: CREATED_AT,
     })
   })
@@ -169,5 +182,15 @@ describe('DrizzleTransactionMapper', () => {
       { transactionId: TRANSACTION_ID, tagId: TAG_ID },
       { transactionId: TRANSACTION_ID, tagId: OTHER_TAG_ID },
     ])
+  })
+
+  it('deve converter nos dois sentidos a parcela, com o total vindo da repetição (RN-0064)', () => {
+    const installment = Installment.create({ recurrenceId: RECURRENCE_ID, number: 2, total: 3 })
+
+    const persisted = DrizzleTransactionMapper.toPersistence(makeTransaction({ installment }))
+    const restored = DrizzleTransactionMapper.toDomain({ ...persisted, installmentCount: 3 } as TransactionRecord)
+
+    expect(persisted).toMatchObject({ recurrenceId: RECURRENCE_ID, installmentNumber: 2 })
+    expect(restored.installment).toEqual(installment)
   })
 })

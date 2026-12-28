@@ -257,3 +257,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. A **data** da _Transação_ é um fato que o _Usuário_ informou, e a repetição só diz o que vem depois dela. A alternativa 2 impede o _Usuário_ de registrar hoje uma despesa que passa a se repetir no fim do mês, e a 3 altera um lançamento que pode já estar "Efetivado".
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, `listOccurrenceDates` devolve só os dias que a frequência gera, e a criação da repetição (LIPH-87) é quem depende da resposta.
+
+## DA-0015 — Quantidade máxima de parcelas
+
+- **status:** open
+
+**Contexto**: A RN-0064 fixa o mínimo de 2 parcelas e não diz o máximo. Cada parcela é uma _Transação_ gravada na criação, então uma quantidade sem limite permite que uma única requisição gere um volume de registros que o sistema não atende.
+
+**Impacto**: RF-0008, RN-0064.
+
+**Alternativas**:
+
+1. Fixar um máximo que cubra o financiamento mais longo do mercado: 420 parcelas (35 anos) no crédito imobiliário.
+2. Fixar um máximo menor, próximo do parcelamento de compra no cartão, e tratar o financiamento como repetição do **tipo** "Padrão" com **data final**.
+3. Não fixar máximo como regra de negócio, mantendo só um limite técnico.
+
+**Recomendação do analista**: Alternativa 1. O _Usuário_ que registra um financiamento espera ver "parcela 37 de 360", e a alternativa 2 perde essa identificação. A alternativa 3 deixa o _Usuário_ esbarrar num limite que nenhuma regra explica.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API recusa mais de 480 parcelas por requisição. É um limite técnico de proteção, com valor inicial não medido e acima da alternativa 1, e não uma regra de negócio.

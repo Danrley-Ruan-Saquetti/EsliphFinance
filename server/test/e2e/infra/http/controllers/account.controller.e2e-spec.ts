@@ -1,10 +1,13 @@
 import { INestApplication } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
+import { gt } from 'drizzle-orm'
 import request from 'supertest'
 import { App } from 'supertest/types'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '@app.module'
+import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
+import { invoices } from '@infra/database/drizzle/schemas'
 import { cleanDatabase } from '@tests/database/clean-database'
 
 describe('AccountController (e2e)', () => {
@@ -176,6 +179,40 @@ describe('AccountController (e2e)', () => {
 
       expect(response.statusCode).toBe(200)
       expect(account.body.account).toMatchObject({ name: 'Inter', initialBalance: { amountInCents: -2500 } })
+    })
+
+    it('PATCH /accounts/:accountId refaz as Faturas futuras das parcelas com os novos dias', async () => {
+      const card = await postAccount({ groupId: creditCardGroupId, name: 'Visa', icon: 'card', color: '#000000', limit: 500000, closingDay: 10, dueDay: 15 })
+      const accountId = card.body.account.id
+      const category = await request(app.getHttpServer())
+        .post('/categories')
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Compras', nature: 'expense', icon: 'cart', color: '#ff8800' })
+
+      await request(app.getHttpServer())
+        .post('/transactions')
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({
+          accountId,
+          categoryId: category.body.category.id,
+          type: 'expense',
+          amount: 10000,
+          date: '2099-01-28',
+          recurrence: { type: 'installments', installmentCount: 2 },
+        })
+
+      const response = await request(app.getHttpServer())
+        .patch(`/accounts/${accountId}`)
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ closingDay: 20, dueDay: 27 })
+
+      const records = await app.get(DrizzleService).db.select().from(invoices).where(gt(invoices.periodStart, '2099-01-01')).orderBy(invoices.closingDate)
+
+      expect(response.statusCode).toBe(200)
+      expect(records).toMatchObject([
+        { accountId, periodStart: '2099-01-21', closingDate: '2099-02-20', dueDate: '2099-02-27' },
+        { accountId, periodStart: '2099-02-21', closingDate: '2099-03-20', dueDate: '2099-03-27' },
+      ])
     })
 
     it('PATCH /accounts/:accountId responde 422 ao mover a conta para grupo de outro tipo', async () => {
