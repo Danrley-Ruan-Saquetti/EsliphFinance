@@ -127,6 +127,13 @@
       "when": 1798487789444,
       "tag": "0017_create_recurrences",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798489630051,
+      "tag": "0018_create_balance_adjustments",
+      "breakpoints": true
     }
   ]
 }
