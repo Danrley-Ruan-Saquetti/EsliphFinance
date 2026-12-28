@@ -67,6 +67,16 @@ describe('TransactionController (e2e)', () => {
     return request(app.getHttpServer()).post('/transactions').set('authorization', `Bearer ${token}`).send(body)
   }
 
+  async function createTag(name: string, token = accessToken): Promise<string> {
+    const response = await request(app.getHttpServer()).post('/tags').set('authorization', `Bearer ${token}`).send({ name })
+
+    return response.body.tag.id
+  }
+
+  function getTransaction(transactionId: string) {
+    return request(app.getHttpServer()).get(`/transactions/${transactionId}`).set('authorization', `Bearer ${accessToken}`)
+  }
+
   function postRefund(transactionId: string) {
     return request(app.getHttpServer()).post(`/transactions/${transactionId}/refunds`).set('authorization', `Bearer ${accessToken}`).send({ amount: 1000, date: '2026-01-12' })
   }
@@ -137,6 +147,31 @@ describe('TransactionController (e2e)', () => {
 
       expect(response.statusCode).toBe(201)
       expect(response.body.transaction.debitCardId).toBe(debitCardId)
+    })
+
+    it('POST /transactions grava a transação com as tags do usuário', async () => {
+      const tagIds = [await createTag('Viagem'), await createTag('Trabalho')]
+
+      const response = await postTransaction({ ...expenseBody(), tagIds })
+      const stored = await getTransaction(response.body.transaction.id)
+
+      expect(response.statusCode).toBe(201)
+      expect([...stored.body.transaction.tagIds].sort()).toEqual([...tagIds].sort())
+    })
+
+    it('POST /transactions responde 404 para a tag de outro usuário', async () => {
+      const tagId = await createTag('Alheia', otherAccessToken)
+
+      const response = await postTransaction({ ...expenseBody(), tagIds: [tagId] })
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('POST /transactions responde 422 para a tag que não é identificador', async () => {
+      const response = await postTransaction({ ...expenseBody(), tagIds: ['viagem'] })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
     })
 
     it('POST /transactions responde 422 para o cartão de débito arquivado', async () => {
@@ -218,6 +253,15 @@ describe('TransactionController (e2e)', () => {
       })
       expect(origin.body.balance.amountInCents).toBe(-30000)
       expect(destination.body.balance.amountInCents).toBe(30000)
+    })
+
+    it('POST /transactions/transfers grava a transferência com tags', async () => {
+      const tagId = await createTag('Reserva')
+
+      const response = await postTransfer({ accountId, destinationAccountId, amount: 100, date: '2026-01-10', tagIds: [tagId] })
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body.transaction.tagIds).toEqual([tagId])
     })
 
     it('POST /transactions/transfers responde 422 para a categoria informada', async () => {
@@ -380,6 +424,18 @@ describe('TransactionController (e2e)', () => {
       expect(response.body.transaction.debitCardId).toBeNull()
     })
 
+    it('PATCH /transactions/:transactionId substitui as tags da transação', async () => {
+      const firstTagId = await createTag('Viagem')
+      const secondTagId = await createTag('Trabalho')
+      const created = await postTransaction({ ...expenseBody(), tagIds: [firstTagId] })
+
+      const response = await patchTransaction(created.body.transaction.id, { tagIds: [secondTagId] })
+      const stored = await getTransaction(created.body.transaction.id)
+
+      expect(response.statusCode).toBe(200)
+      expect(stored.body.transaction.tagIds).toEqual([secondTagId])
+    })
+
     it('PATCH /transactions/:transactionId responde 404 para a transação de outro usuário', async () => {
       const created = await postTransaction(expenseBody())
 
@@ -516,6 +572,17 @@ describe('TransactionController (e2e)', () => {
       const response = await deleteTransaction(created.body.transaction.id)
 
       expect(response.statusCode).toBe(204)
+    })
+
+    it('DELETE /transactions/:transactionId exclui a transação que possui tags e mantém as tags', async () => {
+      const tagId = await createTag('Viagem')
+      const created = await postTransaction({ ...expenseBody(), tagIds: [tagId] })
+
+      const response = await deleteTransaction(created.body.transaction.id)
+      const tag = await request(app.getHttpServer()).get(`/tags/${tagId}`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(204)
+      expect(tag.statusCode).toBe(200)
     })
 
     it('DELETE /transactions/:transactionId responde 404 para a transação de outro usuário', async () => {

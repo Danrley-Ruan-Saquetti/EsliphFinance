@@ -20,12 +20,14 @@ import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryTagsRepository } from '@infra/database/in-memory/in-memory-tags-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeCategory } from '@tests/factories/make-category'
 import { makeDebitCard } from '@tests/factories/make-debit-card'
+import { makeTag } from '@tests/factories/make-tag'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
 
@@ -41,6 +43,7 @@ let categoriesRepository: InMemoryCategoriesRepository
 let debitCardsRepository: InMemoryDebitCardsRepository
 let usersRepository: InMemoryUsersRepository
 let invoicesRepository: InMemoryInvoicesRepository
+let tagsRepository: InMemoryTagsRepository
 let clock: FakeClock
 let sut: CreateTransactionUseCase
 
@@ -52,8 +55,9 @@ describe('Criar transação', () => {
     debitCardsRepository = new InMemoryDebitCardsRepository()
     usersRepository = new InMemoryUsersRepository()
     invoicesRepository = new InMemoryInvoicesRepository()
+    tagsRepository = new InMemoryTagsRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
-    sut = new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, new InMemoryUnitOfWork())
+    sut = new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, new InMemoryUnitOfWork(), tagsRepository)
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('account-1')))
@@ -61,6 +65,9 @@ describe('Criar transação', () => {
     await categoriesRepository.create(makeCategory({ ownerId, name: 'Salário', nature: CategoryNature.Income }, new UniqueEntityID('income-category')))
     await categoriesRepository.create(makeCategory({ ownerId, name: 'Diversos', nature: CategoryNature.Both }, new UniqueEntityID('both-category')))
     await debitCardsRepository.create(makeDebitCard({ ownerId, accountId: new UniqueEntityID('account-1') }, new UniqueEntityID('debit-card-1')))
+    await tagsRepository.create(makeTag({ ownerId, name: 'Viagem' }, new UniqueEntityID('tag-1')))
+    await tagsRepository.create(makeTag({ ownerId, name: 'Trabalho' }, new UniqueEntityID('tag-2')))
+    await tagsRepository.create(makeTag({ ownerId: otherOwnerId, name: 'Alheia' }, new UniqueEntityID('other-tag')))
   })
 
   function request(override: Partial<CreateTransactionRequest> = {}): CreateTransactionRequest {
@@ -371,5 +378,46 @@ describe('Criar transação', () => {
 
     expect(result.isLeft()).toBe(true)
     expect(invoicesRepository.items).toHaveLength(0)
+  })
+
+  it('deve criar a transação sem tags quando nenhuma é informada (RN-0037)', async () => {
+    await sut.execute(request())
+
+    expect(transactionsRepository.items[0].tagIds).toEqual([])
+  })
+
+  it('deve gravar a transação com uma tag (RN-0037)', async () => {
+    await sut.execute(request({ tagIds: ['tag-1'] }))
+
+    expect(transactionsRepository.items[0].tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
+  })
+
+  it('deve gravar a transação com várias tags, sem repetir a mesma tag (RN-0037)', async () => {
+    await sut.execute(request({ tagIds: ['tag-1', 'tag-2', 'tag-1'] }))
+
+    expect(transactionsRepository.items[0].tagIds.map(tagId => tagId.toString())).toEqual(['tag-1', 'tag-2'])
+  })
+
+  it('deve aceitar a mesma tag em transações de categorias diferentes (RN-0038)', async () => {
+    await sut.execute(request({ categoryId: 'expense-category', tagIds: ['tag-1'] }))
+    await sut.execute(request({ categoryId: 'income-category', type: TransactionType.Income, tagIds: ['tag-1'] }))
+
+    expect(transactionsRepository.items.map(transaction => transaction.tagIds.map(tagId => tagId.toString()))).toEqual([['tag-1'], ['tag-1']])
+  })
+
+  it('deve responder ResourceNotFoundError quando a tag não existe', async () => {
+    const result = await sut.execute(request({ tagIds: ['tag-1', 'tag-inexistente'] }))
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  it('deve responder como inexistente a tag de outro usuário e não gravar a transação (RN-0010, RN-0011)', async () => {
+    const result = await sut.execute(request({ tagIds: ['other-tag'] }))
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    expect(transactionsRepository.items).toHaveLength(0)
   })
 })

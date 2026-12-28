@@ -22,6 +22,7 @@ import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memor
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
+import { InMemoryTagsRepository } from '@infra/database/in-memory/in-memory-tags-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
@@ -46,20 +47,21 @@ describe('TransactionController', () => {
     const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
     const invoicesRepository = new InMemoryInvoicesRepository()
     const unitOfWork = new InMemoryUnitOfWork()
+    const tagsRepository = new InMemoryTagsRepository()
 
     transactionsRepository = new InMemoryTransactionsRepository()
 
     const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
 
     sut = new TransactionController(
-      new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork),
+      new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, tagsRepository),
       new GetTransactionUseCase(transactionsRepository),
       new ListTransactionsUseCase(transactionsRepository, accountsRepository),
-      new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, refundsRepository),
+      new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, refundsRepository, tagsRepository),
       new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
-      new SettleTransactionUseCase(transactionsRepository, usersRepository, clock),
-      new RevertTransactionUseCase(transactionsRepository, refundsRepository),
-      new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork),
+      new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork),
+      new RevertTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
+      new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository),
     )
 
     await usersRepository.create(makeUser({}, ownerA))

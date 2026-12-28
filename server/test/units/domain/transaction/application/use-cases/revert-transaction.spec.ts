@@ -10,18 +10,21 @@ import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-r
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
+import { RecordingUnitOfWork } from '@tests/fakes/recording-unit-of-work'
 
 const ownerId = new UniqueEntityID('owner-a')
 
 let transactionsRepository: InMemoryTransactionsRepository
 let refundsRepository: InMemoryRefundsRepository
+let unitOfWork: RecordingUnitOfWork
 let sut: RevertTransactionUseCase
 
 describe('Reverter transação', () => {
   beforeEach(async () => {
     transactionsRepository = new InMemoryTransactionsRepository()
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
-    sut = new RevertTransactionUseCase(transactionsRepository, refundsRepository)
+    unitOfWork = new RecordingUnitOfWork()
+    sut = new RevertTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork)
 
     await transactionsRepository.create(
       makeTransaction({ ownerId, date: LocalDate.parse('2026-12-10'), status: TransactionStatus.Settled }, new UniqueEntityID('transaction-1')),
@@ -41,6 +44,15 @@ describe('Reverter transação', () => {
     }
     expect(storedTransaction().status).toBe(TransactionStatus.Planned)
     expect(storedTransaction().date.toString()).toBe('2026-12-10')
+  })
+
+  it('deve reverter dentro da UnitOfWork e manter as tags da transação (RN-0037, RN-0087)', async () => {
+    storedTransaction().replaceTags([new UniqueEntityID('tag-1')])
+
+    await sut.execute({ transactionId: 'transaction-1', ownerId: 'owner-a' })
+
+    expect(unitOfWork.runs).toBe(1)
+    expect(storedTransaction().tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
   })
 
   it('deve recusar a reversão da transação já "Prevista" (RN-0087)', async () => {

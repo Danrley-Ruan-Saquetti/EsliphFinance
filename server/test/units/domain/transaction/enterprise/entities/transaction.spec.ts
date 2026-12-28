@@ -351,4 +351,48 @@ describe('Transaction', () => {
       expect(Transaction.statusOnCreation(LocalDate.parse(date), today, true)).toBe(TransactionStatus.Planned)
     })
   })
+
+  describe('tags', () => {
+    it('deve criar a transação sem tags quando nenhuma é informada (RN-0037)', () => {
+      const transaction = createTransaction()
+
+      expect(transaction.tagIds).toEqual([])
+    })
+
+    it('deve guardar cada tag uma vez só na criação (RN-0037)', () => {
+      const transaction = createTransaction({ tagIds: [new UniqueEntityID('tag-1'), new UniqueEntityID('tag-2'), new UniqueEntityID('tag-1')] })
+
+      expect(transaction.tagIds.map(tagId => tagId.toString())).toEqual(['tag-1', 'tag-2'])
+    })
+
+    it('deve aceitar tags na transferência (RN-0037)', () => {
+      const transaction = createTransaction({ ...transferFields, tagIds: [new UniqueEntityID('tag-1')] })
+
+      expect(transaction.tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
+    })
+
+    it('deve substituir as tags, sem repetir a mesma tag (RN-0037)', () => {
+      const transaction = createTransaction({ tagIds: [new UniqueEntityID('tag-1')] })
+
+      transaction.replaceTags([new UniqueEntityID('tag-2'), new UniqueEntityID('tag-3'), new UniqueEntityID('tag-2')])
+
+      expect(transaction.tagIds.map(tagId => tagId.toString())).toEqual(['tag-2', 'tag-3'])
+    })
+
+    it('deve remover só a tag informada e manter as demais (RN-0115)', () => {
+      const transaction = createTransaction({ tagIds: [new UniqueEntityID('tag-1'), new UniqueEntityID('tag-2')] })
+
+      transaction.removeTag(new UniqueEntityID('tag-1'))
+
+      expect(transaction.tagIds.map(tagId => tagId.toString())).toEqual(['tag-2'])
+    })
+
+    it('não deve alterar as tags ao remover uma tag que a transação não possui (RN-0115)', () => {
+      const transaction = createTransaction({ tagIds: [new UniqueEntityID('tag-1')] })
+
+      transaction.removeTag(new UniqueEntityID('tag-2'))
+
+      expect(transaction.tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
+    })
+  })
 })

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { Tag } from '@domain/tag/enterprise/entities/tag'
@@ -30,6 +30,16 @@ export class DrizzleTagsRepository extends TagsRepository {
     const [record] = await this.txHost.tx.select().from(tags).where(eq(tags.id, id))
 
     return record ? DrizzleTagMapper.toDomain(record) : null
+  }
+
+  async findManyByIds(ids: string[]): Promise<Tag[]> {
+    if (ids.length === 0) {
+      return []
+    }
+
+    const records = await this.txHost.tx.select().from(tags).where(inArray(tags.id, ids))
+
+    return records.map(record => DrizzleTagMapper.toDomain(record))
   }
 
   async findByOwnerIdAndName(ownerId: string, name: string): Promise<Tag | null> {

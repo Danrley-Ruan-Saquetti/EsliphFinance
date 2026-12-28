@@ -54,6 +54,16 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve(this.items.some(transaction => transaction.debitCardId?.toString() === debitCardId))
   }
 
+  removeTagFromAll(tagId: string): Promise<void> {
+    const tagEntityId = new UniqueEntityID(tagId)
+
+    for (const transaction of this.items) {
+      transaction.removeTag(tagEntityId)
+    }
+
+    return Promise.resolve()
+  }
+
   sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {
     const totals = { settled: Money.zero(), plannedUntil: Money.zero() }
     const accountEntityId = new UniqueEntityID(accountId)

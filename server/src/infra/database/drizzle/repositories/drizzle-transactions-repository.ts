@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, gte, lte, or, SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lte, or, SQL, sql } from 'drizzle-orm'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
@@ -8,7 +8,9 @@ import { AccountTransactionTotals, TransactionsListFilter, TransactionsRepositor
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleTransactionMapper } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
-import { transactions } from '@infra/database/drizzle/schemas'
+import { transactions, transactionTags } from '@infra/database/drizzle/schemas'
+
+type TransactionRecord = typeof transactions.$inferSelect
 
 function involvesAccount(accountId: string): SQL | undefined {
   return or(eq(transactions.accountId, accountId), eq(transactions.destinationAccountId, accountId))
@@ -26,6 +28,7 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
 
   async create(transaction: Transaction): Promise<void> {
     await this.txHost.tx.insert(transactions).values(DrizzleTransactionMapper.toPersistence(transaction))
+    await this.insertTags(transaction)
   }
 
   async save(transaction: Transaction): Promise<void> {
@@ -33,22 +36,25 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
       .update(transactions)
       .set(DrizzleTransactionMapper.toPersistence(transaction))
       .where(eq(transactions.id, transaction.id.toString()))
+    await this.txHost.tx.delete(transactionTags).where(eq(transactionTags.transactionId, transaction.id.toString()))
+    await this.insertTags(transaction)
   }
 
   async delete(transaction: Transaction): Promise<void> {
+    await this.txHost.tx.delete(transactionTags).where(eq(transactionTags.transactionId, transaction.id.toString()))
     await this.txHost.tx.delete(transactions).where(eq(transactions.id, transaction.id.toString()))
   }
 
   async findById(id: string): Promise<Transaction | null> {
     const [record] = await this.txHost.tx.select().from(transactions).where(eq(transactions.id, id))
 
-    return record ? DrizzleTransactionMapper.toDomain(record) : null
+    return record ? this.toDomainWithTags(record) : null
   }
 
   async findByIdForUpdate(id: string): Promise<Transaction | null> {
     const [record] = await this.txHost.tx.select().from(transactions).where(eq(transactions.id, id)).for('update')
 
-    return record ? DrizzleTransactionMapper.toDomain(record) : null
+    return record ? this.toDomainWithTags(record) : null
   }
 
   async findMany({ ownerId, from, to, accountId }: TransactionsListFilter): Promise<Transaction[]> {
@@ -64,14 +70,19 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
         ),
       )
       .orderBy(asc(transactions.date), asc(transactions.createdAt), asc(transactions.id))
+    const tagIdsByTransactionId = await this.findTagIdsByTransactionIds(records.map(record => record.id))
 
-    return records.map(record => DrizzleTransactionMapper.toDomain(record))
+    return records.map(record => DrizzleTransactionMapper.toDomain(record, tagIdsByTransactionId.get(record.id)))
   }
 
   async existsByDebitCardId(debitCardId: string): Promise<boolean> {
     const records = await this.txHost.tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.debitCardId, debitCardId)).limit(1)
 
     return records.length > 0
+  }
+
+  async removeTagFromAll(tagId: string): Promise<void> {
+    await this.txHost.tx.delete(transactionTags).where(eq(transactionTags.tagId, tagId))
   }
 
   async sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {
@@ -86,5 +97,39 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
       .where(involvesAccount(accountId))
 
     return { settled: Money.fromCents(totals.settled), plannedUntil: Money.fromCents(totals.plannedUntil) }
+  }
+
+  private async insertTags(transaction: Transaction): Promise<void> {
+    const records = DrizzleTransactionMapper.toTagsPersistence(transaction)
+
+    if (records.length > 0) {
+      await this.txHost.tx.insert(transactionTags).values(records)
+    }
+  }
+
+  private async toDomainWithTags(record: TransactionRecord): Promise<Transaction> {
+    const tagIdsByTransactionId = await this.findTagIdsByTransactionIds([record.id])
+
+    return DrizzleTransactionMapper.toDomain(record, tagIdsByTransactionId.get(record.id))
+  }
+
+  private async findTagIdsByTransactionIds(transactionIds: string[]): Promise<Map<string, string[]>> {
+    const tagIdsByTransactionId = new Map<string, string[]>()
+
+    if (transactionIds.length === 0) {
+      return tagIdsByTransactionId
+    }
+
+    const records = await this.txHost.tx
+      .select()
+      .from(transactionTags)
+      .where(inArray(transactionTags.transactionId, transactionIds))
+      .orderBy(asc(transactionTags.tagId))
+
+    for (const { transactionId, tagId } of records) {
+      tagIdsByTransactionId.set(transactionId, [...(tagIdsByTransactionId.get(transactionId) ?? []), tagId])
+    }
+
+    return tagIdsByTransactionId
   }
 }

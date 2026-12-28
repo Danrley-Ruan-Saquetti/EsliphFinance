@@ -14,8 +14,10 @@ import { IncompatibleCategoryNatureError } from '@domain/category/application/us
 import { isCategorySelectable } from '@domain/category/application/use-cases/is-category-selectable'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
+import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { validateDebitCard, ValidateDebitCardError } from '@domain/transaction/application/use-cases/validate-debit-card'
+import { validateTags } from '@domain/transaction/application/use-cases/validate-tags'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -30,6 +32,7 @@ export interface CreateTransactionRequest {
   amount: Money
   description?: string
   date: LocalDate
+  tagIds?: string[]
 }
 
 type CreateTransactionError = ResourceNotFoundError | IncompatibleCategoryNatureError | ArchivedCategoryError | ValidateDebitCardError
@@ -46,9 +49,10 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
     private readonly clock: Clock,
     private readonly invoicesRepository: InvoicesRepository,
     private readonly unitOfWork: UnitOfWork,
+    private readonly tagsRepository: TagsRepository,
   ) {}
 
-  async execute({ ownerId, accountId, categoryId, debitCardId, type, amount, description, date }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
+  async execute({ ownerId, accountId, categoryId, debitCardId, type, amount, description, date, tagIds = [] }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
     const user = await this.usersRepository.findById(ownerId)
 
     if (!user || user.isDeleted()) {
@@ -81,6 +85,12 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
       }
     }
 
+    const tagsError = await validateTags(this.tagsRepository, { ownerId, tagIds })
+
+    if (tagsError) {
+      return left(tagsError)
+    }
+
     const today = this.clock.today(user.timeZone)
     const transaction = Transaction.create({
       ownerId: new UniqueEntityID(ownerId),
@@ -94,6 +104,7 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
       date,
       status: Transaction.statusOnCreation(date, today, user.createPastTransactionsAsPlanned),
       origin: TransactionOrigin.Manual,
+      tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
     })
 
     return this.unitOfWork.run(async () => {

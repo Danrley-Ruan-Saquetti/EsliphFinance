@@ -30,6 +30,10 @@ export class InMemoryTagsRepository extends TagsRepository {
     return Promise.resolve(this.items.find(tag => tag.id.toString() === id) ?? null)
   }
 
+  findManyByIds(ids: string[]): Promise<Tag[]> {
+    return Promise.resolve(this.items.filter(tag => ids.includes(tag.id.toString())))
+  }
+
   findByOwnerIdAndName(ownerId: string, name: string): Promise<Tag | null> {
     return Promise.resolve(this.items.find(tag => tag.isOwnedBy(ownerId) && tag.hasName(name)) ?? null)
   }

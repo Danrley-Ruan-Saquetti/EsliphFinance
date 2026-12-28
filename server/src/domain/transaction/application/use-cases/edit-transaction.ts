@@ -14,6 +14,7 @@ import { IncompatibleCategoryNatureError } from '@domain/category/application/us
 import { isCategorySelectable } from '@domain/category/application/use-cases/is-category-selectable'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
+import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { IncompatibleTransactionFieldError } from '@domain/transaction/application/use-cases/errors/incompatible-transaction-field-error'
@@ -21,6 +22,7 @@ import { RefundsExceedTransactionAmountError } from '@domain/transaction/applica
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
 import { validateDebitCard, ValidateDebitCardError } from '@domain/transaction/application/use-cases/validate-debit-card'
+import { validateTags } from '@domain/transaction/application/use-cases/validate-tags'
 import { validateTransferAccounts, ValidateTransferAccountsError } from '@domain/transaction/application/use-cases/validate-transfer-accounts'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
@@ -38,6 +40,7 @@ export interface EditTransactionRequest {
   amount?: Money
   description?: string | null
   date?: LocalDate
+  tagIds?: string[]
 }
 
 type EditTransactionError =
@@ -64,10 +67,11 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     private readonly invoicesRepository: InvoicesRepository,
     private readonly unitOfWork: UnitOfWork,
     private readonly refundsRepository: RefundsRepository,
+    private readonly tagsRepository: TagsRepository,
   ) {}
 
   async execute(request: EditTransactionRequest): Promise<EditTransactionResponse> {
-    const { transactionId, ownerId, accountId, destinationAccountId, categoryId, debitCardId, type, amount, description, date } = request
+    const { transactionId, ownerId, accountId, destinationAccountId, categoryId, debitCardId, type, amount, description, date, tagIds } = request
     const transaction = await this.transactionsRepository.findById(transactionId)
 
     if (!transaction || !transaction.isOwnedBy(ownerId)) {
@@ -93,7 +97,8 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
       (await this.validateTransferAccounts(ownerId, targetAccountId, targetDestinationAccountId, transferAccountsChanged)) ??
       (await this.validateCategory(ownerId, targetType, targetCategoryId, categorizationChanged, categoryReplaced)) ??
       (await this.validateDate(transaction, date)) ??
-      (await this.validateDebitCard(ownerId, targetType, targetAccountId, targetDebitCardId, debitCardUsageChanged, debitCardReplaced))
+      (await this.validateDebitCard(ownerId, targetType, targetAccountId, targetDebitCardId, debitCardUsageChanged, debitCardReplaced)) ??
+      (tagIds === undefined ? null : await validateTags(this.tagsRepository, { ownerId, tagIds }))
 
     if (error) {
       return left(error)
@@ -109,6 +114,10 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
       description: description === undefined ? transaction.description : description,
       date: date ?? transaction.date,
     })
+
+    if (tagIds !== undefined) {
+      transaction.replaceTags(tagIds.map(tagId => new UniqueEntityID(tagId)))
+    }
 
     return this.unitOfWork.run(async () => {
       if (accountId !== undefined || date !== undefined) {

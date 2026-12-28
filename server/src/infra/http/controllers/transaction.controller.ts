@@ -19,6 +19,8 @@ import { incomeOrExpenseTypeSchema, transactionTypeSchema } from '@infra/http/sc
 
 const transactionIdParamSchema = z.uuid('A transação deve ser um identificador válido')
 
+const tagIdsSchema = z.array(z.uuid('A tag deve ser um identificador válido'), 'As tags devem ser uma lista de identificadores')
+
 const createTransactionBodySchema = z.object({
   accountId: z.uuid('A conta deve ser um identificador válido'),
   categoryId: z.uuid('A categoria deve ser um identificador válido'),
@@ -27,6 +29,7 @@ const createTransactionBodySchema = z.object({
   amount: moneySchema,
   description: z.string().trim().min(1, 'A descrição não pode ser vazia').optional(),
   date: localDateSchema,
+  tagIds: tagIdsSchema.optional(),
 })
 
 const createTransferBodySchema = z.object({
@@ -37,6 +40,7 @@ const createTransferBodySchema = z.object({
   amount: moneySchema,
   description: z.string().trim().min(1, 'A descrição não pode ser vazia').optional(),
   date: localDateSchema,
+  tagIds: tagIdsSchema.optional(),
 })
 
 const editTransactionBodySchema = z.object({
@@ -48,6 +52,7 @@ const editTransactionBodySchema = z.object({
   amount: moneySchema.optional(),
   description: z.string().trim().min(1, 'A descrição não pode ser vazia').nullable().optional(),
   date: localDateSchema.optional(),
+  tagIds: tagIdsSchema.optional(),
 })
 
 const settleTransactionBodySchema = z

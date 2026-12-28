@@ -41,6 +41,7 @@ describe('TransactionPresenter', () => {
       date: '2026-12-10',
       status: 'settled',
       origin: 'manual',
+      tagIds: [],
       createdAt: '2026-12-01T12:00:00.000Z',
     })
   })
@@ -67,5 +68,13 @@ describe('TransactionPresenter', () => {
     const body = TransactionPresenter.toHTTP(transaction)
 
     expect(body).toMatchObject({ type: 'transfer', accountId: 'account-1', destinationAccountId: 'account-2', categoryId: null })
+  })
+
+  it('deve expor os identificadores das tags da transação (RN-0037)', () => {
+    const transaction = makeTransaction({ tagIds: [new UniqueEntityID('tag-1'), new UniqueEntityID('tag-2')] })
+
+    const body = TransactionPresenter.toHTTP(transaction)
+
+    expect(body.tagIds).toEqual(['tag-1', 'tag-2'])
   })
 })

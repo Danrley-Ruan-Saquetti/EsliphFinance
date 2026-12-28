@@ -21,6 +21,7 @@ export interface TransactionProps {
   date: LocalDate
   status: TransactionStatus
   origin: TransactionOrigin
+  tagIds: UniqueEntityID[]
   createdAt: Date
 }
 
@@ -32,10 +33,14 @@ export type TransactionEditableProps = Pick<
 type TransactionValidatedProps = Pick<TransactionProps, 'accountId' | 'destinationAccountId' | 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description'>
 
 export class Transaction extends Entity<TransactionProps> {
-  static create(props: Optional<TransactionProps, 'createdAt'>, id?: UniqueEntityID): Transaction {
+  static create(props: Optional<TransactionProps, 'createdAt' | 'tagIds'>, id?: UniqueEntityID): Transaction {
     Transaction.assertValid(props)
 
-    return new Transaction({ ...props, createdAt: props.createdAt ?? new Date() }, id)
+    return new Transaction({ ...props, tagIds: Transaction.distinct(props.tagIds ?? []), createdAt: props.createdAt ?? new Date() }, id)
+  }
+
+  private static distinct(ids: UniqueEntityID[]): UniqueEntityID[] {
+    return ids.filter((id, index) => ids.findIndex(other => other.equals(id)) === index)
   }
 
   private static assertValid(props: TransactionValidatedProps): void {
@@ -115,6 +120,10 @@ export class Transaction extends Entity<TransactionProps> {
     return this.props.origin
   }
 
+  get tagIds(): UniqueEntityID[] {
+    return this.props.tagIds
+  }
+
   get createdAt(): Date {
     return this.props.createdAt
   }
@@ -141,6 +150,14 @@ export class Transaction extends Entity<TransactionProps> {
     Transaction.assertValid(props)
 
     this.props = { ...this.props, ...props }
+  }
+
+  replaceTags(tagIds: UniqueEntityID[]): void {
+    this.props = { ...this.props, tagIds: Transaction.distinct(tagIds) }
+  }
+
+  removeTag(tagId: UniqueEntityID): void {
+    this.props = { ...this.props, tagIds: this.props.tagIds.filter(id => !id.equals(tagId)) }
   }
 
   settle(date: LocalDate): void {
