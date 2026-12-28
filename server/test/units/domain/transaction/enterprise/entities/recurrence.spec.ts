@@ -124,7 +124,7 @@ describe('Recurrence', () => {
     recurrence.removeTag(new UniqueEntityID('tag-1'))
 
     expect(recurrence.listOccurrences({ to })).toEqual([])
-    expect(recurrence.sumOccurrencesFor(new UniqueEntityID('account-1'), to).amountInCents).toBe(0)
+    expect(recurrence.sumOccurrencesFor(new UniqueEntityID('account-1'), { to }).amountInCents).toBe(0)
   })
 
   it('deve somar as ocorrências com o sinal que elas têm para cada conta da transferência (RN-0044, RN-0205)', () => {
@@ -141,8 +141,8 @@ describe('Recurrence', () => {
       amount: Money.fromCents(1000),
     })
 
-    expect(recurrence.sumOccurrencesFor(accountId, until).amountInCents).toBe(-2000)
-    expect(recurrence.sumOccurrencesFor(destinationAccountId, until).amountInCents).toBe(2000)
+    expect(recurrence.sumOccurrencesFor(accountId, { to: until }).amountInCents).toBe(-2000)
+    expect(recurrence.sumOccurrencesFor(destinationAccountId, { to: until }).amountInCents).toBe(2000)
   })
 
   it('deve recusar a divisão em parcelas da repetição do tipo "Padrão" (RN-0060)', () => {

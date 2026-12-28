@@ -52,7 +52,7 @@ export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceReques
     const totals = await this.transactionsRepository.sumSignedAmountsByAccountId(accountId, endOfCurrentMonth)
     const refunded = await this.refundsRepository.sumAmountsByAccountId(accountId)
     const recurrences = await this.recurrencesRepository.findManyStandard({ ownerId, accountId, to: endOfCurrentMonth })
-    const plannedOccurrences = recurrences.reduce((sum, recurrence) => sum.add(recurrence.sumOccurrencesFor(account.id, endOfCurrentMonth)), Money.zero())
+    const plannedOccurrences = recurrences.reduce((sum, recurrence) => sum.add(recurrence.sumOccurrencesFor(account.id, { to: endOfCurrentMonth })), Money.zero())
     const balance = initialBalance.add(totals.settled).add(refunded)
 
     return right({ balance, projectedBalance: balance.add(totals.plannedUntil).add(plannedOccurrences) })

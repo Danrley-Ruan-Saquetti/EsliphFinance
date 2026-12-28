@@ -1,0 +1,51 @@
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
+import { Invoice } from '@domain/invoice/enterprise/entities/invoice'
+import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-status'
+import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
+import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
+
+export interface InvoiceSummary {
+  invoice: Invoice
+  totalAmount: Money
+  status: InvoiceStatus
+}
+
+export interface AccountInvoices {
+  ownerId: string
+  accountId: string
+  invoices: Invoice[]
+  today: LocalDate
+}
+
+export async function summarizeInvoices(
+  invoiceTotalsRepository: InvoiceTotalsRepository,
+  recurrencesRepository: RecurrencesRepository,
+  { ownerId, accountId, invoices, today }: AccountInvoices,
+): Promise<InvoiceSummary[]> {
+  if (invoices.length === 0) {
+    return []
+  }
+
+  const totals = await invoiceTotalsRepository.sumByInvoiceIds(invoices.map(invoice => invoice.id.toString()))
+  const recurrences = await recurrencesRepository.findManyStandard({ ownerId, accountId, to: lastClosingDate(invoices) })
+
+  return invoices.map(invoice => {
+    const persistedAmount = totals.get(invoice.id.toString()) ?? Money.zero()
+    const totalAmount = persistedAmount.subtract(sumOccurrences(recurrences, invoice))
+    const amountDue = totalAmount
+
+    return { invoice, totalAmount, status: invoice.statusOn(today, amountDue) }
+  })
+}
+
+function lastClosingDate(invoices: Invoice[]): LocalDate {
+  return invoices.map(invoice => invoice.period.closingDate).reduce((last, date) => (date.isAfter(last) ? date : last))
+}
+
+function sumOccurrences(recurrences: Recurrence[], { accountId, period }: Invoice): Money {
+  const interval = { from: period.start, to: period.closingDate }
+
+  return recurrences.reduce((sum, recurrence) => sum.add(recurrence.sumOccurrencesFor(accountId, interval)), Money.zero())
+}

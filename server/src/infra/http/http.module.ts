@@ -29,7 +29,10 @@ import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-c
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
+import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
+import { GetInvoiceUseCase } from '@domain/invoice/application/use-cases/get-invoice'
+import { ListInvoicesUseCase } from '@domain/invoice/application/use-cases/list-invoices'
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { CreateTagUseCase } from '@domain/tag/application/use-cases/create-tag'
 import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
@@ -71,6 +74,7 @@ import { AccountController } from '@infra/http/controllers/account.controller'
 import { CategoryController } from '@infra/http/controllers/category.controller'
 import { DebitCardController } from '@infra/http/controllers/debit-card.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
+import { InvoiceController } from '@infra/http/controllers/invoice.controller'
 import { RefundController } from '@infra/http/controllers/refund.controller'
 import { SessionController } from '@infra/http/controllers/session.controller'
 import { TagController } from '@infra/http/controllers/tag.controller'
@@ -95,6 +99,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     TagController,
     TransactionController,
     RefundController,
+    InvoiceController,
   ],
   providers: [
     {
@@ -415,9 +420,15 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: SettleTransactionUseCase,
-      useFactory: (transactionsRepository: TransactionsRepository, usersRepository: UsersRepository, clock: Clock, unitOfWork: UnitOfWork) =>
-        new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork),
-      inject: [TransactionsRepository, UsersRepository, Clock, UnitOfWork],
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+        accountsRepository: AccountsRepository,
+        invoicesRepository: InvoicesRepository,
+      ) => new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork, accountsRepository, invoicesRepository),
+      inject: [TransactionsRepository, UsersRepository, Clock, UnitOfWork, AccountsRepository, InvoicesRepository],
     },
     {
       provide: RevertTransactionUseCase,
@@ -445,8 +456,44 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         usersRepository: UsersRepository,
         clock: Clock,
         unitOfWork: UnitOfWork,
-      ) => new RegisterRefundUseCase(transactionsRepository, refundsRepository, usersRepository, clock, unitOfWork),
-      inject: [TransactionsRepository, RefundsRepository, UsersRepository, Clock, UnitOfWork],
+        accountsRepository: AccountsRepository,
+        invoicesRepository: InvoicesRepository,
+      ) => new RegisterRefundUseCase(transactionsRepository, refundsRepository, usersRepository, clock, unitOfWork, accountsRepository, invoicesRepository),
+      inject: [TransactionsRepository, RefundsRepository, UsersRepository, Clock, UnitOfWork, AccountsRepository, InvoicesRepository],
+    },
+    {
+      provide: ListInvoicesUseCase,
+      useFactory: (
+        invoicesRepository: InvoicesRepository,
+        invoiceTotalsRepository: InvoiceTotalsRepository,
+        accountsRepository: AccountsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        recurrencesRepository: RecurrencesRepository,
+      ) => new ListInvoicesUseCase(invoicesRepository, invoiceTotalsRepository, accountsRepository, usersRepository, clock, recurrencesRepository),
+      inject: [InvoicesRepository, InvoiceTotalsRepository, AccountsRepository, UsersRepository, Clock, RecurrencesRepository],
+    },
+    {
+      provide: GetInvoiceUseCase,
+      useFactory: (
+        invoicesRepository: InvoicesRepository,
+        invoiceTotalsRepository: InvoiceTotalsRepository,
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        recurrencesRepository: RecurrencesRepository,
+      ) =>
+        new GetInvoiceUseCase(
+          invoicesRepository,
+          invoiceTotalsRepository,
+          transactionsRepository,
+          refundsRepository,
+          usersRepository,
+          clock,
+          recurrencesRepository,
+        ),
+      inject: [InvoicesRepository, InvoiceTotalsRepository, TransactionsRepository, RefundsRepository, UsersRepository, Clock, RecurrencesRepository],
     },
   ],
 })

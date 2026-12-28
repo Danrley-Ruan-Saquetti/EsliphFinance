@@ -5,6 +5,9 @@ import { UnitOfWork } from '@core/unit-of-work'
 import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
+import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
+import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
+import { openInvoiceForEntry } from '@domain/invoice/application/use-cases/open-invoice-for-entry'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { RefundDateOutOfRangeError } from '@domain/transaction/application/use-cases/errors/refund-date-out-of-range-error'
@@ -39,6 +42,8 @@ export class RegisterRefundUseCase implements UseCase<RegisterRefundRequest, Reg
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
     private readonly unitOfWork: UnitOfWork,
+    private readonly accountsRepository: AccountsRepository,
+    private readonly invoicesRepository: InvoicesRepository,
   ) {}
 
   execute({ transactionId, ownerId, amount, date }: RegisterRefundRequest): Promise<RegisterRefundResponse> {
@@ -79,6 +84,7 @@ export class RegisterRefundUseCase implements UseCase<RegisterRefundRequest, Reg
         return left(new RefundsExceedTransactionAmountError())
       }
 
+      await openInvoiceForEntry(this.accountsRepository, this.invoicesRepository, transaction.accountId.toString(), date)
       await this.refundsRepository.create(refund)
 
       return right({ refund })

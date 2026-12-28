@@ -29,7 +29,7 @@ A _Transação_ marcada para repetir está gravada e pode ser editada, efetivada
 
 `Recurrence.listOccurrences` devolve cada _Ocorrência_ como uma `Transaction` em memória, "Prevista", com o `recurrenceId` da série. A data inicial fica de fora, porque a _Transação_ marcada já a representa. O id dessa `Transaction` não identifica nada: a _Ocorrência_ é identificada pela repetição e pela data, e a API devolve `id: null`.
 
-Toda consulta que considera _Transações_ "Previstas" soma as ocorrências às gravadas. Hoje são a listagem e o **saldo projetado**. O vínculo do _Cartão de Débito_ (RN-0103, RN-0212) e a exclusão da _Tag_ (RN-0115) também alcançam a configuração da série.
+Toda consulta que considera _Transações_ "Previstas" soma as ocorrências às gravadas. Hoje são a listagem, o **saldo projetado** e o **valor total** e o detalhe da _Fatura_. O vínculo do _Cartão de Débito_ (RN-0103, RN-0212) e a exclusão da _Tag_ (RN-0115) também alcançam a configuração da série.
 
 ## Consequências
 
@@ -43,6 +43,7 @@ Toda consulta que considera _Transações_ "Previstas" soma as ocorrências às 
 
 - Os dados da série ficam duplicados na _Transação_ marcada, de propósito.
 - Consulta nova sobre "Previstas" precisa lembrar das ocorrências. Nenhuma verificação automática acusa o esquecimento.
+- A _Ocorrência_ não gravada não abre _Fatura_, porque a consulta não grava nada. O mês do cartão em que só ela cai não aparece na listagem de _Faturas_.
 - O custo cresce com o número de séries e com o tamanho do intervalo. Por isso a listagem aceita no máximo 20 anos. O **saldo projetado** percorre as datas desde o início de cada série. Nenhum dos dois foi medido.
 - Quando uma ocorrência passar a ser gravada (LIPH-88, LIPH-90), o cálculo precisa deixar de fora a data dela, e a _Transação_ precisa guardar a data original da ocorrência. Nada disso existe ainda, porque hoje só a _Transação_ marcada é gravada.
 - A combinação de colunas nulas conforme o tipo é garantida pela entidade, como no ADR-0015.

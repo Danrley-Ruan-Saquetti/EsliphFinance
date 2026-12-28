@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { eq, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gte, lte, sql } from 'drizzle-orm'
 
+import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { Refund } from '@domain/transaction/enterprise/entities/refund'
@@ -23,6 +24,27 @@ export class DrizzleRefundsRepository extends RefundsRepository {
 
   async deleteManyByTransactionId(transactionId: string): Promise<void> {
     await this.txHost.tx.delete(refunds).where(eq(refunds.transactionId, transactionId))
+  }
+
+  async findManyByTransactionId(transactionId: string): Promise<Refund[]> {
+    const records = await this.txHost.tx
+      .select()
+      .from(refunds)
+      .where(eq(refunds.transactionId, transactionId))
+      .orderBy(asc(refunds.date), asc(refunds.createdAt), asc(refunds.id))
+
+    return records.map(record => DrizzleRefundMapper.toDomain(record))
+  }
+
+  async findManyByAccountIdAndDateRange(accountId: string, from: LocalDate, to: LocalDate): Promise<Refund[]> {
+    const records = await this.txHost.tx
+      .select(getTableColumns(refunds))
+      .from(refunds)
+      .innerJoin(transactions, eq(transactions.id, refunds.transactionId))
+      .where(and(eq(transactions.accountId, accountId), gte(refunds.date, from.toString()), lte(refunds.date, to.toString())))
+      .orderBy(asc(refunds.date), asc(refunds.createdAt), asc(refunds.id))
+
+    return records.map(record => DrizzleRefundMapper.toDomain(record))
   }
 
   async sumAmountsByTransactionId(transactionId: string): Promise<Money> {

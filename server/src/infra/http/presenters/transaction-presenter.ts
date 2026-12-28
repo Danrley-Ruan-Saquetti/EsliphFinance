@@ -1,4 +1,4 @@
-import { TransactionListEntry } from '@domain/transaction/application/use-cases/list-transactions'
+import { TransactionListEntry } from '@domain/transaction/application/use-cases/find-transaction-entries'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { MoneyPresenter } from '@infra/http/presenters/money-presenter'
 

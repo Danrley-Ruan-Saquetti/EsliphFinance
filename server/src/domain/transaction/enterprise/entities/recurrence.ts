@@ -100,14 +100,14 @@ export class Recurrence extends Entity<RecurrenceProps> {
     return series === null ? [] : this.occurrenceDates(series, interval).map(date => this.occurrenceAt(series, date))
   }
 
-  sumOccurrencesFor(accountId: UniqueEntityID, until: LocalDate): Money {
+  sumOccurrencesFor(accountId: UniqueEntityID, interval: OccurrencesInterval): Money {
     const { series } = this.props
 
     if (series === null) {
       return Money.zero()
     }
 
-    const occurrenceCount = this.occurrenceDates(series, { to: until }).length
+    const occurrenceCount = this.occurrenceDates(series, interval).length
 
     return this.occurrenceAt(series, series.startDate).signedAmountFor(accountId).multiply(occurrenceCount)
   }
