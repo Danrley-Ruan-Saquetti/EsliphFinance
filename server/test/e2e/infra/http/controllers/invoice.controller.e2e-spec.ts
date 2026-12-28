@@ -92,10 +92,11 @@ describe('InvoiceController (e2e)', () => {
           periodStart: '2026-01-04',
           closingDate: '2026-02-03',
           dueDate: '2026-02-10',
-          totalAmount: { amountInCents: -3000, formatted: '-30.00' },
+          previousBalance: { amountInCents: 8500, formatted: '85.00' },
+          totalAmount: { amountInCents: 5500, formatted: '55.00' },
           paidAmount: { amountInCents: 0, formatted: '0.00' },
-          amountDue: { amountInCents: -3000, formatted: '-30.00' },
-          status: 'paid',
+          amountDue: { amountInCents: 5500, formatted: '55.00' },
+          status: 'closed',
         },
         {
           id: expect.any(String),
@@ -103,6 +104,7 @@ describe('InvoiceController (e2e)', () => {
           periodStart: '2025-12-04',
           closingDate: '2026-01-03',
           dueDate: '2026-01-10',
+          previousBalance: { amountInCents: 0, formatted: '0.00' },
           totalAmount: { amountInCents: 8500, formatted: '85.00' },
           paidAmount: { amountInCents: 0, formatted: '0.00' },
           amountDue: { amountInCents: 8500, formatted: '85.00' },
@@ -143,8 +145,8 @@ describe('InvoiceController (e2e)', () => {
       const listed = await get(`/invoices?accountId=${creditCardAccountId}`)
       const february = await get(`/invoices/${listed.body.invoices[0].id}`)
 
-      expect(listed.body.invoices.map(({ totalAmount }: { totalAmount: { amountInCents: number } }) => totalAmount.amountInCents)).toEqual([-1000, 10500])
-      expect(february.body.invoice.totalAmount.amountInCents).toBe(-1000)
+      expect(listed.body.invoices.map(({ totalAmount }: { totalAmount: { amountInCents: number } }) => totalAmount.amountInCents)).toEqual([9500, 10500])
+      expect(february.body.invoice).toMatchObject({ previousBalance: { amountInCents: 10500 }, totalAmount: { amountInCents: 9500 } })
       expect(february.body.transactions).toMatchObject([
         { id: null, isCalculatedOccurrence: true, recurrenceId: recurring.body.transaction.recurrenceId, date: '2026-01-10' },
       ])
@@ -207,6 +209,7 @@ describe('InvoiceController (e2e)', () => {
       const response = await get(`/invoices/${refundInvoiceId}`)
 
       expect(response.statusCode).toBe(200)
+      expect(response.body.invoice).toMatchObject({ previousBalance: { amountInCents: 8500 }, totalAmount: { amountInCents: 5500 } })
       expect(response.body.transactions).toEqual([])
       expect(response.body.refunds).toMatchObject([{ amount: { amountInCents: 3000 }, date: '2026-01-04' }])
     })

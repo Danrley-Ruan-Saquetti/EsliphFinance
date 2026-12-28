@@ -7,6 +7,7 @@ import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
 import { GetInvoiceUseCase, InvoiceDetails } from '@domain/invoice/application/use-cases/get-invoice'
 import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-status'
+import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
 import { Transaction, TransactionEditableProps } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -63,6 +64,12 @@ describe('Consultar fatura', () => {
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await invoicesRepository.create(makeInvoice({ ownerId, accountId }, new UniqueEntityID('december')))
   })
+
+  async function addInvoice(id: string, start: string, closingDate: string, dueDate: string): Promise<void> {
+    const period = InvoicePeriod.create({ start: LocalDate.parse(start), closingDate: LocalDate.parse(closingDate) })
+
+    await invoicesRepository.create(makeInvoice({ ownerId, accountId, period, dueDate: LocalDate.parse(dueDate) }, new UniqueEntityID(id)))
+  }
 
   async function addEntry(id: string, amountInCents: number, date: string, type = TransactionType.Expense, status = TransactionStatus.Settled): Promise<void> {
     await transactionsRepository.create(
@@ -295,6 +302,37 @@ describe('Consultar fatura', () => {
 
     expect(summary.amountDue.amountInCents).toBe(2000)
     expect(summary.status).toBe(InvoiceStatus.PartiallyPaid)
+  })
+
+  it('deve compor o valor total com o saldo anterior das Faturas vencidas, sem uma transação para ele (RN-0094)', async () => {
+    await addInvoice('october', '2026-09-04', '2026-10-03', '2026-10-10')
+    await addInvoice('november', '2026-10-04', '2026-11-03', '2026-11-10')
+    await addEntry('october-purchase', 8000, '2026-09-20')
+    await addEntry('november-purchase', 1000, '2026-10-20')
+    await addEntry('december-purchase', 500, '2026-11-20')
+
+    const { summary, entries } = await getInvoice()
+
+    expect(summary.previousBalance.amountInCents).toBe(9000)
+    expect(summary.totalAmount.amountInCents).toBe(9500)
+    expect(entries.map(({ transaction }) => transaction.id.toString())).toEqual(['december-purchase'])
+  })
+
+  it('não deve compor o valor total com Faturas posteriores nem com as de outra Conta (RN-0011, RN-0094)', async () => {
+    const otherAccountId = new UniqueEntityID('other-card')
+    const novemberPeriod = InvoicePeriod.create({ start: LocalDate.parse('2026-10-04'), closingDate: LocalDate.parse('2026-11-03') })
+
+    await invoicesRepository.create(makeInvoice({ accountId: otherAccountId, period: novemberPeriod, dueDate: LocalDate.parse('2026-11-10') }))
+    await transactionsRepository.create(makeTransaction({ accountId: otherAccountId, date: LocalDate.parse('2026-10-20') }))
+    await addInvoice('january', '2026-12-04', '2027-01-03', '2027-01-10')
+    await addEntry('january-purchase', 700, '2026-12-15')
+    await addEntry('december-purchase', 500, '2026-11-20')
+
+    const { summary } = await getInvoice()
+
+    expect(summary.invoice.id.toString()).toBe('december')
+    expect(summary.previousBalance.amountInCents).toBe(0)
+    expect(summary.totalAmount.amountInCents).toBe(500)
   })
 
   it('deve responder ResourceNotFoundError quando a Fatura é de outro usuário (RN-0010, RN-0011)', async () => {

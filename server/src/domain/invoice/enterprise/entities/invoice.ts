@@ -48,6 +48,10 @@ export class Invoice extends Entity<InvoiceProps> {
     return this.props.ownerId.toString() === userId
   }
 
+  isOverdueOn(today: LocalDate): boolean {
+    return today.isAfter(this.props.dueDate)
+  }
+
   statusOn(today: LocalDate, amountDue: Money, paidAmount: Money): InvoiceStatus {
     if (!today.isAfter(this.props.period.closingDate)) {
       return InvoiceStatus.Open

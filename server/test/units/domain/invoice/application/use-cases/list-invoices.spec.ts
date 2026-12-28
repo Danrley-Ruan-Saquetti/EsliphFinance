@@ -140,7 +140,7 @@ describe('Listar faturas', () => {
     const invoices = await listInvoices()
 
     expect(invoices.map(({ invoice }) => invoice.id.toString())).toEqual(['january', 'december'])
-    expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([2500, 1000])
+    expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([3500, 1000])
     expect(invoices.map(({ status }) => status)).toEqual([InvoiceStatus.Open, InvoiceStatus.Closed])
   })
 
@@ -152,14 +152,15 @@ describe('Listar faturas', () => {
     expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([0, 0])
   })
 
-  it('deve somar em cada Fatura as ocorrências não gravadas que caem no seu período (RN-0053, RN-0204)', async () => {
+  it('deve somar em cada Fatura as ocorrências não gravadas que caem no seu período, além do saldo anterior (RN-0053, RN-0094, RN-0204)', async () => {
     await addDecemberAndJanuaryInvoices()
     await recurrencesRepository.create(makeStandardRecurrence({ ownerId, accountId, amount: Money.fromCents(1000), startDate: LocalDate.parse('2026-11-03') }))
     await recurrencesRepository.create(makeStandardRecurrence({ ownerId, amount: Money.fromCents(700), startDate: LocalDate.parse('2026-11-03') }))
 
     const invoices = await listInvoices()
 
-    expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([1000, 1000])
+    expect(invoices.map(({ previousBalance }) => previousBalance.amountInCents)).toEqual([1000, 0])
+    expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([2000, 1000])
     expect(invoices.map(({ status }) => status)).toEqual([InvoiceStatus.Open, InvoiceStatus.Closed])
   })
 
@@ -196,8 +197,36 @@ describe('Listar faturas', () => {
     const invoices = await listInvoices()
 
     expect(invoices.map(({ paidAmount }) => paidAmount.amountInCents)).toEqual([2500, 400])
-    expect(invoices.map(({ amountDue }) => amountDue.amountInCents)).toEqual([0, 600])
+    expect(invoices.map(({ amountDue }) => amountDue.amountInCents)).toEqual([600, 600])
     expect(invoices.map(({ status }) => status)).toEqual([InvoiceStatus.Open, InvoiceStatus.PartiallyPaid])
+  })
+
+  it('deve levar o saldo devedor da Fatura vencida à "Aberta" gravada na alteração dos dias da Conta (RN-0094, RN-0182)', async () => {
+    await invoicesRepository.create(makeInvoice({ ownerId, accountId }, new UniqueEntityID('december')))
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId, amount: Money.fromCents(1000), date: LocalDate.parse('2026-12-03') }))
+
+    await changeInvoiceDays(20, 27)
+
+    const invoices = await listInvoices()
+
+    expect(invoices.map(({ invoice }) => invoice.period.closingDate.toString())).toEqual(['2027-01-03', '2026-12-03'])
+    expect(invoices.map(({ previousBalance }) => previousBalance.amountInCents)).toEqual([1000, 0])
+  })
+
+  it('deve transferir o saldo devedor só à meia-noite do dia seguinte ao vencimento no fuso do usuário (RN-0094, RN-0129)', async () => {
+    await addDecemberAndJanuaryInvoices()
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId, amount: Money.fromCents(1000), date: LocalDate.parse('2026-12-03') }))
+
+    clock.setNow(new Date('2026-12-11T02:59:00Z'))
+
+    const [onDueDate] = await listInvoices()
+
+    clock.setNow(new Date('2026-12-11T03:00:00Z'))
+
+    const [afterDueDate] = await listInvoices()
+
+    expect(onDueDate.previousBalance.amountInCents).toBe(0)
+    expect(afterDueDate.previousBalance.amountInCents).toBe(1000)
   })
 
   describe('pagamento antecipado de Fatura refeita pela alteração dos dias da Conta', () => {

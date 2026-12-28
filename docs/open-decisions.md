@@ -383,3 +383,20 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 2. Nenhum objetivo do produto depende de um máximo, e o limite só protege o sistema. A alternativa 1 recusa o _Usuário_ que consulta um histórico longo sem ganho para ele. A 3 atende a qualquer intervalo, mas muda o contrato da listagem, e pode vir depois sem invalidar a 2.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API recusa o intervalo maior que 20 anos com `422 VALIDATION_FAILED`. É um limite técnico de proteção, com valor inicial não medido, e não uma regra de negócio.
+
+## DA-0023 — Saldo anterior quando o período seguinte não tem Fatura
+
+- **status:** open
+
+**Contexto**: A RN-0094 leva o **saldo devedor** da _Fatura_ vencida para a _Fatura_ seguinte. A _Fatura_ só é gravada quando um lançamento cai no seu período (ADR-0013), então o período seguinte pode não ter nenhuma. O _Usuário_ que deixa de usar o cartão com uma _Fatura_ vencida em aberto não tem _Fatura_ que receba a dívida; se a próxima compra vier três meses depois, a dívida aparece só na _Fatura_ dela. Nenhuma regra diz se o **saldo anterior** basta para existir uma _Fatura_. A DA-0020 é a pergunta vizinha: o período em que só cai uma ocorrência não persistida também não tem _Fatura_, então essa ocorrência não entra em nenhum **saldo anterior** até a _Fatura_ existir.
+
+**Impacto**: RN-0023, RN-0053, RN-0054, RN-0094, RN-0208. O **limite disponível** soma a _Fatura_ "Aberta", as fechadas ainda não vencidas e as parcelas futuras, e não as vencidas: sem uma _Fatura_ que receba a dívida, ela deixa de reduzir o limite.
+
+**Alternativas**:
+
+1. O **saldo anterior** passa à próxima _Fatura_ gravada, qualquer que seja o período dela, e fica só na vencida enquanto não houver outra.
+2. O período sem lançamentos passa a ter _Fatura_ enquanto houver **saldo anterior** diferente de zero, até a "Aberta".
+
+**Recomendação do analista**: Alternativa 2, que é o que o banco faz: a dívida não paga chega na fatura do mês seguinte mesmo sem compras, e o _Usuário_ a paga ali. O custo é decidir quem abre essa _Fatura_, já que o vencimento passa sem nenhuma operação do _Usuário_ e a consulta não grava nada. A alternativa 1 não perde a dívida, mas a mostra na _Fatura_ errada, ou em nenhuma além da vencida.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a consulta de _Faturas_ segue a alternativa 1, de forma provisória. Nada é gravado, então a troca para a alternativa 2 não exige corrigir registros.

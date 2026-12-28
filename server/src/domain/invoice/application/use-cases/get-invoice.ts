@@ -57,13 +57,16 @@ export class GetInvoiceUseCase implements UseCase<GetInvoiceRequest, GetInvoiceR
     const today = this.clock.today(user.timeZone)
     const { start: from, closingDate: to } = invoice.period
 
+    const accountInvoices = await this.invoicesRepository.findManyByAccountId(accountId)
+    const previousInvoices = accountInvoices.filter(({ period }) => period.closingDate.isBefore(to))
+
     const [summary] = await summarizeInvoices(
       {
         invoiceTotalsRepository: this.invoiceTotalsRepository,
         invoicePaymentsRepository: this.invoicePaymentsRepository,
         recurrencesRepository: this.recurrencesRepository,
       },
-      { ownerId, accountId, invoices: [invoice], today },
+      { ownerId, accountId, invoices: [invoice, ...previousInvoices], today },
     )
 
     const entries = await findTransactionEntries(this.transactionsRepository, this.recurrencesRepository, { ownerId, accountId, from, to })

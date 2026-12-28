@@ -9,6 +9,7 @@ import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 
 export interface InvoiceSummary {
   invoice: Invoice
+  previousBalance: Money
   totalAmount: Money
   paidAmount: Money
   amountDue: Money
@@ -41,14 +42,26 @@ export async function summarizeInvoices(
   const payments = await invoicePaymentsRepository.sumAmountsByInvoiceIds(invoiceIds)
   const recurrences = await recurrencesRepository.findManyStandard({ ownerId, accountId, to: lastClosingDate(invoices) })
 
-  return invoices.map(invoice => {
+  const summaries: InvoiceSummary[] = []
+  let previousBalance = Money.zero()
+
+  for (const invoice of sortByClosingDate(invoices)) {
     const persistedAmount = totals.get(invoice.id.toString()) ?? Money.zero()
-    const totalAmount = persistedAmount.subtract(sumOccurrences(recurrences, invoice))
+    const entriesAmount = persistedAmount.subtract(sumOccurrences(recurrences, invoice))
     const paidAmount = payments.get(invoice.id.toString()) ?? Money.zero()
+    const totalAmount = entriesAmount.add(previousBalance)
     const amountDue = totalAmount.subtract(paidAmount)
 
-    return { invoice, totalAmount, paidAmount, amountDue, status: invoice.statusOn(today, amountDue, paidAmount) }
-  })
+    summaries.push({ invoice, previousBalance, totalAmount, paidAmount, amountDue, status: invoice.statusOn(today, amountDue, paidAmount) })
+
+    previousBalance = invoice.isOverdueOn(today) ? amountDue : Money.zero()
+  }
+
+  return summaries.reverse()
+}
+
+function sortByClosingDate(invoices: Invoice[]): Invoice[] {
+  return [...invoices].sort((a, b) => b.period.closingDate.daysUntil(a.period.closingDate))
 }
 
 function lastClosingDate(invoices: Invoice[]): LocalDate {
