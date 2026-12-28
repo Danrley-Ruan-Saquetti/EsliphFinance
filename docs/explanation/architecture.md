@@ -42,7 +42,7 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - o contexto de contas, com o _Grupo de Contas_ (cadastro, listagem, consulta, edição e exclusão em `/account-groups`), a _Conta_ (cadastro, listagem, consulta e edição em `/accounts`) e o _Cartão de Débito_ (cadastro, listagem, consulta, edição, arquivamento e exclusão em `/debit-cards`). Ver [Grupos de Contas, Contas e Cartões de Débito](domains/account.md).
 - o contexto de categorias, com o cadastro, a consulta, a listagem, a edição e o arquivamento de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
 - o contexto de tags, com o cadastro, a consulta, a listagem, a edição e a exclusão em `/tags`. Ver [Tags](domains/tag.md).
-- o contexto de transações, com a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", com as suas _Tags_, em `/transactions`, o registro de _Estornos_ em `/transactions/:transactionId/refunds`, e o saldo da _Conta_ em `/accounts/:accountId/balance`. Ver [Transações](domains/transaction.md).
+- o contexto de transações, com a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", com as suas _Tags_, em `/transactions`, o registro de _Estornos_ em `/transactions/:transactionId/refunds`, e o saldo da _Conta_ em `/accounts/:accountId/balance`. O cálculo das datas das _Ocorrências_ da _Repetição_ existe só no domínio, ainda sem rota. Ver [Transações](domains/transaction.md).
 - o contexto de faturas, com o período e o vencimento da _Fatura_ e a atribuição do lançamento em _Conta_ de cartão, ainda sem rota própria. Ver [Faturas](domains/invoice.md).
 
 Os outros contextos (orçamentos, metas…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
@@ -52,7 +52,7 @@ Os outros contextos (orçamentos, metas…) vão ser construídos a partir dos r
 | Contextos de domínio além de usuários, contas, categorias, tags, transações e faturas | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `debit_cards`, `categories`, `tags`, `transactions`, `transaction_tags`, `refunds` e `invoices` |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
 | Log de acesso | Só o erro 5xx é logado (TDR-0003) |
-| Cache, fila, job agendado | Repetições e notificações previstas nos requisitos ainda não têm onde rodar |
+| Cache, fila, job agendado | As notificações previstas nos requisitos ainda não têm onde rodar |
 | Versionamento e OpenAPI | Rotas sem prefixo de versão; o contrato só existe no código e em [`reference/`](../reference/http-pipeline.md) |
 
 ## Onde está o porquê

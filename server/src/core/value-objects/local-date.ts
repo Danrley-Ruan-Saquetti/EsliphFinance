@@ -12,6 +12,9 @@ export class LocalDate extends ValueObject<LocalDateProps> {
   static readonly MIN_YEAR = 1
   static readonly MAX_YEAR = 9999
   static readonly MONTHS_IN_YEAR = 12
+  private static readonly MILLISECONDS_IN_DAY = 86_400_000
+  private static readonly SUNDAY = 0
+  private static readonly SATURDAY = 6
 
   static parse(text: string): LocalDate {
     const props = LocalDate.propsFromText(text)
@@ -108,6 +111,20 @@ export class LocalDate extends ValueObject<LocalDateProps> {
     return LocalDate.create({ year: this.year, month: this.month, day: LocalDate.daysInMonth(this.year, this.month) })
   }
 
+  daysUntil(other: LocalDate): number {
+    return (other.toUtcTime() - this.toUtcTime()) / LocalDate.MILLISECONDS_IN_DAY
+  }
+
+  calendarMonthsUntil(other: LocalDate): number {
+    return (other.year - this.year) * LocalDate.MONTHS_IN_YEAR + other.month - this.month
+  }
+
+  isWeekend(): boolean {
+    const weekday = LocalDate.toUtcDate(this.year, this.month, this.day).getUTCDay()
+
+    return weekday === LocalDate.SATURDAY || weekday === LocalDate.SUNDAY
+  }
+
   isBefore(other: LocalDate): boolean {
     return this.ordinal() < other.ordinal()
   }
@@ -122,6 +139,10 @@ export class LocalDate extends ValueObject<LocalDateProps> {
     const day = this.day.toString().padStart(2, '0')
 
     return `${year}-${month}-${day}`
+  }
+
+  private toUtcTime(): number {
+    return LocalDate.toUtcDate(this.year, this.month, this.day).getTime()
   }
 
   private ordinal(): number {
