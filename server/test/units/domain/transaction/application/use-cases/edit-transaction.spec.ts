@@ -719,6 +719,16 @@ describe('Editar transação', () => {
     expect(invoicesRepository.items[0].period.contains(storedTransaction().date)).toBe(true)
   })
 
+  it('deve abrir na nova Conta de cartão também a Fatura da data de cada estorno (RN-0058, RN-0095)', async () => {
+    await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card')))
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: new UniqueEntityID('transaction-1'), date: LocalDate.parse('2027-01-04') }))
+
+    const result = await sut.execute(request({ accountId: 'credit-card' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(invoicesRepository.items.map(invoice => invoice.period.closingDate.toString())).toEqual(['2027-01-03', '2027-02-03'])
+  })
+
   it('não deve abrir Fatura quando a edição não muda a conta nem a data (RN-0053)', async () => {
     await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card')))
     await transactionsRepository.create(

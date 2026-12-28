@@ -48,7 +48,7 @@ src/
       filters/                   # AllExceptionsFilter
       middlewares/               # CORS, headers de segurança, x-request-id, redirecionamento HTTPS
       pipes/                     # ZodValidationPipe
-      presenters/                # MoneyPresenter, UserPresenter, AccountGroupPresenter, AccountPresenter, DebitCardPresenter, CategoryPresenter, TagPresenter, TransactionPresenter, RefundPresenter
+      presenters/                # MoneyPresenter, UserPresenter, AccountGroupPresenter, AccountPresenter, DebitCardPresenter, CategoryPresenter, TagPresenter, TransactionPresenter, RefundPresenter, InvoicePresenter
       schemas/                   # moneySchema, localDateSchema, timeZoneSchema, accountGroupTypeSchema, creditCardLimitSchema, creditCardDaySchema, categoryNatureSchema, incomeOrExpenseTypeSchema
       http.module.ts             # controllers, casos de uso, APP_FILTER, cadeia de middlewares
 ```
@@ -62,7 +62,7 @@ Contextos de domínio em `src/domain/`:
 | `category` | `Category`, `CategoryNature`, `CategoriesRepository`, `CreateCategoryUseCase`, `GetCategoryUseCase`, `ListCategoriesUseCase`, `UpdateCategoryUseCase`, `ArchiveCategoryUseCase`, `UnarchiveCategoryUseCase` | [Categorias](../explanation/domains/category.md) |
 | `tag` | `Tag`, `TagsRepository`, `TagNameAlreadyInUseError`, `CreateTagUseCase`, `GetTagUseCase`, `ListTagsUseCase`, `EditTagUseCase`, `DeleteTagUseCase` | [Tags](../explanation/domains/tag.md) |
 | `transaction` | `Transaction`, `TransactionType`, `TransactionStatus`, `TransactionOrigin`, `Recurrence`, `RecurrenceType`, `RecurrenceFrequency`, `Installment`, `listOccurrenceDates`, `TransactionsRepository`, `RecurrencesRepository`, `CreateTransactionUseCase`, `CreateTransferUseCase`, `GetTransactionUseCase`, `ListTransactionsUseCase`, `EditTransactionUseCase`, `DeleteTransactionUseCase`, `SettleTransactionUseCase`, `RevertTransactionUseCase`, `Refund`, `RefundsRepository`, `RegisterRefundUseCase`, `GetAccountBalanceUseCase` | [Transações](../explanation/domains/transaction.md) |
-| `invoice` | `Invoice`, `InvoicePeriod`, `InvoicesRepository`, `findOrOpenInvoice`, `rescheduleInvoicesAfter` | [Faturas](../explanation/domains/invoice.md) |
+| `invoice` | `Invoice`, `InvoicePeriod`, `InvoiceStatus`, `InvoicesRepository`, `InvoiceTotalsRepository`, `findOrOpenInvoice`, `openInvoiceForEntry`, `rescheduleInvoicesAfter`, `summarizeInvoices`, `ListInvoicesUseCase`, `GetInvoiceUseCase` | [Faturas](../explanation/domains/invoice.md) |
 
 ## `server/test`
 

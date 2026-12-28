@@ -19,6 +19,18 @@ export class DrizzleInvoicesRepository extends InvoicesRepository {
     await this.txHost.tx.insert(invoices).values(DrizzleInvoiceMapper.toPersistence(invoice))
   }
 
+  async findById(id: string): Promise<Invoice | null> {
+    const [record] = await this.txHost.tx.select().from(invoices).where(eq(invoices.id, id))
+
+    return record ? DrizzleInvoiceMapper.toDomain(record) : null
+  }
+
+  async findManyByAccountId(accountId: string): Promise<Invoice[]> {
+    const records = await this.txHost.tx.select().from(invoices).where(eq(invoices.accountId, accountId)).orderBy(desc(invoices.closingDate))
+
+    return records.map(record => DrizzleInvoiceMapper.toDomain(record))
+  }
+
   async findByAccountIdAndDate(accountId: string, date: LocalDate): Promise<Invoice | null> {
     const day = date.toString()
     const [record] = await this.txHost.tx

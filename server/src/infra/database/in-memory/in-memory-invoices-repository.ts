@@ -11,6 +11,14 @@ export class InMemoryInvoicesRepository extends InvoicesRepository {
     return Promise.resolve()
   }
 
+  findById(id: string): Promise<Invoice | null> {
+    return Promise.resolve(this.items.find(invoice => invoice.id.toString() === id) ?? null)
+  }
+
+  findManyByAccountId(accountId: string): Promise<Invoice[]> {
+    return Promise.resolve(this.itemsOf(accountId).sort((a, b) => (a.period.closingDate.isAfter(b.period.closingDate) ? -1 : 1)))
+  }
+
   findByAccountIdAndDate(accountId: string, date: LocalDate): Promise<Invoice | null> {
     return Promise.resolve(this.itemsOf(accountId).find(invoice => invoice.period.contains(date)) ?? null)
   }

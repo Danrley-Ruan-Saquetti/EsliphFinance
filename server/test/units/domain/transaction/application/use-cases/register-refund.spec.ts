@@ -13,10 +13,14 @@ import { TransactionStatusConflictError } from '@domain/transaction/application/
 import { RegisterRefundUseCase } from '@domain/transaction/application/use-cases/register-refund'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
+import { makeCreditCardAccount } from '@tests/factories/make-account'
+import { makeInvoice } from '@tests/factories/make-invoice'
 import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -27,6 +31,8 @@ const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 let transactionsRepository: InMemoryTransactionsRepository
 let refundsRepository: InMemoryRefundsRepository
 let usersRepository: InMemoryUsersRepository
+let accountsRepository: InMemoryAccountsRepository
+let invoicesRepository: InMemoryInvoicesRepository
 let clock: FakeClock
 let sut: RegisterRefundUseCase
 
@@ -35,8 +41,18 @@ describe('Registrar estorno', () => {
     transactionsRepository = new InMemoryTransactionsRepository()
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
     usersRepository = new InMemoryUsersRepository()
+    accountsRepository = new InMemoryAccountsRepository()
+    invoicesRepository = new InMemoryInvoicesRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
-    sut = new RegisterRefundUseCase(transactionsRepository, refundsRepository, usersRepository, clock, new InMemoryUnitOfWork())
+    sut = new RegisterRefundUseCase(
+      transactionsRepository,
+      refundsRepository,
+      usersRepository,
+      clock,
+      new InMemoryUnitOfWork(),
+      accountsRepository,
+      invoicesRepository,
+    )
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await transactionsRepository.create(
@@ -62,6 +78,35 @@ describe('Registrar estorno', () => {
     }
     expect(refundsRepository.items).toHaveLength(1)
     expect(refundsRepository.items[0].ownerId.toString()).toBe('owner-a')
+  })
+
+  async function addCardExpense(): Promise<void> {
+    const accountId = new UniqueEntityID('credit-card')
+
+    await accountsRepository.create(makeCreditCardAccount({ ownerId }, accountId))
+    await invoicesRepository.create(makeInvoice({ ownerId, accountId }))
+    await transactionsRepository.create(
+      makeTransaction({ ownerId, accountId, amount: Money.fromCents(10000), date: LocalDate.parse('2026-12-01') }, new UniqueEntityID('card-expense')),
+    )
+  }
+
+  it('deve abrir a Fatura cujo período contém a data do estorno quando ela ainda não existe (RN-0058)', async () => {
+    await addCardExpense()
+
+    const result = await registerRefund(6000, 'card-expense', 'owner-a', '2026-12-12')
+
+    expect(result.isRight()).toBe(true)
+    expect(invoicesRepository.items).toHaveLength(2)
+    expect(invoicesRepository.items[1].period.contains(LocalDate.parse('2026-12-12'))).toBe(true)
+  })
+
+  it('não deve abrir Fatura quando o estorno é recusado (RN-0058, RN-0098)', async () => {
+    await addCardExpense()
+
+    const result = await registerRefund(10001, 'card-expense', 'owner-a', '2026-12-12')
+
+    expect(result.isLeft()).toBe(true)
+    expect(invoicesRepository.items).toHaveLength(1)
   })
 
   it('deve aceitar estornos de 60,00 e 40,00 numa despesa de 100,00 e recusar um terceiro de 0,01 (RN-0098)', async () => {

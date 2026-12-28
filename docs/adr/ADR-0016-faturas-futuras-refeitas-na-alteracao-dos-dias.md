@@ -44,7 +44,7 @@ O lançamento não é alterado: a atribuição continua saindo da **data** (ADR-
 
 ### O que se aceita perder
 
-- O id da _Fatura_ futura muda. Hoje nada o referencia. O **pagamento** antecipado de uma _Fatura_ futura obriga a rever isso.
+- O id da _Fatura_ futura muda. Nenhuma tabela o referencia, mas `GET /invoices` o expõe: o cliente que guardou o id antigo recebe `404` e precisa listar de novo. O **pagamento** antecipado de uma _Fatura_ futura obriga a rever isso.
 - A alteração dos dias pode gravar uma "Aberta" sem lançamentos, exceção ao "nasce no primeiro lançamento" do ADR-0013.
 - A alteração custa até três consultas e uma gravação por data de lançamento futuro. Não foi medido.
 - Um lançamento criado ao mesmo tempo que a alteração pode abrir a sua _Fatura_ com os dias antigos. Não há trava na _Conta_.
