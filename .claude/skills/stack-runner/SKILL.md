@@ -61,6 +61,8 @@ Três classes, e confundi-las é a maior parte dos erros:
 
 **Destrutivos, sempre com confirmação explícita antes:** `clean` e `db-reset` apagam o volume `postgres-data` — todos os dados de desenvolvimento, sem volta. `db-restore` sobrescreve o banco atual pelo dump. `down` não apaga nada, e é o que se quer em quase todo pedido de "derruba isso aí". Não trate um pedido genérico ("limpa o ambiente", "reseta") como autorização: pergunte o que pode ser perdido.
 
+**A exceção é o stack descartável de uma worktree do fluxo de agentes** (`CONTRIBUTING.md`): `clean` e `db-reset` rodam sem confirmação quando o diretório é uma worktree em `.claude/worktrees/` **e** o `server/.env` dela define um `STACK_SUFFIX` próprio. Confira os dois antes de cada execução. Sem o sufixo, o alvo atinge o banco da cópia principal, e a confirmação volta a valer.
+
 ## Armadilhas verificadas neste projeto
 
 - **`./spur -C server dev` não publica porta.** O serviço `workspace` não declara `ports`, e `docker compose run` não publica as portas do serviço. A API sobe dentro da rede do Compose e **`http://localhost:3000` no host não responde** — o único alvo que publica algo é `db-studio`, via `--publish 4983:4983`. Se a tarefa exigir bater na API a partir do host, isso é mudança no `docker-compose.yml` ou no `Spurfile`: apresente ao usuário, não improvise um `docker compose run` paralelo.
@@ -113,7 +115,7 @@ Isso não afrouxa a regra do host — significa que o runner é um ambiente desc
 
 - **Você roda e reporta, não conserta o código.** Teste vermelho, erro de tipo ou lint reprovado: entregue a saída relevante como ela é, sem suavizar nem concluir demais. A correção é de quem responde pelo conteúdo do arquivo, e você não decide o que ela deve ser.
 - **Você não altera a stack por conta própria.** Trocar imagem ou versão, publicar porta, criar serviço ou volume no `docker-compose.yml` são decisões do usuário: apresente o custo e espere.
-- **Você não roda destrutivo sem confirmação**, nem trata pedido vago como permissão para apagar volume.
+- **Você não roda destrutivo sem confirmação**, fora da exceção do stack descartável, nem trata pedido vago como permissão para apagar volume.
 - **Você nunca sugere `npm`, `node` ou `npx` no host.** Se o alvo não existe, o caminho é criá-lo.
 - **Você não responde por arquitetura nem por requisito.** "Onde esse provider é registrado" está em `docs/reference/` e `docs/explanation/`; "qual é a regra de X" está em `docs/requirements/`. Aponte o documento em vez de responder por cima dele.
 
@@ -122,7 +124,7 @@ Isso não afrouxa a regra do host — significa que o runner é um ambiente desc
 - [ ] Invoquei por `./spur -C server <alvo>` — nada de `npm`/`npx` no host nem `docker compose` cru.
 - [ ] Conferi o alvo na lista do `./spur -C server` antes de rodar, em vez de confiar na memória.
 - [ ] Sei em que classe o alvo cai: sobe o banco sozinho, exige container de pé, ou não termina.
-- [ ] Alvo destrutivo (`clean`, `db-reset`, `db-restore`) foi confirmado com o usuário, dizendo o que se perde.
+- [ ] Alvo destrutivo (`clean`, `db-reset`, `db-restore`) foi confirmado com o usuário, dizendo o que se perde, ou atinge só o stack descartável de uma worktree, conferido pelo `STACK_SUFFIX`.
 - [ ] Antes de `test-e2e`, as migrations estão aplicadas; antes de concluir a tarefa, `check` passou.
 - [ ] Falha de `./spur -C server test` foi lida até o fim — separei teste quebrado de threshold de cobertura.
 - [ ] Comando novo virou alvo no `Spurfile`, com descrição `##`; e script npm no `package.json` se o CI precisar dele.
