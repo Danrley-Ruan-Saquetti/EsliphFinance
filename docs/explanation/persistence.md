@@ -49,7 +49,9 @@ O caso de uso que grava em mais de uma tabela recebe a porta pelo `inject` do `u
 - **exceção desfaz** e é relançada;
 - **um `run` dentro de outro reaproveita a transação externa.** O `left` do interno não desfaz nada sozinho: quem decide é o que o externo devolver.
 
-O caso de uso que grava uma tabela só não precisa da porta.
+Há um segundo motivo para usar a porta: **manter uma trava até o fim da gravação**. O `SELECT ... FOR UPDATE` dos métodos `findByIdForUpdate` dura só enquanto a transação está aberta. Fora de um `run`, ele solta a linha assim que a consulta termina, sem erro nenhum. Por isso o `RegisterRefundUseCase` e o `RegisterBalanceAdjustmentUseCase` usam a porta mesmo gravando uma tabela só: a leitura da trava, a soma e a gravação ficam no mesmo `run`.
+
+O caso de uso que grava uma tabela só e não trava nenhuma linha não precisa da porta.
 
 Por baixo, o `DrizzleUnitOfWork` usa o `TransactionHost` do `@nestjs-cls/transactional`, com o adaptador do Drizzle registrado no `AppModule` (`ClsModule.forRoot` com o `ClsPluginTransactional`). O `withTransaction` guarda a transação aberta no contexto assíncrono da chamada, e o `txHost.tx` de qualquer repositório chamado dentro dela devolve essa transação. Não há middleware de CLS: o `withTransaction` cria o contexto quando não há um, o que faz a porta funcionar também fora do HTTP. O adaptador pede o cliente por token, e o `DatabaseModule` o expõe em `DRIZZLE_CLIENT`; o alias `DrizzleTransactionalAdapter` faz repositórios e adaptador tiparem o `tx` igual.
 
@@ -57,12 +59,17 @@ Por baixo, o `DrizzleUnitOfWork` usa o `TransactionHost` do `@nestjs-cls/transac
 
 O `InMemoryUnitOfWork` só executa o trabalho e não desfaz nada. Os unitários provam a regra de negócio; que `left` e exceção desfazem as escritas, só o e2e contra o Postgres prova (`test/e2e/infra/database/drizzle/drizzle-unit-of-work.e2e-spec.ts`).
 
-Atomicidade não é isolamento: duas operações simultâneas ainda podem ler o mesmo saldo e uma sobrescrever a outra. Isso se decide com o contexto de _Contas_.
+Atomicidade não é isolamento: o `run` sozinho não impede que duas operações simultâneas leiam o mesmo saldo e decidam por ele. Quem precisa disso trava uma linha:
+
+- o registro de _Estorno_ trava a _Transação_ estornada, e a soma dos _Estornos_ não passa do valor dela (RN-0098);
+- o registro de **ajuste de saldo** trava a _Conta_, e dois ajustes simultâneos não gravam a mesma diferença (RN-0132). A inserção de uma _Transação_ na mesma _Conta_ também espera, porque a chave estrangeira pede uma trava na linha da _Conta_.
+
+As outras operações que mudam o saldo não travam a _Conta_: a edição, a efetivação, a reversão e a exclusão de _Transações_, o registro de _Estorno_ e a alteração e a exclusão do próprio ajuste. Se uma delas confirma entre a leitura do saldo e a gravação do ajuste, a diferença gravada não a considera, e o saldo final fica diferente do informado.
 
 ## O que ainda não existe
 
 | Ausente | Consequência |
 | ------- | ------------ |
-| Isolamento entre operações simultâneas | Duas operações que leem o mesmo saldo podem sobrescrever uma à outra; decide-se com o contexto de _Contas_ |
+| Isolamento do saldo além do registro de **ajuste de saldo** | A edição, a efetivação, a reversão e a exclusão de _Transações_, o _Estorno_ e a alteração e a exclusão do ajuste não travam a _Conta_, e podem mudar o saldo durante o registro de um ajuste |
 | Paginação nas portas de listagem | — |
 | Exclusão lógica padronizada | Cada contexto vai seguir a RN de exclusão que o rege |
