@@ -2,11 +2,12 @@ import { Clock } from '@core/clock'
 import { Either, left, right } from '@core/either'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { UseCase } from '@core/use-case'
-import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
+import { BalanceAdjustmentsRepository } from '@domain/transaction/application/repositories/balance-adjustments-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { AccountBalance, calculateAccountBalance } from '@domain/transaction/application/use-cases/calculate-account-balance'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 
 export interface GetAccountBalanceRequest {
@@ -16,12 +17,13 @@ export interface GetAccountBalanceRequest {
 
 type GetAccountBalanceError = ResourceNotFoundError | AccountWithoutBalanceError
 
-export type GetAccountBalanceResponse = Either<GetAccountBalanceError, { balance: Money; projectedBalance: Money }>
+export type GetAccountBalanceResponse = Either<GetAccountBalanceError, AccountBalance>
 
 export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceRequest, GetAccountBalanceResponse> {
   constructor(
     private readonly transactionsRepository: TransactionsRepository,
     private readonly refundsRepository: RefundsRepository,
+    private readonly balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
     private readonly accountsRepository: AccountsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
@@ -47,10 +49,15 @@ export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceReques
     }
 
     const endOfCurrentMonth = this.clock.today(user.timeZone).endOfMonth()
-    const totals = await this.transactionsRepository.sumSignedAmountsByAccountId(accountId, endOfCurrentMonth)
-    const refunded = await this.refundsRepository.sumAmountsByAccountId(accountId)
-    const balance = initialBalance.add(totals.settled).add(refunded)
+    const accountBalance = await calculateAccountBalance(
+      {
+        transactionsRepository: this.transactionsRepository,
+        refundsRepository: this.refundsRepository,
+        balanceAdjustmentsRepository: this.balanceAdjustmentsRepository,
+      },
+      { accountId, initialBalance, plannedUntil: endOfCurrentMonth },
+    )
 
-    return right({ balance, projectedBalance: balance.add(totals.plannedUntil) })
+    return right(accountBalance)
   }
 }
