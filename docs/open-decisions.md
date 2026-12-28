@@ -240,7 +240,7 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 **Situação**: O responsável pelo produto escolheu a alternativa 2 em 2026-12-28, registrada na RN-0215.
 
-## DA-0014 — Quantidade máxima de parcelas
+## DA-0015 — Quantidade máxima de parcelas
 
 - **status:** open
 

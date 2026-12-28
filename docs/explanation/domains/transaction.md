@@ -109,7 +109,7 @@ A criação e a _Transferência_ aceitam `recurrence: { type: "installments", in
 | -------- | -------- |
 | `type` diferente de `installments` | `422 VALIDATION_FAILED` (RN-0060) |
 | `installmentCount` ausente, não inteiro ou menor que 2 | `422 VALIDATION_FAILED` (RN-0064) |
-| `installmentCount` maior que 480 | `422 VALIDATION_FAILED`: limite técnico, não regra (DA-0014) |
+| `installmentCount` maior que 480 | `422 VALIDATION_FAILED`: limite técnico, não regra (DA-0015) |
 | `amount` menor que um centavo por parcela | `422 INVARIANT_VIOLATION` (RN-0041) |
 
 `Recurrence.planInstallments(amount, firstDate)` decide o que muda de uma parcela para a outra:
