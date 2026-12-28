@@ -1,0 +1,150 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { InvariantError } from '@core/errors/invariant-error'
+import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
+import { RefundsExceedTransactionAmountError } from '@domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error'
+import { TransactionNotRefundableError } from '@domain/transaction/application/use-cases/errors/transaction-not-refundable-error'
+import { TransactionStatusConflictError } from '@domain/transaction/application/use-cases/errors/transaction-status-conflict-error'
+import { RegisterRefundUseCase } from '@domain/transaction/application/use-cases/register-refund'
+import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
+import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { makeTransaction } from '@tests/factories/make-transaction'
+
+const ownerId = new UniqueEntityID('owner-a')
+
+let transactionsRepository: InMemoryTransactionsRepository
+let refundsRepository: InMemoryRefundsRepository
+let sut: RegisterRefundUseCase
+
+describe('Registrar estorno', () => {
+  beforeEach(async () => {
+    transactionsRepository = new InMemoryTransactionsRepository()
+    refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    sut = new RegisterRefundUseCase(transactionsRepository, refundsRepository)
+
+    await transactionsRepository.create(
+      makeTransaction(
+        { ownerId, type: TransactionType.Expense, amount: Money.fromCents(10000), status: TransactionStatus.Settled },
+        new UniqueEntityID('expense-1'),
+      ),
+    )
+  })
+
+  function registerRefund(amountInCents: number, transactionId = 'expense-1', userId = 'owner-a') {
+    return sut.execute({ transactionId, ownerId: userId, amount: Money.fromCents(amountInCents), date: LocalDate.parse('2026-12-12') })
+  }
+
+  it('deve registrar o estorno com a data, o valor e a transação estornada, do dono da transação (RN-0095, RN-0096, RN-0128)', async () => {
+    const result = await registerRefund(6000)
+
+    expect(result.isRight()).toBe(true)
+    if (result.isRight()) {
+      expect(result.value.refund.transactionId.toString()).toBe('expense-1')
+      expect(result.value.refund.amount.amountInCents).toBe(6000)
+      expect(result.value.refund.date.toString()).toBe('2026-12-12')
+    }
+    expect(refundsRepository.items).toHaveLength(1)
+    expect(refundsRepository.items[0].ownerId.toString()).toBe('owner-a')
+  })
+
+  it('deve aceitar estornos de 60,00 e 40,00 numa despesa de 100,00 e recusar um terceiro de 0,01 (RN-0098)', async () => {
+    const first = await registerRefund(6000)
+    const second = await registerRefund(4000)
+
+    const third = await registerRefund(1)
+
+    expect(first.isRight()).toBe(true)
+    expect(second.isRight()).toBe(true)
+    expect(third.isLeft()).toBe(true)
+    if (third.isLeft()) {
+      expect(third.value).toBeInstanceOf(RefundsExceedTransactionAmountError)
+    }
+
+    expect(refundsRepository.items).toHaveLength(2)
+  })
+
+  it('deve aceitar o estorno total da despesa (RN-0095, RN-0098)', async () => {
+    const result = await registerRefund(10000)
+
+    expect(result.isRight()).toBe(true)
+  })
+
+  it('deve recusar o estorno único que ultrapassa o valor da despesa em um centavo (RN-0098)', async () => {
+    const result = await registerRefund(10001)
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(RefundsExceedTransactionAmountError)
+    }
+    expect(refundsRepository.items).toHaveLength(0)
+  })
+
+  it('deve recusar o estorno de uma "Receita" (RN-0095)', async () => {
+    await transactionsRepository.create(
+      makeTransaction({ ownerId, type: TransactionType.Income, status: TransactionStatus.Settled }, new UniqueEntityID('income-1')),
+    )
+
+    const result = await registerRefund(100, 'income-1')
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(TransactionNotRefundableError)
+    }
+    expect(refundsRepository.items).toHaveLength(0)
+  })
+
+  it('deve recusar o estorno de uma "Transferência" (RN-0095)', async () => {
+    await transactionsRepository.create(
+      makeTransaction({ ownerId, type: TransactionType.Transfer, categoryId: null, status: TransactionStatus.Settled }, new UniqueEntityID('transfer-1')),
+    )
+
+    const result = await registerRefund(100, 'transfer-1')
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(TransactionNotRefundableError)
+    }
+  })
+
+  it('deve recusar o estorno de uma despesa "Prevista" (RN-0097)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId, status: TransactionStatus.Planned }, new UniqueEntityID('planned-1')))
+
+    const result = await registerRefund(100, 'planned-1')
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(TransactionStatusConflictError)
+    }
+    expect(refundsRepository.items).toHaveLength(0)
+  })
+
+  it('deve lançar InvariantError quando o valor do estorno é zero', async () => {
+    await expect(registerRefund(0)).rejects.toThrow(InvariantError)
+
+    expect(refundsRepository.items).toHaveLength(0)
+  })
+
+  it('deve responder ResourceNotFoundError quando a transação não existe', async () => {
+    const result = await registerRefund(100, 'missing-transaction')
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+  })
+
+  it('deve responder ResourceNotFoundError quando a transação é de outro usuário, sem registrar o estorno (RN-0010, RN-0011)', async () => {
+    const result = await registerRefund(100, 'expense-1', 'owner-b')
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+    expect(refundsRepository.items).toHaveLength(0)
+  })
+})

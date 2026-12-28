@@ -6,18 +6,22 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { TransactionStatusConflictError } from '@domain/transaction/application/use-cases/errors/transaction-status-conflict-error'
 import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
+import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
 
 const ownerId = new UniqueEntityID('owner-a')
 
 let transactionsRepository: InMemoryTransactionsRepository
+let refundsRepository: InMemoryRefundsRepository
 let sut: RevertTransactionUseCase
 
 describe('Reverter transação', () => {
   beforeEach(async () => {
     transactionsRepository = new InMemoryTransactionsRepository()
-    sut = new RevertTransactionUseCase(transactionsRepository)
+    refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    sut = new RevertTransactionUseCase(transactionsRepository, refundsRepository)
 
     await transactionsRepository.create(
       makeTransaction({ ownerId, date: LocalDate.parse('2026-12-10'), status: TransactionStatus.Settled }, new UniqueEntityID('transaction-1')),
@@ -49,6 +53,18 @@ describe('Reverter transação', () => {
       expect(result.value).toBeInstanceOf(TransactionStatusConflictError)
     }
     expect(transactionsRepository.items[1].status).toBe(TransactionStatus.Planned)
+  })
+
+  it('deve recusar a reversão da transação que possui estornos, mantendo-a "Efetivada" (RN-0190)', async () => {
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: new UniqueEntityID('transaction-1') }))
+
+    const result = await sut.execute({ transactionId: 'transaction-1', ownerId: 'owner-a' })
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(TransactionStatusConflictError)
+    }
+    expect(storedTransaction().status).toBe(TransactionStatus.Settled)
   })
 
   it('deve responder ResourceNotFoundError quando a transação não existe', async () => {

@@ -14,7 +14,9 @@ import { IncompatibleCategoryNatureError } from '@domain/category/application/us
 import { isCategorySelectable } from '@domain/category/application/use-cases/is-category-selectable'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
+import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { RefundsExceedTransactionAmountError } from '@domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error'
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
 import { validateDebitCard, ValidateDebitCardError } from '@domain/transaction/application/use-cases/validate-debit-card'
@@ -42,6 +44,7 @@ type EditTransactionError =
   | ArchivedCategoryError
   | SettledTransactionWithFutureDateError
   | ValidateDebitCardError
+  | RefundsExceedTransactionAmountError
 
 export type EditTransactionResponse = Either<EditTransactionError, { transaction: Transaction }>
 
@@ -55,6 +58,7 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     private readonly clock: Clock,
     private readonly invoicesRepository: InvoicesRepository,
     private readonly unitOfWork: UnitOfWork,
+    private readonly refundsRepository: RefundsRepository,
   ) {}
 
   async execute({ transactionId, ownerId, accountId, categoryId, debitCardId, type, amount, description, date }: EditTransactionRequest): Promise<EditTransactionResponse> {
@@ -75,6 +79,7 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
 
     const error =
       this.validateType(transaction, targetType) ??
+      (await this.validateRefunds(transaction, targetType, amount)) ??
       (await this.validateAccount(ownerId, accountId)) ??
       (await this.validateCategory(ownerId, targetType, targetCategoryId, categorizationChanged, categoryReplaced)) ??
       (await this.validateDate(transaction, date)) ??
@@ -115,6 +120,26 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
 
   private validateType(transaction: Transaction, targetType: TransactionType): EditTransactionError | null {
     return transaction.canChangeTypeTo(targetType) ? null : new TransactionTypeChangeNotAllowedError()
+  }
+
+  private async validateRefunds(transaction: Transaction, targetType: TransactionType, amount: Money | undefined): Promise<EditTransactionError | null> {
+    if (targetType === transaction.type && amount === undefined) {
+      return null
+    }
+
+    const refunded = await this.refundsRepository.sumAmountsByTransactionId(transaction.id.toString())
+
+    if (refunded.amountInCents === 0) {
+      return null
+    }
+
+    if (targetType !== transaction.type) {
+      return new TransactionTypeChangeNotAllowedError('O tipo da transação que possui estornos não pode ser alterado')
+    }
+
+    return amount !== undefined && amount.amountInCents < refunded.amountInCents
+      ? new RefundsExceedTransactionAmountError('O valor da transação não pode ser menor que a soma dos seus estornos')
+      : null
   }
 
   private async validateAccount(ownerId: string, accountId: string | undefined): Promise<EditTransactionError | null> {

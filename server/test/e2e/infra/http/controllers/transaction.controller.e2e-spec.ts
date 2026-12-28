@@ -67,6 +67,10 @@ describe('TransactionController (e2e)', () => {
     return request(app.getHttpServer()).post('/transactions').set('authorization', `Bearer ${token}`).send(body)
   }
 
+  function postRefund(transactionId: string) {
+    return request(app.getHttpServer()).post(`/transactions/${transactionId}/refunds`).set('authorization', `Bearer ${accessToken}`).send({ amount: 1000, date: '2026-01-12' })
+  }
+
   function expenseBody() {
     return { accountId, categoryId: expenseCategoryId, type: 'expense', amount: 4590, description: 'Almoço', date: '2026-01-10' }
   }
@@ -405,6 +409,17 @@ describe('TransactionController (e2e)', () => {
       expect(response.body.code).toBe('TRANSACTION_STATUS_CONFLICT')
     })
 
+    it('PATCH /transactions/:transactionId/revert responde 409 para a transação que possui estornos', async () => {
+      const created = await postTransaction(expenseBody())
+
+      await postRefund(created.body.transaction.id)
+
+      const response = await revertTransaction(created.body.transaction.id)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('TRANSACTION_STATUS_CONFLICT')
+    })
+
     it('PATCH /transactions/:transactionId/revert responde 404 para a transação de outro usuário', async () => {
       const created = await postTransaction(expenseBody())
 
@@ -428,6 +443,16 @@ describe('TransactionController (e2e)', () => {
 
       expect(response.statusCode).toBe(204)
       expect((await request(app.getHttpServer()).get(`/transactions/${created.body.transaction.id}`).set('authorization', `Bearer ${accessToken}`)).statusCode).toBe(404)
+    })
+
+    it('DELETE /transactions/:transactionId exclui a transação junto com os seus estornos', async () => {
+      const created = await postTransaction(expenseBody())
+
+      await postRefund(created.body.transaction.id)
+
+      const response = await deleteTransaction(created.body.transaction.id)
+
+      expect(response.statusCode).toBe(204)
     })
 
     it('DELETE /transactions/:transactionId responde 404 para a transação de outro usuário', async () => {

@@ -1,6 +1,7 @@
 import { Either, left, right } from '@core/either'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { UseCase } from '@core/use-case'
+import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { TransactionStatusConflictError } from '@domain/transaction/application/use-cases/errors/transaction-status-conflict-error'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
@@ -14,7 +15,10 @@ export interface RevertTransactionRequest {
 export type RevertTransactionResponse = Either<ResourceNotFoundError | TransactionStatusConflictError, { transaction: Transaction }>
 
 export class RevertTransactionUseCase implements UseCase<RevertTransactionRequest, RevertTransactionResponse> {
-  constructor(private readonly transactionsRepository: TransactionsRepository) {}
+  constructor(
+    private readonly transactionsRepository: TransactionsRepository,
+    private readonly refundsRepository: RefundsRepository,
+  ) {}
 
   async execute({ transactionId, ownerId }: RevertTransactionRequest): Promise<RevertTransactionResponse> {
     const transaction = await this.transactionsRepository.findById(transactionId)
@@ -25,6 +29,12 @@ export class RevertTransactionUseCase implements UseCase<RevertTransactionReques
 
     if (transaction.status === TransactionStatus.Planned) {
       return left(new TransactionStatusConflictError('A transação já está prevista'))
+    }
+
+    const refunded = await this.refundsRepository.sumAmountsByTransactionId(transactionId)
+
+    if (refunded.amountInCents > 0) {
+      return left(new TransactionStatusConflictError('A transação que possui estornos não pode ser revertida para prevista'))
     }
 
     transaction.revert()
