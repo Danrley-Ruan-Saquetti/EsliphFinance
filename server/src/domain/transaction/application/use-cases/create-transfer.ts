@@ -10,10 +10,11 @@ import { AccountsRepository } from '@domain/account/application/repositories/acc
 import { TagsRepository } from '@domain/tag/application/repositories/tags-repository'
 import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { RecurrenceStartOutsideFrequencyError } from '@domain/transaction/application/use-cases/errors/recurrence-start-outside-frequency-error'
+import { createRecurrence, planEntries, RecurrenceRequest, validateRecurrenceStart } from '@domain/transaction/application/use-cases/plan-recurrence'
 import { validateTags } from '@domain/transaction/application/use-cases/validate-tags'
 import { validateTransferAccounts, ValidateTransferAccountsError } from '@domain/transaction/application/use-cases/validate-transfer-accounts'
-import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
-import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
+import { OccurrenceTemplate } from '@domain/transaction/enterprise/entities/recurrence'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -27,10 +28,12 @@ export interface CreateTransferRequest {
   description?: string
   date: LocalDate
   tagIds?: string[]
-  recurrence?: { type: RecurrenceType.Installments; installmentCount: number }
+  recurrence?: RecurrenceRequest
 }
 
-export type CreateTransferResponse = Either<ValidateTransferAccountsError, { transaction: Transaction; installments: Transaction[] }>
+type CreateTransferError = ValidateTransferAccountsError | RecurrenceStartOutsideFrequencyError
+
+export type CreateTransferResponse = Either<CreateTransferError, { transaction: Transaction; installments: Transaction[] }>
 
 export class CreateTransferUseCase implements UseCase<CreateTransferRequest, CreateTransferResponse> {
   constructor(
@@ -62,22 +65,33 @@ export class CreateTransferUseCase implements UseCase<CreateTransferRequest, Cre
       return left(tagsError)
     }
 
-    const today = this.clock.today(user.timeZone)
-    const recurrence = recurrenceRequest === undefined ? null : Recurrence.create({ ...recurrenceRequest, ownerId: new UniqueEntityID(ownerId) })
-    const entries = recurrence?.planInstallments(amount, date) ?? [{ amount, date, installment: null }]
+    const recurrenceError = validateRecurrenceStart(recurrenceRequest, date)
 
-    const transactions = entries.map(entry =>
+    if (recurrenceError) {
+      return left(recurrenceError)
+    }
+
+    const today = this.clock.today(user.timeZone)
+
+    const template: OccurrenceTemplate = {
+      accountId: new UniqueEntityID(accountId),
+      destinationAccountId: new UniqueEntityID(destinationAccountId),
+      categoryId: null,
+      debitCardId: null,
+      type: TransactionType.Transfer,
+      amount,
+      description: description ?? null,
+      tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
+    }
+
+    const recurrence = recurrenceRequest === undefined ? null : createRecurrence(recurrenceRequest, { ownerId: user.id, date, template })
+
+    const transactions = planEntries(recurrence, amount, date).map(entry =>
       Transaction.create({
-        ownerId: new UniqueEntityID(ownerId),
-        accountId: new UniqueEntityID(accountId),
-        destinationAccountId: new UniqueEntityID(destinationAccountId),
-        categoryId: null,
-        debitCardId: null,
-        type: TransactionType.Transfer,
-        description: description ?? null,
+        ...template,
+        ownerId: user.id,
         status: Transaction.statusOnCreation(entry.date, today, user.createPastTransactionsAsPlanned),
         origin: TransactionOrigin.Manual,
-        tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
         ...entry,
       }),
     )
@@ -91,7 +105,7 @@ export class CreateTransferUseCase implements UseCase<CreateTransferRequest, Cre
         await this.transactionsRepository.create(transaction)
       }
 
-      return right({ transaction: transactions[0], installments: recurrence ? transactions : [] })
+      return right({ transaction: transactions[0], installments: transactions.filter(({ installment }) => installment !== null) })
     })
   }
 }

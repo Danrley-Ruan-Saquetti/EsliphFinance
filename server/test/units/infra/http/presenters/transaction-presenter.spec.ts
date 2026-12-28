@@ -43,6 +43,7 @@ describe('TransactionPresenter', () => {
       status: 'settled',
       origin: 'manual',
       tagIds: [],
+      recurrenceId: null,
       installment: null,
       createdAt: '2026-12-01T12:00:00.000Z',
     })
@@ -80,11 +81,28 @@ describe('TransactionPresenter', () => {
     expect(body.tagIds).toEqual(['tag-1', 'tag-2'])
   })
 
+  it('deve expor a ocorrência calculada sem id, marcada e vinculada à série (RN-0063)', () => {
+    const transaction = makeTransaction({ recurrenceId: new UniqueEntityID('recurrence-1') })
+
+    const body = TransactionPresenter.listEntryToHTTP({ transaction, isCalculatedOccurrence: true })
+
+    expect(body).toMatchObject({ id: null, isCalculatedOccurrence: true, recurrenceId: 'recurrence-1', installment: null })
+  })
+
+  it('deve expor na listagem a transação gravada com o id e sem a marca', () => {
+    const transaction = makeTransaction({}, new UniqueEntityID('transaction-1'))
+
+    const body = TransactionPresenter.listEntryToHTTP({ transaction, isCalculatedOccurrence: false })
+
+    expect(body).toMatchObject({ id: 'transaction-1', isCalculatedOccurrence: false, recurrenceId: null })
+  })
+
   it('deve expor a parcela pelo número, pelo total e pela repetição (RN-0064)', () => {
     const transaction = makeTransaction({ installment: Installment.create({ recurrenceId: 'recurrence-1', number: 2, total: 3 }) })
 
     const body = TransactionPresenter.toHTTP(transaction)
 
+    expect(body.recurrenceId).toBe('recurrence-1')
     expect(body.installment).toEqual({ recurrenceId: 'recurrence-1', number: 2, total: 3 })
   })
 })

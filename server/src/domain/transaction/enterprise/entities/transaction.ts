@@ -23,6 +23,7 @@ export interface TransactionProps {
   status: TransactionStatus
   origin: TransactionOrigin
   tagIds: UniqueEntityID[]
+  recurrenceId: UniqueEntityID | null
   installment: Installment | null
   createdAt: Date
 }
@@ -35,11 +36,14 @@ export type TransactionEditableProps = Pick<
 type TransactionValidatedProps = Pick<TransactionProps, 'accountId' | 'destinationAccountId' | 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description'>
 
 export class Transaction extends Entity<TransactionProps> {
-  static create(props: Optional<TransactionProps, 'createdAt' | 'tagIds' | 'installment'>, id?: UniqueEntityID): Transaction {
+  static create(props: Optional<TransactionProps, 'createdAt' | 'tagIds' | 'recurrenceId' | 'installment'>, id?: UniqueEntityID): Transaction {
     Transaction.assertValid(props)
 
+    const installment = props.installment ?? null
+    const recurrenceId = installment === null ? (props.recurrenceId ?? null) : new UniqueEntityID(installment.recurrenceId)
+
     return new Transaction(
-      { ...props, tagIds: Transaction.distinct(props.tagIds ?? []), installment: props.installment ?? null, createdAt: props.createdAt ?? new Date() },
+      { ...props, tagIds: Transaction.distinct(props.tagIds ?? []), recurrenceId, installment, createdAt: props.createdAt ?? new Date() },
       id,
     )
   }
@@ -127,6 +131,10 @@ export class Transaction extends Entity<TransactionProps> {
 
   get tagIds(): UniqueEntityID[] {
     return this.props.tagIds
+  }
+
+  get recurrenceId(): UniqueEntityID | null {
+    return this.props.recurrenceId
   }
 
   get installment(): Installment | null {

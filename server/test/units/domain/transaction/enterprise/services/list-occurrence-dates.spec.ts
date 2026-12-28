@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { RecurrenceFrequency } from '@domain/transaction/enterprise/entities/recurrence-frequency'
-import { listOccurrenceDates } from '@domain/transaction/enterprise/services/list-occurrence-dates'
+import { countOccurrenceDates, isOccurrenceDate, listOccurrenceDates } from '@domain/transaction/enterprise/services/list-occurrence-dates'
 
 interface Scenario {
   startDate: string
@@ -23,6 +23,57 @@ function occurrences({ startDate, frequency, endDate, from, to }: Scenario): str
 
   return dates.map(date => date.toString())
 }
+
+describe('isOccurrenceDate', () => {
+  it.each([
+    ['2026-12-18', RecurrenceFrequency.Weekdays, true],
+    ['2026-12-19', RecurrenceFrequency.Weekdays, false],
+    ['2026-12-19', RecurrenceFrequency.Weekends, true],
+    ['2026-12-18', RecurrenceFrequency.Weekends, false],
+    ['2027-02-28', RecurrenceFrequency.EndOfMonth, true],
+    ['2027-02-27', RecurrenceFrequency.EndOfMonth, false],
+    ['2027-01-31', RecurrenceFrequency.Monthly, true],
+  ])('deve dizer se %s é uma data da frequência %s (RN-0061, RN-0198, RN-0199)', (date, frequency, expected) => {
+    expect(isOccurrenceDate(LocalDate.parse(date), frequency)).toBe(expected)
+  })
+})
+
+describe('countOccurrenceDates', () => {
+  const START_DATES = ['2027-01-31', '2028-02-29', '2027-02-28', '2027-01-02', '2027-01-04', '2027-06-15']
+  const INTERVAL_LENGTHS_IN_DAYS = [0, 1, 5, 6, 7, 8, 27, 28, 29, 30, 31, 59, 365, 366, 800]
+  const END_DATES = [null, LocalDate.parse('2027-07-31')]
+
+  it.each(Object.values(RecurrenceFrequency))('deve contar o mesmo que a listagem na frequência %s, em qualquer intervalo (RN-0061, RN-0062, RN-0200)', frequency => {
+    const inputs = START_DATES.map(text => LocalDate.parse(text)).flatMap(startDate =>
+      Array.from({ length: 70 }, (_, offset) => startDate.addDays(offset - 5)).flatMap(from =>
+        INTERVAL_LENGTHS_IN_DAYS.flatMap(length => END_DATES.map(endDate => ({ startDate, frequency, endDate, from, to: from.addDays(length) }))),
+      ),
+    )
+
+    const divergent = inputs.filter(input => countOccurrenceDates(input) !== listOccurrenceDates(input).length)
+
+    expect(divergent).toEqual([])
+  })
+
+  it('deve contar sem percorrer as datas da série iniciada no ano 1', () => {
+    const addDays = vi.spyOn(LocalDate.prototype, 'addDays')
+
+    const count = countOccurrenceDates({
+      startDate: LocalDate.parse('0001-01-01'),
+      frequency: RecurrenceFrequency.Weekdays,
+      endDate: null,
+      from: LocalDate.parse('0001-01-01'),
+      to: LocalDate.parse('9999-12-31'),
+    })
+
+    const calls = addDays.mock.calls.length
+
+    addDays.mockRestore()
+
+    expect(count).toBe(2608615)
+    expect(calls).toBeLessThan(7)
+  })
+})
 
 describe('listOccurrenceDates', () => {
   afterEach(() => {

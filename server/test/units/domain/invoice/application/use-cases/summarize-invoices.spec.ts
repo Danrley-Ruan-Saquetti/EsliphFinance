@@ -10,8 +10,10 @@ import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-statu
 import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { makeInvoice } from '@tests/factories/make-invoice'
 import { makeInvoicePayment } from '@tests/factories/make-invoice-payment'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 
 class StubInvoiceTotalsRepository extends InvoiceTotalsRepository {
   readonly totals = new Map<string, Money>()
@@ -24,22 +26,25 @@ class StubInvoiceTotalsRepository extends InvoiceTotalsRepository {
   }
 }
 
+const ownerId = new UniqueEntityID('owner-a')
 const accountId = new UniqueEntityID('credit-card')
 
 let invoicesRepository: InMemoryInvoicesRepository
 let invoiceTotalsRepository: StubInvoiceTotalsRepository
 let invoicePaymentsRepository: InMemoryInvoicePaymentsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 
 describe('Resumir faturas', () => {
   beforeEach(() => {
     invoicesRepository = new InMemoryInvoicesRepository()
     invoiceTotalsRepository = new StubInvoiceTotalsRepository()
     invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(invoicesRepository)
+    recurrencesRepository = new InMemoryRecurrencesRepository()
   })
 
   async function addInvoice(id: string, start: string, closingDate: string, dueDate: string, entriesInCents: number): Promise<Invoice> {
     const period = InvoicePeriod.create({ start: LocalDate.parse(start), closingDate: LocalDate.parse(closingDate) })
-    const invoice = makeInvoice({ accountId, period, dueDate: LocalDate.parse(dueDate) }, new UniqueEntityID(id))
+    const invoice = makeInvoice({ ownerId, accountId, period, dueDate: LocalDate.parse(dueDate) }, new UniqueEntityID(id))
 
     await invoicesRepository.create(invoice)
     invoiceTotalsRepository.totals.set(id, Money.fromCents(entriesInCents))
@@ -71,7 +76,10 @@ describe('Resumir faturas', () => {
   }
 
   async function summarizeOn(today: string): Promise<InvoiceSummary[]> {
-    return summarizeInvoices(invoiceTotalsRepository, invoicePaymentsRepository, invoicesRepository.items, LocalDate.parse(today))
+    return summarizeInvoices(
+      { invoiceTotalsRepository, invoicePaymentsRepository, recurrencesRepository },
+      { ownerId: ownerId.toString(), accountId: accountId.toString(), invoices: invoicesRepository.items, today: LocalDate.parse(today) },
+    )
   }
 
   function previousBalancesOf(summaries: InvoiceSummary[]): number[] {
@@ -182,6 +190,26 @@ describe('Resumir faturas', () => {
 
     expect(amountsDueOf(beforePayment)).toEqual([15500, 12000, 10000])
     expect(amountsDueOf(afterPayment)).toEqual([5500, 2000, 0])
+  })
+
+  it('deve levar à Fatura seguinte o saldo devedor com as ocorrências não gravadas da vencida, somado às da própria Fatura (RN-0094, RN-0204)', async () => {
+    const january = await addJanuary(10000)
+
+    await addFebruary(2000)
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, accountId, amount: Money.fromCents(1000), startDate: LocalDate.parse('2026-11-10') }))
+    await pay(january, 4000)
+
+    const summaries = await summarizeOn('2027-01-11')
+
+    expect(previousBalancesOf(summaries)).toEqual([7000, 0])
+    expect(totalsOf(summaries)).toEqual([10000, 11000])
+    expect(amountsDueOf(summaries)).toEqual([10000, 7000])
+  })
+
+  it('deve responder sem Faturas quando a Conta não possui nenhuma (RN-0054)', async () => {
+    const summaries = await summarizeOn('2027-01-11')
+
+    expect(summaries).toEqual([])
   })
 
   it('deve somar o saldo devedor uma vez só quando a Fatura anterior vence depois da seguinte, com os dias da Conta alterados (RN-0094, RN-0182)', async () => {

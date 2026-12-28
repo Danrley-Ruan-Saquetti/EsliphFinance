@@ -19,6 +19,7 @@ import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoiceTotalsRepository } from '@infra/database/in-memory/in-memory-invoice-totals-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
@@ -26,6 +27,7 @@ import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-use
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeInvoice } from '@tests/factories/make-invoice'
 import { makeInvoicePayment } from '@tests/factories/make-invoice-payment'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
@@ -40,6 +42,7 @@ let transactionsRepository: InMemoryTransactionsRepository
 let refundsRepository: InMemoryRefundsRepository
 let invoicePaymentsRepository: InMemoryInvoicePaymentsRepository
 let accountsRepository: InMemoryAccountsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let usersRepository: InMemoryUsersRepository
 let clock: FakeClock
 let sut: ListInvoicesUseCase
@@ -51,12 +54,21 @@ describe('Listar faturas', () => {
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
     invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(invoicesRepository)
     accountsRepository = new InMemoryAccountsRepository()
+    recurrencesRepository = new InMemoryRecurrencesRepository()
     usersRepository = new InMemoryUsersRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
 
     const invoiceTotalsRepository = new InMemoryInvoiceTotalsRepository(invoicesRepository, transactionsRepository, refundsRepository)
 
-    sut = new ListInvoicesUseCase(invoicesRepository, invoiceTotalsRepository, accountsRepository, usersRepository, clock, invoicePaymentsRepository)
+    sut = new ListInvoicesUseCase(
+      invoicesRepository,
+      invoiceTotalsRepository,
+      accountsRepository,
+      usersRepository,
+      clock,
+      invoicePaymentsRepository,
+      recurrencesRepository,
+    )
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeCreditCardAccount({ ownerId }, accountId))
@@ -138,6 +150,18 @@ describe('Listar faturas', () => {
     const invoices = await listInvoices()
 
     expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([0, 0])
+  })
+
+  it('deve somar em cada Fatura as ocorrências não gravadas que caem no seu período, além do saldo anterior (RN-0053, RN-0094, RN-0204)', async () => {
+    await addDecemberAndJanuaryInvoices()
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, accountId, amount: Money.fromCents(1000), startDate: LocalDate.parse('2026-11-03') }))
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, amount: Money.fromCents(700), startDate: LocalDate.parse('2026-11-03') }))
+
+    const invoices = await listInvoices()
+
+    expect(invoices.map(({ previousBalance }) => previousBalance.amountInCents)).toEqual([1000, 0])
+    expect(invoices.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([2000, 1000])
+    expect(invoices.map(({ status }) => status)).toEqual([InvoiceStatus.Open, InvoiceStatus.Closed])
   })
 
   it('deve somar em cada Fatura só a parcela que cai no seu período (RN-0053, RN-0064, RN-0065)', async () => {

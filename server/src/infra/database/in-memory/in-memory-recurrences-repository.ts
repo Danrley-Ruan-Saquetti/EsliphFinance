@@ -1,5 +1,6 @@
-import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
-import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
+import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { RecurrencesRepository, StandardRecurrencesFilter } from '@domain/transaction/application/repositories/recurrences-repository'
+import { OccurrenceTemplate, Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 
 export class InMemoryRecurrencesRepository extends RecurrencesRepository {
   readonly items: Recurrence[] = []
@@ -9,4 +10,40 @@ export class InMemoryRecurrencesRepository extends RecurrencesRepository {
 
     return Promise.resolve()
   }
+
+  findManyStandard({ ownerId, from, to, accountId }: StandardRecurrencesFilter): Promise<Recurrence[]> {
+    const matches = this.items.filter(recurrence => {
+      const { series } = recurrence
+
+      if (series === null || !recurrence.isOwnedBy(ownerId)) {
+        return false
+      }
+
+      const startsAfterInterval = series.startDate.isAfter(to)
+      const endsBeforeInterval = from !== undefined && series.endDate?.isBefore(from) === true
+      const isOutsideInterval = startsAfterInterval || endsBeforeInterval
+
+      return !isOutsideInterval && (accountId === undefined || involvesAccount(series.template, accountId))
+    })
+
+    return Promise.resolve(matches)
+  }
+
+  existsByDebitCardId(debitCardId: string): Promise<boolean> {
+    return Promise.resolve(this.items.some(({ series }) => series?.template.debitCardId?.toString() === debitCardId))
+  }
+
+  removeTagFromAll(tagId: string): Promise<void> {
+    const tagEntityId = new UniqueEntityID(tagId)
+
+    for (const recurrence of this.items) {
+      recurrence.removeTag(tagEntityId)
+    }
+
+    return Promise.resolve()
+  }
+}
+
+function involvesAccount(template: OccurrenceTemplate, accountId: string): boolean {
+  return template.accountId.toString() === accountId || template.destinationAccountId?.toString() === accountId
 }

@@ -26,6 +26,7 @@ export class DrizzleTransactionMapper {
         status: record.status as TransactionStatus,
         origin: record.origin as TransactionOrigin,
         tagIds: tagIds.map(tagId => new UniqueEntityID(tagId)),
+        recurrenceId: record.recurrenceId === null ? null : new UniqueEntityID(record.recurrenceId),
         installment: DrizzleTransactionMapper.toInstallment(record),
         createdAt: record.createdAt,
       },
@@ -55,7 +56,7 @@ export class DrizzleTransactionMapper {
       date: transaction.date.toString(),
       status: transaction.status,
       origin: transaction.origin,
-      recurrenceId: transaction.installment?.recurrenceId ?? null,
+      recurrenceId: transaction.recurrenceId?.toString() ?? null,
       installmentNumber: transaction.installment?.number ?? null,
       createdAt: transaction.createdAt,
     }

@@ -15,6 +15,7 @@ import { GetTransactionUseCase } from '@domain/transaction/application/use-cases
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
 import { SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
+import { RecurrenceFrequency } from '@domain/transaction/enterprise/entities/recurrence-frequency'
 import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -59,7 +60,7 @@ describe('TransactionController', () => {
     sut = new TransactionController(
       new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, tagsRepository, recurrencesRepository),
       new GetTransactionUseCase(transactionsRepository),
-      new ListTransactionsUseCase(transactionsRepository, accountsRepository),
+      new ListTransactionsUseCase(transactionsRepository, accountsRepository, recurrencesRepository),
       new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, refundsRepository, tagsRepository),
       new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
       new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork, accountsRepository, invoicesRepository),
@@ -165,6 +166,22 @@ describe('TransactionController', () => {
       const response = await sut.list(december, { id: 'owner-a' })
 
       expect(response.transactions.map(transaction => transaction.id)).toEqual(['transaction-1'])
+    })
+
+    it('deve responder a ocorrência calculada da série criada, sem id e marcada (RN-0063, RN-0204)', async () => {
+      const recurrence = { type: RecurrenceType.Standard, frequency: RecurrenceFrequency.Monthly } as const
+      const january = { from: LocalDate.parse('2027-01-01'), to: LocalDate.parse('2027-01-31') }
+
+      const created = await sut.create(
+        { accountId: 'account-1', categoryId: 'category-1', type: TransactionType.Expense, amount: Money.fromCents(4590), date: LocalDate.parse('2026-12-10'), recurrence },
+        { id: 'owner-a' },
+      )
+      const response = await sut.list(january, { id: 'owner-a' })
+
+      expect(created.transaction.recurrenceId).toEqual(expect.any(String))
+      expect(response.transactions).toMatchObject([
+        { id: null, isCalculatedOccurrence: true, recurrenceId: created.transaction.recurrenceId, date: '2027-01-10', status: 'planned' },
+      ])
     })
 
     it('deve lançar o erro do caso de uso quando a conta do filtro é de outro usuário (RN-0011)', async () => {

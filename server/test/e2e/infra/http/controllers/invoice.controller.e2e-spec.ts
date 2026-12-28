@@ -134,6 +134,25 @@ describe('InvoiceController (e2e)', () => {
     })
   })
 
+  describe('Invoices of standard recurrences', () => {
+    beforeAll(resetData)
+
+    it('GET /invoices/:invoiceId soma e detalha a ocorrência não gravada que cai na fatura', async () => {
+      const recurrence = { type: 'standard', frequency: 'monthly' }
+      const entry = { accountId: creditCardAccountId, categoryId, type: 'expense', amount: 2000, date: '2025-12-10', recurrence }
+
+      const recurring = await request(app.getHttpServer()).post('/transactions').set('authorization', `Bearer ${accessToken}`).send(entry)
+      const listed = await get(`/invoices?accountId=${creditCardAccountId}`)
+      const february = await get(`/invoices/${listed.body.invoices[0].id}`)
+
+      expect(listed.body.invoices.map(({ totalAmount }: { totalAmount: { amountInCents: number } }) => totalAmount.amountInCents)).toEqual([9500, 10500])
+      expect(february.body.invoice).toMatchObject({ previousBalance: { amountInCents: 10500 }, totalAmount: { amountInCents: 9500 } })
+      expect(february.body.transactions).toMatchObject([
+        { id: null, isCalculatedOccurrence: true, recurrenceId: recurring.body.transaction.recurrenceId, date: '2026-01-10' },
+      ])
+    })
+  })
+
   describe('Invoices of installments', () => {
     beforeAll(resetData)
 

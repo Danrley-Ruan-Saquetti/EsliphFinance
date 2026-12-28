@@ -274,6 +274,22 @@ describe('AccountController (e2e)', () => {
       })
     })
 
+    it('GET /accounts/:accountId/balance soma as ocorrências não gravadas só ao saldo projetado', async () => {
+      const account = await postAccount({ groupId: defaultGroupId, name: 'PicPay', icon: 'bank', color: '#11cc77', initialBalance: 10000 })
+      const category = await request(app.getHttpServer())
+        .post('/categories')
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Assinaturas', nature: 'expense', icon: 'tv', color: '#3366ff' })
+      const recurrence = { type: 'standard', frequency: 'monthly', endDate: '2020-03-31' }
+
+      await request(app.getHttpServer()).patch('/me').set('authorization', `Bearer ${accessToken}`).send({ createPastTransactionsAsPlanned: false })
+      await postTransaction({ accountId: account.body.account.id, categoryId: category.body.category.id, type: 'expense', amount: 1000, date: '2020-01-15', recurrence })
+
+      const response = await getBalance(account.body.account.id)
+
+      expect(response.body).toMatchObject({ balance: { amountInCents: 9000 }, projectedBalance: { amountInCents: 7000 } })
+    })
+
     it('GET /accounts/:accountId/balance acresce ao saldo os estornos das despesas da conta', async () => {
       await request(app.getHttpServer()).patch('/me').set('authorization', `Bearer ${accessToken}`).send({ createPastTransactionsAsPlanned: false })
 

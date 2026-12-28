@@ -13,6 +13,7 @@ import { UnarchiveDebitCardUseCase } from '@domain/account/application/use-cases
 import { UpdateDebitCardUseCase } from '@domain/account/application/use-cases/update-debit-card'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { DebitCardController } from '@infra/http/controllers/debit-card.controller'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
@@ -37,10 +38,10 @@ describe('DebitCardController', () => {
       new CreateDebitCardUseCase(debitCardsRepository, accountsRepository),
       new ListDebitCardsUseCase(debitCardsRepository),
       new GetDebitCardUseCase(debitCardsRepository),
-      new UpdateDebitCardUseCase(debitCardsRepository, accountsRepository, transactionsRepository),
+      new UpdateDebitCardUseCase(debitCardsRepository, accountsRepository, transactionsRepository, new InMemoryRecurrencesRepository()),
       new ArchiveDebitCardUseCase(debitCardsRepository, new FakeClock(NOW)),
       new UnarchiveDebitCardUseCase(debitCardsRepository),
-      new DeleteDebitCardUseCase(debitCardsRepository, transactionsRepository),
+      new DeleteDebitCardUseCase(debitCardsRepository, transactionsRepository, new InMemoryRecurrencesRepository()),
     )
 
     await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('account-1')))
