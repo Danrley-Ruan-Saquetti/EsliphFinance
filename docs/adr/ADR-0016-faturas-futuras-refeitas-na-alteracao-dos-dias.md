@@ -4,8 +4,8 @@ date: 2026-12-28
 scope: [server/src/domain/account, server/src/domain/invoice, server/src/infra/database]
 supersedes:
 superseded-by:
-related: [RN-0023, RN-0053, RN-0064, RN-0090, RN-0181, RN-0182, RN-0213, RNF-0008, ADR-0011, ADR-0013]
-revisit-when: Algo passar a referenciar a Fatura pelo id antes de ela ficar "Aberta", como o pagamento antecipado de uma Fatura futura (RN-0057).
+related: [RN-0023, RN-0053, RN-0064, RN-0090, RN-0181, RN-0182, RN-0213, RNF-0008, ADR-0011, ADR-0013, ADR-0017]
+revisit-when: Algo passar a referenciar a Fatura pelo id antes de ela ficar "Aberta". O pagamento antecipado (RN-0057) não a referencia pelo id (ADR-0017).
 ---
 
 # ADR-0016 — Faturas futuras refeitas quando os dias da Conta mudam
@@ -30,7 +30,7 @@ Quando a edição da _Conta_ muda o **dia de fechamento** ou o **dia de vencimen
 
 1. encontra a "Aberta" ou a grava, com os dias **anteriores** à alteração;
 2. grava a _Conta_ com os dias novos;
-3. apaga as _Faturas_ que começam depois da "Aberta" e chama `findOrOpenInvoice` para a data de cada lançamento posterior a ela, em ordem.
+3. apaga as _Faturas_ que começam depois da "Aberta" e chama `findOrOpenInvoice` para a data de cada lançamento posterior a ela e para a data de referência de cada **pagamento** antecipado (ADR-0017).
 
 O lançamento não é alterado: a atribuição continua saindo da **data** (ADR-0013), e por isso ele passa sozinho à _Fatura_ nova.
 
@@ -44,7 +44,7 @@ O lançamento não é alterado: a atribuição continua saindo da **data** (ADR-
 
 ### O que se aceita perder
 
-- O id da _Fatura_ futura muda. Nenhuma tabela o referencia, mas `GET /invoices` o expõe: o cliente que guardou o id antigo recebe `404` e precisa listar de novo. O **pagamento** antecipado de uma _Fatura_ futura obriga a rever isso.
+- O id da _Fatura_ futura muda. Nenhuma tabela o referencia, mas `GET /invoices` o expõe: o cliente que guardou o id antigo recebe `404` e precisa listar de novo. O **pagamento** antecipado de uma _Fatura_ futura não guarda esse id e passa à _Fatura_ refeita (ADR-0017).
 - A alteração dos dias pode gravar uma "Aberta" sem lançamentos, exceção ao "nasce no primeiro lançamento" do ADR-0013.
-- A alteração custa até três consultas e uma gravação por data de lançamento futuro. Não foi medido.
+- A alteração custa até três consultas e uma gravação por data de lançamento futuro ou de referência de **pagamento**. Não foi medido.
 - Um lançamento criado ao mesmo tempo que a alteração pode abrir a sua _Fatura_ com os dias antigos. Não há trava na _Conta_.

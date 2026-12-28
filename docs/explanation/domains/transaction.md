@@ -247,7 +247,7 @@ A **data** do _Estorno_ vai da **data** da despesa até a data atual, com os doi
 
 | Valor | Cálculo |
 | ----- | ------- |
-| `balance` | **saldo inicial** + "Receitas" "Efetivadas" − "Despesas" "Efetivadas" ± _Transferências_ "Efetivadas" + _Estornos_ (RN-0021, RN-0050) |
+| `balance` | **saldo inicial** + "Receitas" "Efetivadas" − "Despesas" "Efetivadas" ± _Transferências_ "Efetivadas" + _Estornos_ − **pagamentos** de _Fatura_ (RN-0021, RN-0050) |
 | `projectedBalance` | `balance` + "Receitas" "Previstas" − "Despesas" "Previstas" ± _Transferências_ "Previstas" com **data** até o fim do mês corrente (RN-0050, RN-0205) |
 
 A _Transferência_ subtrai da conta de origem e soma na de destino, então a soma dos saldos das duas _Contas_ não muda (RN-0021, RN-0044).
@@ -265,6 +265,8 @@ A _Conta_ de cartão responde erro, e não `balance: null`, porque a rota existe
 A soma é feita no banco, numa consulta só: a porta `TransactionsRepository.sumSignedAmountsByAccountId(accountId, plannedUntil)` devolve `{ settled, plannedUntil }`, as somas assinadas das "Efetivadas" e das "Previstas" até a data, sobre as _Transações_ em que a _Conta_ é `account_id` ou `destination_account_id`. O sinal é o de `signedAmountFor`: positivo na "Receita" e na _Transferência_ em que a _Conta_ é o destino, negativo no resto. O Drizzle usa `sum(...) filter (where ...)` sobre a expressão `case` do sinal, e o in-memory percorre a lista com `signedAmountFor`. Carregar as _Transações_ para somar na aplicação custaria uma linha transferida por lançamento, a cada consulta de saldo.
 
 Os _Estornos_ entram por uma segunda consulta, `RefundsRepository.sumAmountsByAccountId(accountId)`, que soma os _Estornos_ das _Transações_ da _Conta_ por um `join` com `transactions`. Como só a "Despesa" "Efetivada" recebe _Estorno_ e a reversão dela fica bloqueada (RN-0190), todo _Estorno_ somado é de uma despesa que já está no `balance`. O `projectedBalance` parte do `balance` e herda os _Estornos_.
+
+Os **pagamentos** de _Fatura_ debitados na _Conta_ saem por uma terceira consulta, `InvoicePaymentsRepository.sumAmountsByAccountId(accountId)`. Como o **pagamento** não tem data futura (DA-0019), todos já diminuem o `balance`, e o `projectedBalance` os herda. Ver [Faturas](invoice.md#pagamento).
 
 ## Ocorrências da Repetição
 
@@ -306,7 +308,7 @@ A tabela `transaction_tags` guarda o vínculo entre a _Transação_ e a _Tag_, c
 - A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067), a antecipação (RN-0068) e o encerramento das repetições da _Conta_ (RN-0110).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
-- No saldo (RN-0021): os **pagamentos** de _Fatura_ (T30) e os **ajustes de saldo** (T42).
+- No saldo (RN-0021): os **ajustes de saldo** (T42).
 - A recusa de _Conta_ arquivada como origem ou destino da _Transferência_ (RN-0188), pelo mesmo motivo da criação: o arquivamento de _Conta_ ainda não existe.
 - A remoção dos **anexos** na exclusão (RN-0101), que entra com eles na T54.
 - A edição e a exclusão do _Estorno_ (RN-0193), e a listagem dos _Estornos_ de uma _Transação_.

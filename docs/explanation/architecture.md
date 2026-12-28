@@ -43,13 +43,13 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - o contexto de categorias, com o cadastro, a consulta, a listagem, a edição e o arquivamento de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
 - o contexto de tags, com o cadastro, a consulta, a listagem, a edição e a exclusão em `/tags`. Ver [Tags](domains/tag.md).
 - o contexto de transações, com a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", com as suas _Tags_ e o parcelamento, em `/transactions`, o registro de _Estornos_ em `/transactions/:transactionId/refunds`, e o saldo da _Conta_ em `/accounts/:accountId/balance`. O cálculo das datas das _Ocorrências_ da _Repetição_ "Padrão" existe só no domínio, ainda sem rota. Ver [Transações](domains/transaction.md).
-- o contexto de faturas, com o período e o vencimento da _Fatura_, a atribuição do lançamento em _Conta_ de cartão e a consulta em `/invoices`, com o valor total e a situação. Ver [Faturas](domains/invoice.md).
+- o contexto de faturas, com o período e o vencimento da _Fatura_, a atribuição do lançamento em _Conta_ de cartão e a consulta em `/invoices`, com o valor total, o saldo devedor e a situação, e o **pagamento** em `/invoices/:invoiceId/payments` e `/invoice-payments`. Ver [Faturas](domains/invoice.md).
 
 Os outros contextos (orçamentos, metas…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
 
 | Ainda não existe | Consequência |
 | ---------------- | ------------ |
-| Contextos de domínio além de usuários, contas, categorias, tags, transações e faturas | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `debit_cards`, `categories`, `tags`, `transactions`, `transaction_tags`, `recurrences`, `refunds` e `invoices` |
+| Contextos de domínio além de usuários, contas, categorias, tags, transações e faturas | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `debit_cards`, `categories`, `tags`, `transactions`, `transaction_tags`, `recurrences`, `refunds`, `invoices` e `invoice_payments` |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
 | Log de acesso | Só o erro 5xx é logado (TDR-0003) |
 | Cache, fila, job agendado | As notificações previstas nos requisitos ainda não têm onde rodar |

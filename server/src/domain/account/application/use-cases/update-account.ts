@@ -11,6 +11,7 @@ import { AccountNameAlreadyInUseError } from '@domain/account/application/use-ca
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { Account } from '@domain/account/enterprise/entities/account'
 import { CreditCardTerms } from '@domain/account/enterprise/value-objects/credit-card-terms'
+import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { findOrOpenInvoice } from '@domain/invoice/application/use-cases/find-or-open-invoice'
 import { rescheduleInvoicesAfter } from '@domain/invoice/application/use-cases/reschedule-invoices-after'
@@ -39,6 +40,7 @@ export class UpdateAccountUseCase implements UseCase<UpdateAccountRequest, Updat
     private readonly invoicesRepository: InvoicesRepository,
     private readonly transactionsRepository: TransactionsRepository,
     private readonly unitOfWork: UnitOfWork,
+    private readonly invoicePaymentsRepository: InvoicePaymentsRepository,
   ) {}
 
   async execute({ accountId, ownerId, groupId, name, icon, color, ...groupTypeFields }: UpdateAccountRequest): Promise<UpdateAccountResponse> {
@@ -91,7 +93,7 @@ export class UpdateAccountUseCase implements UseCase<UpdateAccountRequest, Updat
       if (openInvoice) {
         const laterEntryDates = await this.transactionsRepository.findDatesByAccountIdAfter(accountId, openInvoice.period.closingDate)
 
-        await rescheduleInvoicesAfter(this.invoicesRepository, account, openInvoice, laterEntryDates)
+        await rescheduleInvoicesAfter(this.invoicesRepository, this.invoicePaymentsRepository, account, openInvoice, laterEntryDates)
       }
 
       return right({ account })

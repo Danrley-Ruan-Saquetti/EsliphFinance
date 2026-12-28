@@ -275,3 +275,39 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. O _Usuário_ que registra um financiamento espera ver "parcela 37 de 360", e a alternativa 2 perde essa identificação. A alternativa 3 deixa o _Usuário_ esbarrar num limite que nenhuma regra explica.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API recusa mais de 480 parcelas por requisição. É um limite técnico de proteção, com valor inicial não medido e acima da alternativa 1, e não uma regra de negócio.
+
+## DA-0018 — Fatura do pagamento antecipado depois da alteração dos dias da Conta
+
+- **status:** open
+
+**Contexto**: A RN-0057 admite o **pagamento** antecipado, inclusive de uma _Fatura_ posterior à "Aberta", como a de uma parcela futura. A RN-0182 e a RN-0213 mudam o **período** dessas _Faturas_ quando o **dia de fechamento** da _Conta_ muda, e a correspondência entre as antigas e as novas não é de uma para uma: uma _Fatura_ paga pode se dividir em duas ou se juntar com outra. Nenhuma regra diz a qual _Fatura_ o **pagamento** passa a pertencer.
+
+**Impacto**: RN-0056, RN-0057, RN-0091, RN-0092, RN-0182, RN-0195, RN-0213.
+
+**Alternativas**:
+
+1. O **pagamento** passa à _Fatura_ nova que contém o meio do **período** da _Fatura_ que foi paga.
+2. O **pagamento** acompanha os lançamentos da _Fatura_ que foi paga, dividido entre as _Faturas_ novas em que eles caíram.
+3. Recusar a alteração dos dias enquanto houver **pagamento** de _Fatura_ posterior à "Aberta".
+
+**Recomendação do analista**: Alternativa 1. O **pagamento** continua inteiro, como o _Usuário_ o vê no extrato do banco, e volta à _Fatura_ original se os dias voltarem antes de ela ficar "Aberta". O custo é que a compra e o **pagamento** podem ficar em _Faturas_ vizinhas: com fechamento alterado do dia 3 para o 10, a parcela de 10/01 vai para a _Fatura_ que fecha em 10/01, e o **pagamento** da antiga, de 04/01 a 03/02, vai para a que fecha em 10/02. A alternativa 2 divide um débito único em partes que o _Usuário_ não registrou, e a 3 impede uma alteração que a RN-0182 permite.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória (ADR-0017): nenhum **pagamento** é apagado nem alterado, e o **saldo** da _Conta_ pagadora não muda. O _Usuário_ que discordar da _Fatura_ resultante pode excluir o **pagamento** e registrá-lo em outra (RN-0195).
+
+## DA-0019 — Data futura no pagamento da Fatura
+
+- **status:** open
+
+**Contexto**: Nenhuma regra lista os dados do **pagamento** da _Fatura_ nem diz se a sua data pode ser futura. A RN-0172 e a RN-0173 supõem que ele tem **valor** e **data**, e a RN-0021 o subtrai do **saldo** sem condição. Como o **pagamento** não tem situação, um com data futura diminuiria o **saldo** antes de o dinheiro sair. O **pagamento** antecipado da RN-0057 é outro caso: ele é feito hoje, para uma _Fatura_ que ainda não fechou.
+
+**Impacto**: RN-0021, RN-0056, RN-0057, RN-0091, RN-0129, RN-0172, RN-0195, RN-0205.
+
+**Alternativas**:
+
+1. A data do **pagamento** não pode ser posterior à data atual no fuso do _Usuário_, como a do _Estorno_ (RN-0215).
+2. Aceitar a data futura, como agendamento: o **pagamento** compõe só o **saldo projetado** e não abate o **saldo devedor** até a data chegar.
+3. Aceitar qualquer data, debitando o **saldo** no registro.
+
+**Recomendação do analista**: Alternativa 1, pelo mesmo motivo da RN-0215. A alternativa 2 é útil, mas cria no **pagamento** uma situação que nenhuma regra descreve, e pode vir depois sem invalidar os registros da 1. A 3 deixa o **saldo** diferente do extrato do banco.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API segue a alternativa 1, de forma provisória, e recusa a data futura com `422 INVOICE_PAYMENT_WITH_FUTURE_DATE`. Não há data mínima.

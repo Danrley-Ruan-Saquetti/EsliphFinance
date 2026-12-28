@@ -15,6 +15,7 @@ import { CreditCardTerms } from '@domain/account/enterprise/value-objects/credit
 import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
@@ -32,6 +33,7 @@ const ownerId = new UniqueEntityID(OWNER_ID)
 let accountsRepository: InMemoryAccountsRepository
 let accountGroupsRepository: InMemoryAccountGroupsRepository
 let invoicesRepository: InMemoryInvoicesRepository
+let invoicePaymentsRepository: InMemoryInvoicePaymentsRepository
 let transactionsRepository: InMemoryTransactionsRepository
 let usersRepository: InMemoryUsersRepository
 let clock: FakeClock
@@ -47,11 +49,21 @@ describe('Editar conta', () => {
     defaultGroup = makeAccountGroup({ ownerId, name: 'Bancos' })
     creditCardGroup = makeAccountGroup({ ownerId, name: 'Cartões', type: AccountGroupType.CreditCard })
     invoicesRepository = new InMemoryInvoicesRepository()
+    invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(invoicesRepository)
     transactionsRepository = new InMemoryTransactionsRepository()
     usersRepository = new InMemoryUsersRepository()
     clock = new FakeClock(new Date('2026-12-28T15:00:00Z'))
     unitOfWork = new RecordingUnitOfWork()
-    sut = new UpdateAccountUseCase(accountsRepository, accountGroupsRepository, usersRepository, clock, invoicesRepository, transactionsRepository, unitOfWork)
+    sut = new UpdateAccountUseCase(
+      accountsRepository,
+      accountGroupsRepository,
+      usersRepository,
+      clock,
+      invoicesRepository,
+      transactionsRepository,
+      unitOfWork,
+      invoicePaymentsRepository,
+    )
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountGroupsRepository.create(defaultGroup)

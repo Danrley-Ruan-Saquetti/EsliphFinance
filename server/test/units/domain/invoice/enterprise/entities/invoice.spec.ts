@@ -36,16 +36,21 @@ describe('Invoice', () => {
   })
 
   it.each([
-    ['2026-11-03', 1, InvoiceStatus.Open],
-    ['2026-12-03', 1, InvoiceStatus.Open],
-    ['2026-12-03', 0, InvoiceStatus.Open],
-    ['2026-12-04', 1, InvoiceStatus.Closed],
-    ['2026-12-04', 0, InvoiceStatus.Paid],
-    ['2026-12-04', -1, InvoiceStatus.Paid],
-  ])('deve ter em %s, com saldo devedor de %i centavos, a situação %s quando fecha em 2026-12-03 (RN-0055, RN-0090, RN-0092)', (today, amountDue, status) => {
+    ['2026-11-03', 1, 0, InvoiceStatus.Open],
+    ['2026-12-03', 1, 0, InvoiceStatus.Open],
+    ['2026-12-03', 0, 0, InvoiceStatus.Open],
+    ['2026-12-03', 1, 1, InvoiceStatus.Open],
+    ['2026-12-03', 0, 1, InvoiceStatus.Open],
+    ['2026-12-04', 1, 0, InvoiceStatus.Closed],
+    ['2026-12-04', 1, 1, InvoiceStatus.PartiallyPaid],
+    ['2026-12-04', 0, 1, InvoiceStatus.Paid],
+    ['2026-12-04', -1, 1, InvoiceStatus.Paid],
+    ['2026-12-04', 0, 0, InvoiceStatus.Paid],
+    ['2026-12-04', -1, 0, InvoiceStatus.Paid],
+  ])('deve ter em %s, com saldo devedor de %i e %i centavos pagos, a situação %s quando fecha em 2026-12-03 (RN-0055, RN-0090, RN-0092)', (today, amountDue, paidAmount, status) => {
     const invoice = Invoice.create({ ownerId, accountId, period, dueDate: LocalDate.parse('2026-12-10') })
 
-    expect(invoice.statusOn(LocalDate.parse(today), Money.fromCents(amountDue))).toBe(status)
+    expect(invoice.statusOn(LocalDate.parse(today), Money.fromCents(amountDue), Money.fromCents(paidAmount))).toBe(status)
   })
 
   it('deve reconhecer só o próprio dono (RN-0010)', () => {

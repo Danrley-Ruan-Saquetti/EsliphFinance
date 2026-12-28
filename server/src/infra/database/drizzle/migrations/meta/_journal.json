@@ -127,6 +127,13 @@
       "when": 1798487789444,
       "tag": "0017_create_recurrences",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798489657837,
+      "tag": "0018_create_invoice_payments",
+      "breakpoints": true
     }
   ]
 }
