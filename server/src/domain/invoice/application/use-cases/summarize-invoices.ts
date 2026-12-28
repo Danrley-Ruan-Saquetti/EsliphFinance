@@ -7,6 +7,7 @@ import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-statu
 
 export interface InvoiceSummary {
   invoice: Invoice
+  previousBalance: Money
   totalAmount: Money
   paidAmount: Money
   amountDue: Money
@@ -23,11 +24,23 @@ export async function summarizeInvoices(
   const totals = await invoiceTotalsRepository.sumByInvoiceIds(invoiceIds)
   const payments = await invoicePaymentsRepository.sumAmountsByInvoiceIds(invoiceIds)
 
-  return invoices.map(invoice => {
-    const totalAmount = totals.get(invoice.id.toString()) ?? Money.zero()
+  const summaries: InvoiceSummary[] = []
+  let previousBalance = Money.zero()
+
+  for (const invoice of sortByClosingDate(invoices)) {
+    const entriesAmount = totals.get(invoice.id.toString()) ?? Money.zero()
     const paidAmount = payments.get(invoice.id.toString()) ?? Money.zero()
+    const totalAmount = entriesAmount.add(previousBalance)
     const amountDue = totalAmount.subtract(paidAmount)
 
-    return { invoice, totalAmount, paidAmount, amountDue, status: invoice.statusOn(today, amountDue, paidAmount) }
-  })
+    summaries.push({ invoice, previousBalance, totalAmount, paidAmount, amountDue, status: invoice.statusOn(today, amountDue, paidAmount) })
+
+    previousBalance = invoice.isOverdueOn(today) ? amountDue : Money.zero()
+  }
+
+  return summaries.reverse()
+}
+
+function sortByClosingDate(invoices: Invoice[]): Invoice[] {
+  return [...invoices].sort((a, b) => b.period.closingDate.daysUntil(a.period.closingDate))
 }

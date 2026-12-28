@@ -51,10 +51,14 @@ export class GetInvoiceUseCase implements UseCase<GetInvoiceRequest, GetInvoiceR
       return left(new ResourceNotFoundError('Fatura não encontrada'))
     }
 
-    const [summary] = await summarizeInvoices(this.invoiceTotalsRepository, this.invoicePaymentsRepository, [invoice], this.clock.today(user.timeZone))
-
     const accountId = invoice.accountId.toString()
     const { start: from, closingDate: to } = invoice.period
+
+    const accountInvoices = await this.invoicesRepository.findManyByAccountId(accountId)
+    const previousInvoices = accountInvoices.filter(({ period }) => period.closingDate.isBefore(to))
+    const invoicesUntilThis = [invoice, ...previousInvoices]
+    const today = this.clock.today(user.timeZone)
+    const [summary] = await summarizeInvoices(this.invoiceTotalsRepository, this.invoicePaymentsRepository, invoicesUntilThis, today)
 
     const transactions = await this.transactionsRepository.findMany({ ownerId, accountId, from, to })
     const refunds = await this.refundsRepository.findManyByAccountIdAndDateRange(accountId, from, to)

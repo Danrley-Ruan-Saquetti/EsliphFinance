@@ -53,6 +53,16 @@ describe('Invoice', () => {
     expect(invoice.statusOn(LocalDate.parse(today), Money.fromCents(amountDue), Money.fromCents(paidAmount))).toBe(status)
   })
 
+  it.each([
+    ['2026-12-04', false],
+    ['2026-12-10', false],
+    ['2026-12-11', true],
+  ])('deve responder em %s se está vencida com %s quando vence em 2026-12-10 (RN-0094)', (today, isOverdue) => {
+    const invoice = Invoice.create({ ownerId, accountId, period, dueDate: LocalDate.parse('2026-12-10') })
+
+    expect(invoice.isOverdueOn(LocalDate.parse(today))).toBe(isOverdue)
+  })
+
   it('deve reconhecer só o próprio dono (RN-0010)', () => {
     const invoice = Invoice.create({ ownerId, accountId, period, dueDate: LocalDate.parse('2026-12-10') })
 
