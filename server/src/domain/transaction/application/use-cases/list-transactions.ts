@@ -3,8 +3,9 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
+import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
-import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
+import { findTransactionEntries, TransactionListEntry } from '@domain/transaction/application/use-cases/find-transaction-entries'
 
 export interface ListTransactionsRequest {
   ownerId: string
@@ -13,12 +14,13 @@ export interface ListTransactionsRequest {
   accountId?: string
 }
 
-export type ListTransactionsResponse = Either<ResourceNotFoundError, { transactions: Transaction[] }>
+export type ListTransactionsResponse = Either<ResourceNotFoundError, { entries: TransactionListEntry[] }>
 
 export class ListTransactionsUseCase implements UseCase<ListTransactionsRequest, ListTransactionsResponse> {
   constructor(
     private readonly transactionsRepository: TransactionsRepository,
     private readonly accountsRepository: AccountsRepository,
+    private readonly recurrencesRepository: RecurrencesRepository,
   ) {}
 
   async execute(request: ListTransactionsRequest): Promise<ListTransactionsResponse> {
@@ -30,8 +32,8 @@ export class ListTransactionsUseCase implements UseCase<ListTransactionsRequest,
       }
     }
 
-    const transactions = await this.transactionsRepository.findMany(request)
+    const entries = await findTransactionEntries(this.transactionsRepository, this.recurrencesRepository, request)
 
-    return right({ transactions })
+    return right({ entries })
   }
 }

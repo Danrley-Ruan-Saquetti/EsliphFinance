@@ -13,6 +13,8 @@ import { IncompatibleCategoryNatureError } from '@domain/category/application/us
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { CreateTransactionRequest, CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { IncompatibleDebitCardError } from '@domain/transaction/application/use-cases/errors/incompatible-debit-card-error'
+import { RecurrenceStartOutsideFrequencyError } from '@domain/transaction/application/use-cases/errors/recurrence-start-outside-frequency-error'
+import { RecurrenceFrequency } from '@domain/transaction/enterprise/entities/recurrence-frequency'
 import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
@@ -424,6 +426,91 @@ describe('Criar transação', () => {
     expect(result.isLeft()).toBe(true)
     expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  describe('com repetição "Padrão"', () => {
+    const monthly = { type: RecurrenceType.Standard, frequency: RecurrenceFrequency.Monthly } as const
+
+    it('deve gravar só a transação marcada, vinculada à série do usuário (RN-0059, RN-0060, RN-0063, RN-0010)', async () => {
+      const result = await sut.execute(request({ recurrence: monthly }))
+
+      expect(result.isRight()).toBe(true)
+      if (result.isRight()) {
+        expect(result.value.transaction).toBe(transactionsRepository.items[0])
+        expect(result.value.installments).toEqual([])
+      }
+
+      expect(recurrencesRepository.items).toHaveLength(1)
+      expect(recurrencesRepository.items[0].isOwnedBy(OWNER_ID)).toBe(true)
+      expect(recurrencesRepository.items[0].type).toBe(RecurrenceType.Standard)
+
+      expect(transactionsRepository.items).toHaveLength(1)
+      expect(transactionsRepository.items[0].recurrenceId).toEqual(recurrencesRepository.items[0].id)
+      expect(transactionsRepository.items[0].installment).toBeNull()
+      expect(transactionsRepository.items[0].status).toBe(TransactionStatus.Settled)
+    })
+
+    it('deve guardar na série a frequência, a data inicial e os dados da transação marcada, sem data final (RN-0061, RN-0062)', async () => {
+      await sut.execute(request({ debitCardId: 'debit-card-1', tagIds: ['tag-1'], recurrence: monthly }))
+
+      const [occurrence] = recurrencesRepository.items[0].listOccurrences({ to: LocalDate.parse('2027-01-31') })
+
+      expect(recurrencesRepository.items[0].series).toMatchObject({ frequency: RecurrenceFrequency.Monthly, startDate: LocalDate.parse('2026-12-10'), endDate: null })
+      expect(occurrence.date.toString()).toBe('2027-01-10')
+      expect(occurrence.accountId.toString()).toBe('account-1')
+      expect(occurrence.categoryId?.toString()).toBe('expense-category')
+      expect(occurrence.debitCardId?.toString()).toBe('debit-card-1')
+      expect(occurrence.amount.amountInCents).toBe(4590)
+      expect(occurrence.description).toBe('Almoço')
+      expect(occurrence.tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
+    })
+
+    it('deve guardar a data final informada (RN-0062)', async () => {
+      const endDate = LocalDate.parse('2027-06-10')
+
+      await sut.execute(request({ recurrence: { ...monthly, endDate } }))
+
+      expect(recurrencesRepository.items[0].series?.endDate).toEqual(endDate)
+    })
+
+    it('deve recusar a data final anterior à data da transação sem gravar nada (RN-0062)', async () => {
+      const recurrence = { ...monthly, endDate: LocalDate.parse('2026-12-09') }
+
+      await expect(sut.execute(request({ recurrence }))).rejects.toThrow(InvariantError)
+
+      expect(recurrencesRepository.items).toHaveLength(0)
+      expect(transactionsRepository.items).toHaveLength(0)
+    })
+
+    it.each([
+      [RecurrenceFrequency.Weekdays, '2026-12-12'],
+      [RecurrenceFrequency.Weekends, '2026-12-16'],
+      [RecurrenceFrequency.EndOfMonth, '2026-12-10'],
+    ])('deve recusar, de forma provisória, a frequência %s na data %s, que não pertence a ela (DA-0014)', async (frequency, date) => {
+      const result = await sut.execute(request({ date: LocalDate.parse(date), recurrence: { type: RecurrenceType.Standard, frequency } }))
+
+      expect(result.isLeft()).toBe(true)
+      expect(result.value).toBeInstanceOf(RecurrenceStartOutsideFrequencyError)
+      expect(recurrencesRepository.items).toHaveLength(0)
+      expect(transactionsRepository.items).toHaveLength(0)
+    })
+
+    it('deve abrir só a Fatura da transação marcada na Conta de cartão (RN-0053, RN-0063)', async () => {
+      await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card')))
+
+      await sut.execute(request({ accountId: 'credit-card', recurrence: monthly }))
+
+      expect(invoicesRepository.items).toHaveLength(1)
+    })
+
+    it('deve responder como inexistente a conta de outro usuário e não gravar a série (RN-0010, RN-0011)', async () => {
+      await accountsRepository.create(makeAccount({ ownerId: otherOwnerId }, new UniqueEntityID('other-account')))
+
+      const result = await sut.execute(request({ accountId: 'other-account', recurrence: monthly }))
+
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+      expect(recurrencesRepository.items).toHaveLength(0)
+    })
   })
 
   describe('parcelada', () => {

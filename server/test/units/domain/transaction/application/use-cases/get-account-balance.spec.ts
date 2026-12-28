@@ -7,18 +7,21 @@ import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
 import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
+import { RecurrenceFrequency } from '@domain/transaction/enterprise/entities/recurrence-frequency'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeBalanceAdjustment } from '@tests/factories/make-balance-adjustment'
 import { makeInvoicePayment } from '@tests/factories/make-invoice-payment'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
@@ -32,6 +35,7 @@ const savingsId = new UniqueEntityID('account-2')
 const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let refundsRepository: InMemoryRefundsRepository
 let balanceAdjustmentsRepository: InMemoryBalanceAdjustmentsRepository
 let invoicePaymentsRepository: InMemoryInvoicePaymentsRepository
@@ -43,6 +47,7 @@ let sut: GetAccountBalanceUseCase
 describe('Consultar saldo da conta', () => {
   beforeEach(async () => {
     transactionsRepository = new InMemoryTransactionsRepository()
+    recurrencesRepository = new InMemoryRecurrencesRepository()
     accountsRepository = new InMemoryAccountsRepository()
     usersRepository = new InMemoryUsersRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
@@ -57,6 +62,7 @@ describe('Consultar saldo da conta', () => {
       accountsRepository,
       usersRepository,
       clock,
+      recurrencesRepository,
     )
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
@@ -199,6 +205,40 @@ describe('Consultar saldo da conta', () => {
     const result = await balanceInCents()
 
     expect(result).toEqual({ balance: 100000, projectedBalance: 100000 - 1000 - 2000 })
+  })
+
+  it('deve somar só ao saldo projetado as ocorrências não gravadas até o fim do mês corrente, inclusive as passadas (RN-0204, RN-0205)', async () => {
+    const amount = Money.fromCents(1000)
+
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, accountId, amount, startDate: LocalDate.parse('2026-10-31') }))
+    await recurrencesRepository.create(
+      makeStandardRecurrence({ ownerId, accountId, amount: Money.fromCents(7), type: TransactionType.Income, startDate: LocalDate.parse('2026-12-28'), frequency: RecurrenceFrequency.Daily }),
+    )
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, accountId: savingsId, amount: Money.fromCents(9999), startDate: LocalDate.parse('2026-10-31') }))
+
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: 100000, projectedBalance: 100000 - 2 * 1000 + 3 * 7 })
+  })
+
+  it('deve levar as ocorrências da "Transferência" ao saldo projetado das duas contas (RN-0044, RN-0204)', async () => {
+    await recurrencesRepository.create(
+      makeStandardRecurrence({
+        ownerId,
+        type: TransactionType.Transfer,
+        categoryId: null,
+        accountId,
+        destinationAccountId: savingsId,
+        amount: Money.fromCents(5000),
+        startDate: LocalDate.parse('2026-11-20'),
+      }),
+    )
+
+    const origin = await balanceInCents()
+    const destination = await balanceInCents('account-2')
+
+    expect(origin).toEqual({ balance: 100000, projectedBalance: 100000 - 5000 })
+    expect(destination).toEqual({ balance: 50000, projectedBalance: 50000 + 5000 })
   })
 
   it('deve fixar o mês corrente pela data atual no fuso do usuário, e não em UTC (RN-0205, RN-0129)', async () => {

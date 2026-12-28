@@ -45,11 +45,11 @@ export class InvoiceController {
       throw result.value
     }
 
-    const { summary, transactions, refunds, payments } = result.value
+    const { summary, entries, refunds, payments } = result.value
 
     return {
       invoice: InvoicePresenter.toHTTP(summary),
-      transactions: transactions.map(transaction => TransactionPresenter.toHTTP(transaction)),
+      transactions: entries.map(entry => TransactionPresenter.listEntryToHTTP(entry)),
       refunds: refunds.map(refund => RefundPresenter.toHTTP(refund)),
       payments: payments.map(payment => InvoicePaymentPresenter.toHTTP(payment)),
     }

@@ -8,7 +8,9 @@ import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { CreateTransferRequest, CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
+import { RecurrenceStartOutsideFrequencyError } from '@domain/transaction/application/use-cases/errors/recurrence-start-outside-frequency-error'
 import { TransferSameAccountError } from '@domain/transaction/application/use-cases/errors/transfer-same-account-error'
+import { RecurrenceFrequency } from '@domain/transaction/enterprise/entities/recurrence-frequency'
 import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
@@ -225,6 +227,35 @@ describe('Criar transferência', () => {
     expect(result.isLeft()).toBe(true)
     expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  it('deve gravar só a transferência marcada e a série "Padrão" com as duas contas (RN-0059, RN-0060, RN-0063)', async () => {
+    const recurrence = { type: RecurrenceType.Standard, frequency: RecurrenceFrequency.Monthly } as const
+
+    const result = await sut.execute(request({ tagIds: ['tag-1'], recurrence }))
+
+    expect(result.isRight() && result.value.installments).toEqual([])
+    expect(transactionsRepository.items).toHaveLength(1)
+    expect(transactionsRepository.items[0].recurrenceId).toEqual(recurrencesRepository.items[0].id)
+
+    const [occurrence] = recurrencesRepository.items[0].listOccurrences({ to: LocalDate.parse('2027-01-31') })
+
+    expect(occurrence.type).toBe(TransactionType.Transfer)
+    expect(occurrence.accountId.toString()).toBe('account-1')
+    expect(occurrence.destinationAccountId?.toString()).toBe('account-2')
+    expect(occurrence.categoryId).toBeNull()
+    expect(occurrence.date.toString()).toBe('2027-01-10')
+    expect(occurrence.tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
+  })
+
+  it('deve recusar, de forma provisória, a data que não pertence à frequência e não gravar nada (DA-0014)', async () => {
+    const recurrence = { type: RecurrenceType.Standard, frequency: RecurrenceFrequency.EndOfMonth } as const
+
+    const result = await sut.execute(request({ recurrence }))
+
+    expect(result.value).toBeInstanceOf(RecurrenceStartOutsideFrequencyError)
+    expect(transactionsRepository.items).toHaveLength(0)
+    expect(recurrencesRepository.items).toHaveLength(0)
   })
 
   it('deve gerar as parcelas da transferência com as duas contas, a data e a situação de cada uma (RN-0059, RN-0064, RN-0065, RN-0197, RN-0049)', async () => {

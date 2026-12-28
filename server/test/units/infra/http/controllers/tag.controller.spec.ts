@@ -8,6 +8,7 @@ import { EditTagUseCase } from '@domain/tag/application/use-cases/edit-tag'
 import { TagNameAlreadyInUseError } from '@domain/tag/application/use-cases/errors/tag-name-already-in-use-error'
 import { GetTagUseCase } from '@domain/tag/application/use-cases/get-tag'
 import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryTagsRepository } from '@infra/database/in-memory/in-memory-tags-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
@@ -25,7 +26,7 @@ describe('TagController', () => {
       new ListTagsUseCase(tagsRepository),
       new GetTagUseCase(tagsRepository),
       new EditTagUseCase(tagsRepository),
-      new DeleteTagUseCase(tagsRepository, new InMemoryTransactionsRepository(), new InMemoryUnitOfWork()),
+      new DeleteTagUseCase(tagsRepository, new InMemoryTransactionsRepository(), new InMemoryUnitOfWork(), new InMemoryRecurrencesRepository()),
     )
   })
 

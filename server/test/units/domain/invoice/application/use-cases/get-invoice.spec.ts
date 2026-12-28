@@ -13,11 +13,13 @@ import { TransactionType } from '@domain/transaction/enterprise/entities/transac
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoiceTotalsRepository } from '@infra/database/in-memory/in-memory-invoice-totals-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeInvoice } from '@tests/factories/make-invoice'
 import { makeInvoicePayment } from '@tests/factories/make-invoice-payment'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
@@ -31,6 +33,7 @@ let invoicesRepository: InMemoryInvoicesRepository
 let transactionsRepository: InMemoryTransactionsRepository
 let refundsRepository: InMemoryRefundsRepository
 let invoicePaymentsRepository: InMemoryInvoicePaymentsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let usersRepository: InMemoryUsersRepository
 let sut: GetInvoiceUseCase
 
@@ -40,6 +43,7 @@ describe('Consultar fatura', () => {
     transactionsRepository = new InMemoryTransactionsRepository()
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
     invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(invoicesRepository)
+    recurrencesRepository = new InMemoryRecurrencesRepository()
     usersRepository = new InMemoryUsersRepository()
 
     const invoiceTotalsRepository = new InMemoryInvoiceTotalsRepository(invoicesRepository, transactionsRepository, refundsRepository)
@@ -53,6 +57,7 @@ describe('Consultar fatura', () => {
       usersRepository,
       clock,
       invoicePaymentsRepository,
+      recurrencesRepository,
     )
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
@@ -103,7 +108,7 @@ describe('Consultar fatura', () => {
     await addEntry('first-day', 1000, '2026-11-04')
     await addEntry('closing-day', 2500, '2026-12-03')
 
-    const { summary, transactions, refunds } = await getInvoice()
+    const { summary, entries, refunds } = await getInvoice()
 
     expect(summary.invoice.period.start.toString()).toBe('2026-11-04')
     expect(summary.invoice.period.closingDate.toString()).toBe('2026-12-03')
@@ -111,7 +116,7 @@ describe('Consultar fatura', () => {
     expect(summary.totalAmount.amountInCents).toBe(3500)
     expect(summary.status).toBe(InvoiceStatus.Closed)
 
-    expect(transactions.map(transaction => transaction.id.toString())).toEqual(['first-day', 'closing-day'])
+    expect(entries.map(({ transaction }) => transaction.id.toString())).toEqual(['first-day', 'closing-day'])
     expect(refunds).toEqual([])
   })
 
@@ -120,10 +125,10 @@ describe('Consultar fatura', () => {
     await addEntry('day-after', 1000, '2026-12-04')
     await transactionsRepository.create(makeTransaction({ ownerId, date: LocalDate.parse('2026-12-01') }))
 
-    const { summary, transactions } = await getInvoice()
+    const { summary, entries } = await getInvoice()
 
     expect(summary.totalAmount.amountInCents).toBe(0)
-    expect(transactions).toEqual([])
+    expect(entries).toEqual([])
   })
 
   it('deve somar as despesas "Efetivadas" e as "Previstas" atribuídas à Fatura (RN-0052, RN-0053)', async () => {
@@ -131,6 +136,42 @@ describe('Consultar fatura', () => {
     await addEntry('planned', 500, '2026-12-02', TransactionType.Expense, TransactionStatus.Planned)
 
     expect(await totalInCents()).toBe(1500)
+  })
+
+  it('deve detalhar e somar as ocorrências não gravadas do primeiro dia ao fechamento da Fatura (RN-0053, RN-0063, RN-0204)', async () => {
+    await addEntry('purchase', 500, '2026-11-20')
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, accountId, amount: Money.fromCents(1000), startDate: LocalDate.parse('2026-10-04') }))
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, accountId, amount: Money.fromCents(2000), startDate: LocalDate.parse('2026-10-03') }))
+
+    const { summary, entries } = await getInvoice()
+
+    expect(summary.totalAmount.amountInCents).toBe(3500)
+    expect(entries.map(({ transaction }) => transaction.date.toString())).toEqual(['2026-11-04', '2026-11-20', '2026-12-03'])
+    expect(entries.map(({ isCalculatedOccurrence }) => isCalculatedOccurrence)).toEqual([true, false, true])
+  })
+
+  it.each([
+    [1500, 1500, InvoiceStatus.PartiallyPaid],
+    [3000, 0, InvoiceStatus.Paid],
+  ])('deve abater o pagamento de %i do valor total com a ocorrência não gravada, restando %i (RN-0091, RN-0092, RN-0204)', async (paid, amountDue, status) => {
+    await addEntry('purchase', 1000, '2026-11-20')
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, accountId, amount: Money.fromCents(2000), startDate: LocalDate.parse('2026-10-10') }))
+    await addPayment('payment-1', paid)
+
+    const { summary } = await getInvoice()
+
+    expect(summary.totalAmount.amountInCents).toBe(3000)
+    expect(summary.paidAmount.amountInCents).toBe(paid)
+    expect(summary.amountDue.amountInCents).toBe(amountDue)
+    expect(summary.status).toBe(status)
+  })
+
+  it('deve abater do valor total as ocorrências de "Receita" (RN-0196, RN-0204)', async () => {
+    await recurrencesRepository.create(
+      makeStandardRecurrence({ ownerId, accountId, type: TransactionType.Income, amount: Money.fromCents(300), startDate: LocalDate.parse('2026-10-20') }),
+    )
+
+    expect(await totalInCents()).toBe(-300)
   })
 
   it('deve abater do valor total a "Receita" lançada no cartão (RN-0196)', async () => {
@@ -163,10 +204,10 @@ describe('Consultar fatura', () => {
     await addEntry('purchase', 10000, '2026-12-01')
     await addRefund('refund-1', 'october-purchase', 3000, '2026-11-10')
 
-    const { summary, transactions, refunds } = await getInvoice()
+    const { summary, entries, refunds } = await getInvoice()
 
     expect(summary.totalAmount.amountInCents).toBe(7000)
-    expect(transactions.map(transaction => transaction.id.toString())).toEqual(['purchase'])
+    expect(entries.map(({ transaction }) => transaction.id.toString())).toEqual(['purchase'])
     expect(refunds.map(refund => refund.id.toString())).toEqual(['refund-1'])
   })
 
@@ -220,11 +261,11 @@ describe('Consultar fatura', () => {
     await addPayment('second', 2000, '2026-12-10')
     await addPayment('first', 3000, '2026-11-20')
 
-    const { summary, transactions, payments } = await getInvoice()
+    const { summary, entries, payments } = await getInvoice()
 
     expect(summary.amountDue.amountInCents).toBe(5000)
     expect(payments.map(payment => payment.id.toString())).toEqual(['first', 'second'])
-    expect(transactions.map(transaction => transaction.id.toString())).toEqual(['purchase'])
+    expect(entries.map(({ transaction }) => transaction.id.toString())).toEqual(['purchase'])
   })
 
   it('deve voltar a Fatura "Paga" a "Parcialmente Paga" e a "Fechada" quando o pagamento é reduzido e excluído (RN-0092, RN-0195)', async () => {

@@ -1,6 +1,6 @@
 # Faturas
 
-> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RNF-0008 · RN-0010 · RN-0011 · RN-0020 · RN-0021 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0056 · RN-0057 · RN-0058 · RN-0090 · RN-0091 · RN-0092 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0195 · RN-0196 · RN-0213 · RN-0214 · **Decisões** ADR-0013 · ADR-0016 · ADR-0017 · DA-0018 · DA-0019
+> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RNF-0008 · RN-0010 · RN-0011 · RN-0020 · RN-0021 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0056 · RN-0057 · RN-0058 · RN-0090 · RN-0091 · RN-0092 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0195 · RN-0196 · RN-0204 · RN-0213 · RN-0214 · **Decisões** ADR-0013 · ADR-0016 · ADR-0017 · ADR-0018 · DA-0018 · DA-0019 · DA-0020
 
 A _Fatura_ junta os lançamentos de uma _Conta_ de cartão num período de fechamento. Este contexto cobre o cálculo do **período** e da **data de vencimento**, a atribuição do lançamento à _Fatura_, o **pagamento** e a consulta, com o **valor total**, o **saldo devedor** e a **situação**.
 
@@ -81,12 +81,13 @@ O **valor total** é a soma dos lançamentos atribuídos à _Fatura_:
 | "Despesa" com **data** no período | soma |
 | "Receita" com **data** no período | abate (RN-0196) |
 | _Estorno_ com **data** no período | abate, mesmo que a compra seja de outra _Fatura_ (RN-0058) |
+| _Ocorrência_ não gravada da _Repetição_ "Padrão" com **data** no período | como a _Transação_ "Prevista" do mesmo tipo (RN-0204) |
 
 As _Transações_ "Previstas" entram junto com as "Efetivadas": a atribuição da RN-0053 depende só da **data**, e a restrição às "Efetivadas" é do **saldo** (RN-0050), que o cartão não tem. O total pode ser negativo, quando os abatimentos superam as despesas, e é zero na _Fatura_ que ficou sem lançamentos.
 
 Nada é gravado, então incluir, alterar ou excluir um lançamento de uma _Fatura_ fechada já aparece na consulta seguinte (RN-0093).
 
-A soma é feita no banco pela porta `InvoiceTotalsRepository.sumByInvoiceIds(invoiceIds)`, que devolve um mapa de id para `Money`. A _Fatura_ sem lançamentos fica fora do mapa, e `summarizeInvoices` a trata como zero. São duas consultas, uma para as _Transações_ e outra para os _Estornos_, qualquer que seja o número de _Faturas_: juntar as duas tabelas numa só repetiria o valor da compra a cada _Estorno_ dela. A listagem e o detalhe usam a mesma porta, para que o total seja calculado num lugar só.
+A soma é feita no banco pela porta `InvoiceTotalsRepository.sumByInvoiceIds(invoiceIds)`, que devolve um mapa de id para `Money`. A _Fatura_ sem lançamentos fica fora do mapa, e `summarizeInvoices` a trata como zero. São duas consultas, uma para as _Transações_ e outra para os _Estornos_, qualquer que seja o número de _Faturas_: juntar as duas tabelas numa só repetiria o valor da compra a cada _Estorno_ dela. As _Ocorrências_ não gravadas não estão no banco: `summarizeInvoices` busca as séries da **conta** com `RecurrencesRepository.findManyStandard` e as soma em cada período com `Recurrence.sumOccurrencesFor`. A listagem e o detalhe usam a mesma função, para que o total seja calculado num lugar só.
 
 ## Situação
 
@@ -134,9 +135,9 @@ Quando a alteração dos dias da _Conta_ refaz as _Faturas_ posteriores à "Aber
 
 ## Consulta
 
-`GET /invoices?accountId=` lista as _Faturas_ de uma _Conta_ de cartão, da mais recente para a mais antiga, sem os lançamentos. `accountId` é obrigatório. Só aparecem as _Faturas_ gravadas: o mês sem nenhum lançamento não tem _Fatura_ (ADR-0013), salvo a "Aberta" que a alteração dos dias grava (ADR-0016). As das parcelas futuras também aparecem, como `open`.
+`GET /invoices?accountId=` lista as _Faturas_ de uma _Conta_ de cartão, da mais recente para a mais antiga, sem os lançamentos. `accountId` é obrigatório. Só aparecem as _Faturas_ gravadas: o mês sem nenhum lançamento não tem _Fatura_ (ADR-0013), salvo a "Aberta" que a alteração dos dias grava (ADR-0016). As das parcelas futuras também aparecem, como `open`. A _Ocorrência_ não gravada não abre _Fatura_: o mês em que só ela cai não aparece na listagem, e ela entra na _Fatura_ quando outro lançamento a abrir. Isso é provisório, e não regra: falta decidir como e até quando mostrar essas _Faturas_ (DA-0020).
 
-`GET /invoices/:invoiceId` devolve `{ invoice, transactions, refunds, payments }`. A parcela vem em `transactions` com o seu `installment`, e só ela, e não a compra inteira, entra no total. Os _Estornos_ vêm à parte porque não são _Transações_ e porque a compra estornada pode estar em outra _Fatura_; sem eles, a soma das _Transações_ não bateria com o total. Os **pagamentos** da _Fatura_ vêm em `payments`, com o id que a alteração e a exclusão usam. As três listas vêm em ordem de data.
+`GET /invoices/:invoiceId` devolve `{ invoice, transactions, refunds, payments }`. Os itens de `transactions` têm o formato da [listagem de _Transações_](transaction.md#listagem), com as _Ocorrências_ calculadas em `id: null` e `isCalculatedOccurrence: true`. A parcela vem em `transactions` com o seu `installment`, e só ela, e não a compra inteira, entra no total. Os _Estornos_ vêm à parte porque não são _Transações_ e porque a compra estornada pode estar em outra _Fatura_; sem eles, a soma das _Transações_ não bateria com o total. Os **pagamentos** da _Fatura_ vêm em `payments`, com o id que a alteração e a exclusão usam. As três listas vêm em ordem de data.
 
 O `InvoicePresenter` expõe `id`, `accountId`, `periodStart`, `closingDate`, `dueDate`, `totalAmount`, `paidAmount`, `amountDue` (os três como `{ amountInCents, formatted }`) e `status`, sem o dono.
 

@@ -275,6 +275,101 @@ describe('TransactionController (e2e)', () => {
     })
   })
 
+  describe('Create standard recurrence', () => {
+    beforeAll(resetData)
+
+    const february = { from: '2026-02-01', to: '2026-02-28' }
+
+    function listTransactions(query: object, token = accessToken) {
+      return request(app.getHttpServer()).get('/transactions').query(query).set('authorization', `Bearer ${token}`)
+    }
+
+    it('POST /transactions grava só a transação marcada, e a listagem de dez anos calcula as ocorrências sem gravar nada', async () => {
+      const { db } = app.get(DrizzleService)
+      const tagId = await createTag('Casa')
+
+      const response = await postTransaction({ ...expenseBody(), date: '2026-01-31', tagIds: [tagId], recurrence: { type: 'standard', frequency: 'monthly' } })
+      const transactionsBefore = await db.$count(transactions)
+      const tenYears = await listTransactions({ from: '2026-01-01', to: '2035-12-31' })
+      const { id, recurrenceId } = response.body.transaction
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body.installments).toEqual([])
+      expect(tenYears.statusCode).toBe(200)
+      expect(tenYears.body.transactions).toHaveLength(120)
+      expect(tenYears.body.transactions.slice(0, 2)).toMatchObject([
+        { id, recurrenceId, date: '2026-01-31', isCalculatedOccurrence: false },
+        { id: null, recurrenceId, date: '2026-02-28', isCalculatedOccurrence: true, status: 'planned', accountId, amount: { amountInCents: 4590 }, tagIds: [tagId] },
+      ])
+      expect(await db.$count(transactions)).toBe(transactionsBefore)
+    })
+
+    it('GET /transactions não lista as ocorrências de outro usuário', async () => {
+      const response = await listTransactions(february, otherAccessToken)
+
+      expect(response.body.transactions).toEqual([])
+    })
+
+    it('PATCH /transactions/:transactionId mantém o vínculo da transação marcada com a série', async () => {
+      const response = await postTransaction({ ...expenseBody(), recurrence: { type: 'standard', frequency: 'yearly' } })
+      const { id, recurrenceId } = response.body.transaction
+
+      await request(app.getHttpServer()).patch(`/transactions/${id}`).set('authorization', `Bearer ${accessToken}`).send({ amount: 100 })
+
+      const stored = await getTransaction(id)
+
+      expect(stored.body.transaction).toMatchObject({ amount: { amountInCents: 100 }, recurrenceId, installment: null })
+    })
+
+    it('GET /transactions respeita a data final e o filtro pela conta de destino da série de transferência', async () => {
+      const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Reservas', type: 'default' })
+      const savingsId = await createResource('/accounts', 'account', { groupId, name: 'Poupança', icon: 'piggy', color: '#00aa00' })
+      const recurrence = { type: 'standard', frequency: 'weekly', endDate: '2026-02-12' }
+
+      await request(app.getHttpServer())
+        .post('/transactions/transfers')
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ accountId, destinationAccountId: savingsId, amount: 1000, date: '2026-01-29', recurrence })
+
+      const response = await listTransactions({ ...february, accountId: savingsId })
+      const afterEnd = await listTransactions({ from: '2026-02-13', to: '2026-03-31', accountId: savingsId })
+
+      expect(response.body.transactions.map(({ date }: { date: string }) => date)).toEqual(['2026-02-05', '2026-02-12'])
+      expect(afterEnd.body.transactions).toEqual([])
+    })
+
+    it('DELETE /tags/:tagId remove a tag das ocorrências da série', async () => {
+      const tagId = await createTag('Passageira')
+
+      await postTransaction({ ...expenseBody(), description: 'Com tag', tagIds: [tagId], recurrence: { type: 'standard', frequency: 'monthly' } })
+
+      const deletion = await request(app.getHttpServer()).delete(`/tags/${tagId}`).set('authorization', `Bearer ${accessToken}`)
+      const response = await listTransactions(february)
+      const occurrence = response.body.transactions.find(({ description }: { description: string }) => description === 'Com tag')
+
+      expect(deletion.statusCode).toBe(204)
+      expect(occurrence.tagIds).toEqual([])
+    })
+
+    it('DELETE /debit-cards/:debitCardId responde 409 para o cartão usado só pela série', async () => {
+      const debitCardId = await createResource('/debit-cards', 'debitCard', { accountId, name: 'Débito da série' })
+      const response = await postTransaction({ ...expenseBody(), debitCardId, recurrence: { type: 'standard', frequency: 'monthly' } })
+
+      await request(app.getHttpServer()).delete(`/transactions/${response.body.transaction.id}`).set('authorization', `Bearer ${accessToken}`)
+
+      const deletion = await request(app.getHttpServer()).delete(`/debit-cards/${debitCardId}`).set('authorization', `Bearer ${accessToken}`)
+
+      expect(deletion.statusCode).toBe(409)
+    })
+
+    it('POST /transactions responde 422 para a data que não pertence à frequência (DA-0014)', async () => {
+      const response = await postTransaction({ ...expenseBody(), date: '2026-01-10', recurrence: { type: 'standard', frequency: 'end_of_month' } })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('RECURRENCE_START_OUTSIDE_FREQUENCY')
+    })
+  })
+
   describe('Create transfer', () => {
     let destinationAccountId: string
 
@@ -419,6 +514,13 @@ describe('TransactionController (e2e)', () => {
       expect(withoutRange.statusCode).toBe(422)
       expect(invertedRange.statusCode).toBe(422)
       expect(invertedRange.body.details).toEqual([{ field: 'to', message: 'A data final não pode ser anterior à data inicial' }])
+    })
+
+    it('GET /transactions responde 422 para o intervalo maior que 20 anos', async () => {
+      const response = await listTransactions({ from: '2026-01-01', to: '2046-02-01' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.details).toEqual([{ field: 'to', message: 'O intervalo deve ter no máximo 20 anos' }])
     })
 
     it('GET /transactions responde 422 para a data inexistente ou a conta que não é UUID', async () => {

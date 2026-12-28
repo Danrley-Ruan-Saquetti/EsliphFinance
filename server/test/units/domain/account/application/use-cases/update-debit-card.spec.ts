@@ -9,9 +9,11 @@ import { IncompatibleAccountGroupTypeError } from '@domain/account/application/u
 import { UpdateDebitCardUseCase } from '@domain/account/application/use-cases/update-debit-card'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeDebitCard } from '@tests/factories/make-debit-card'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeTransaction } from '@tests/factories/make-transaction'
 
 const OWNER_ID = 'owner-a'
@@ -20,6 +22,7 @@ const ownerId = new UniqueEntityID(OWNER_ID)
 let debitCardsRepository: InMemoryDebitCardsRepository
 let accountsRepository: InMemoryAccountsRepository
 let transactionsRepository: InMemoryTransactionsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let sut: UpdateDebitCardUseCase
 
 describe('Editar cartão de débito', () => {
@@ -27,7 +30,8 @@ describe('Editar cartão de débito', () => {
     debitCardsRepository = new InMemoryDebitCardsRepository()
     accountsRepository = new InMemoryAccountsRepository()
     transactionsRepository = new InMemoryTransactionsRepository()
-    sut = new UpdateDebitCardUseCase(debitCardsRepository, accountsRepository, transactionsRepository)
+    recurrencesRepository = new InMemoryRecurrencesRepository()
+    sut = new UpdateDebitCardUseCase(debitCardsRepository, accountsRepository, transactionsRepository, recurrencesRepository)
 
     await accountsRepository.create(makeAccount({ ownerId, name: 'Nubank' }, new UniqueEntityID('account-1')))
     await accountsRepository.create(makeAccount({ ownerId, name: 'Inter' }, new UniqueEntityID('account-2')))
@@ -62,6 +66,15 @@ describe('Editar cartão de débito', () => {
     expect(result.value).toBeInstanceOf(DebitCardHasTransactionsError)
     expect(debitCardsRepository.items[0].accountId.toString()).toBe('account-1')
     expect(debitCardsRepository.items[0].name).toBe('Débito Nubank')
+  })
+
+  it('deve recusar a troca da conta vinculada do cartão de débito usado só pelas ocorrências de uma repetição (RN-0212, RN-0204)', async () => {
+    await recurrencesRepository.create(makeStandardRecurrence({ ownerId, debitCardId: new UniqueEntityID('card-1') }))
+
+    const result = await sut.execute({ debitCardId: 'card-1', ownerId: OWNER_ID, accountId: 'account-2' })
+
+    expect(result.value).toBeInstanceOf(DebitCardHasTransactionsError)
+    expect(debitCardsRepository.items[0].accountId.toString()).toBe('account-1')
   })
 
   it('deve aceitar a troca da conta vinculada quando só outro cartão de débito tem transações (RN-0212)', async () => {

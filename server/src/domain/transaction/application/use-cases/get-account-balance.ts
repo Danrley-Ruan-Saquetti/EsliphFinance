@@ -2,10 +2,12 @@ import { Clock } from '@core/clock'
 import { Either, left, right } from '@core/either'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { UseCase } from '@core/use-case'
+import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
 import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { BalanceAdjustmentsRepository } from '@domain/transaction/application/repositories/balance-adjustments-repository'
+import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { AccountBalance, calculateAccountBalance } from '@domain/transaction/application/use-cases/calculate-account-balance'
@@ -29,6 +31,7 @@ export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceReques
     private readonly accountsRepository: AccountsRepository,
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
+    private readonly recurrencesRepository: RecurrencesRepository,
   ) {}
 
   async execute({ accountId, ownerId }: GetAccountBalanceRequest): Promise<GetAccountBalanceResponse> {
@@ -51,7 +54,7 @@ export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceReques
     }
 
     const endOfCurrentMonth = this.clock.today(user.timeZone).endOfMonth()
-    const accountBalance = await calculateAccountBalance(
+    const { balance, projectedBalance } = await calculateAccountBalance(
       {
         transactionsRepository: this.transactionsRepository,
         refundsRepository: this.refundsRepository,
@@ -61,6 +64,9 @@ export class GetAccountBalanceUseCase implements UseCase<GetAccountBalanceReques
       { accountId, initialBalance, plannedUntil: endOfCurrentMonth },
     )
 
-    return right(accountBalance)
+    const recurrences = await this.recurrencesRepository.findManyStandard({ ownerId, accountId, to: endOfCurrentMonth })
+    const plannedOccurrences = recurrences.reduce((sum, recurrence) => sum.add(recurrence.sumOccurrencesFor(account.id, { to: endOfCurrentMonth })), Money.zero())
+
+    return right({ balance, projectedBalance: projectedBalance.add(plannedOccurrences) })
   }
 }

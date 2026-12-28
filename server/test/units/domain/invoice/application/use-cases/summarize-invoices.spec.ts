@@ -8,6 +8,7 @@ import { summarizeInvoices } from '@domain/invoice/application/use-cases/summari
 import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-status'
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { makeInvoice } from '@tests/factories/make-invoice'
 import { makeInvoicePayment } from '@tests/factories/make-invoice-payment'
 
@@ -36,7 +37,10 @@ describe('Resumir faturas', () => {
 
     await invoicePaymentsRepository.create(makeInvoicePayment({ creditCardAccountId: invoices[2].accountId, amount: Money.fromCents(1000) }))
 
-    const summaries = await summarizeInvoices(new StubInvoiceTotalsRepository(), invoicePaymentsRepository, invoices, LocalDate.parse('2026-12-04'))
+    const summaries = await summarizeInvoices(
+      { invoiceTotalsRepository: new StubInvoiceTotalsRepository(), invoicePaymentsRepository, recurrencesRepository: new InMemoryRecurrencesRepository() },
+      { ownerId: 'owner-a', accountId: 'account-1', invoices, today: LocalDate.parse('2026-12-04') },
+    )
 
     expect(summaries.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([4590, 0, 4590])
     expect(summaries.map(({ paidAmount }) => paidAmount.amountInCents)).toEqual([0, 0, 1000])

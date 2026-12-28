@@ -8,6 +8,7 @@ import { InvoicePaymentsRepository } from '@domain/invoice/application/repositor
 import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { InvoiceSummary, summarizeInvoices } from '@domain/invoice/application/use-cases/summarize-invoices'
+import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 
 export interface ListInvoicesRequest {
@@ -27,6 +28,7 @@ export class ListInvoicesUseCase implements UseCase<ListInvoicesRequest, ListInv
     private readonly usersRepository: UsersRepository,
     private readonly clock: Clock,
     private readonly invoicePaymentsRepository: InvoicePaymentsRepository,
+    private readonly recurrencesRepository: RecurrencesRepository,
   ) {}
 
   async execute({ accountId, ownerId }: ListInvoicesRequest): Promise<ListInvoicesResponse> {
@@ -47,7 +49,16 @@ export class ListInvoicesUseCase implements UseCase<ListInvoicesRequest, ListInv
     }
 
     const invoices = await this.invoicesRepository.findManyByAccountId(accountId)
-    const summaries = await summarizeInvoices(this.invoiceTotalsRepository, this.invoicePaymentsRepository, invoices, this.clock.today(user.timeZone))
+    const today = this.clock.today(user.timeZone)
+
+    const summaries = await summarizeInvoices(
+      {
+        invoiceTotalsRepository: this.invoiceTotalsRepository,
+        invoicePaymentsRepository: this.invoicePaymentsRepository,
+        recurrencesRepository: this.recurrencesRepository,
+      },
+      { ownerId, accountId, invoices, today },
+    )
 
     return right({ invoices: summaries })
   }

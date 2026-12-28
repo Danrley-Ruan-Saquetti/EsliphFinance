@@ -10,6 +10,7 @@ import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoiceTotalsRepository } from '@infra/database/in-memory/in-memory-invoice-totals-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
@@ -38,9 +39,18 @@ describe('InvoiceController', () => {
     const accountsRepository = new InMemoryAccountsRepository()
     const usersRepository = new InMemoryUsersRepository()
     const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
+    const recurrencesRepository = new InMemoryRecurrencesRepository()
 
     sut = new InvoiceController(
-      new ListInvoicesUseCase(invoicesRepository, invoiceTotalsRepository, accountsRepository, usersRepository, clock, invoicePaymentsRepository),
+      new ListInvoicesUseCase(
+        invoicesRepository,
+        invoiceTotalsRepository,
+        accountsRepository,
+        usersRepository,
+        clock,
+        invoicePaymentsRepository,
+        recurrencesRepository,
+      ),
       new GetInvoiceUseCase(
         invoicesRepository,
         invoiceTotalsRepository,
@@ -49,6 +59,7 @@ describe('InvoiceController', () => {
         usersRepository,
         clock,
         invoicePaymentsRepository,
+        recurrencesRepository,
       ),
     )
 

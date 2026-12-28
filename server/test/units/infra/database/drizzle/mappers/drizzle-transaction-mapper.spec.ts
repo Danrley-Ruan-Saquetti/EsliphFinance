@@ -184,6 +184,17 @@ describe('DrizzleTransactionMapper', () => {
     ])
   })
 
+  it('deve manter nos dois sentidos o vínculo da transação com a repetição "Padrão", que não tem parcela (RN-0060)', () => {
+    const recurrenceId = new UniqueEntityID(RECURRENCE_ID)
+
+    const persisted = DrizzleTransactionMapper.toPersistence(makeTransaction({ recurrenceId }))
+    const restored = DrizzleTransactionMapper.toDomain({ ...persisted, installmentCount: null } as TransactionRecord)
+
+    expect(persisted).toMatchObject({ recurrenceId: RECURRENCE_ID, installmentNumber: null })
+    expect(restored.recurrenceId).toEqual(recurrenceId)
+    expect(restored.installment).toBeNull()
+  })
+
   it('deve converter nos dois sentidos a parcela, com o total vindo da repetição (RN-0064)', () => {
     const installment = Installment.create({ recurrenceId: RECURRENCE_ID, number: 2, total: 3 })
 

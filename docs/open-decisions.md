@@ -146,7 +146,7 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 **Recomendação do analista**: Alternativa 1. A repetição já usava o item quando ele foi arquivado, e a RN-0188 preserva o uso existente. A alternativa 2 impede o _Usuário_ de registrar uma conta que ele de fato pagou, e a 3 acrescenta uma etapa ao arquivamento.
 
-**Situação**: Aguardando a decisão do responsável pelo produto.
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, as ocorrências não persistidas continuam a ser calculadas com o item arquivado (LIPH-87), e a efetivação delas (LIPH-90) é quem depende da resposta.
 
 ## DA-0009 — Divisão do desconto da antecipação entre as parcelas
 
@@ -256,7 +256,7 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 **Recomendação do analista**: Alternativa 1. A **data** da _Transação_ é um fato que o _Usuário_ informou, e a repetição só diz o que vem depois dela. A alternativa 2 impede o _Usuário_ de registrar hoje uma despesa que passa a se repetir no fim do mês, e a 3 altera um lançamento que pode já estar "Efetivado".
 
-**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, `listOccurrenceDates` devolve só os dias que a frequência gera, e a criação da repetição (LIPH-87) é quem depende da resposta.
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a criação da repetição (LIPH-87) recusa essa **data**, de forma provisória, com `422 RECURRENCE_START_OUTSIDE_FREQUENCY`. A recusa não é uma regra: ela só evita gravar séries que a resposta possa contradizer, e sai de um ponto só, `validateRecurrenceStart`.
 
 ## DA-0015 — Quantidade máxima de parcelas
 
@@ -347,3 +347,39 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1, pelo mesmo motivo da RN-0215. A alternativa 2 é útil, mas cria no **pagamento** uma situação que nenhuma regra descreve, e pode vir depois sem invalidar os registros da 1. A 3 deixa o **saldo** diferente do extrato do banco.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API segue a alternativa 1, de forma provisória, e recusa a data futura com `422 INVOICE_PAYMENT_WITH_FUTURE_DATE`. Não há data mínima.
+
+## DA-0020 — Fatura do mês em que só cai ocorrência não persistida
+
+- **status:** open
+
+**Contexto**: A RN-0204 trata a ocorrência não persistida da repetição do **tipo** "Padrão" como _Transação_ "Prevista" em todas as regras, e a RN-0053 atribui a _Transação_ de cartão à _Fatura_ cujo **período** contém a sua **data**. A RN-0063, por outro lado, só persiste a ocorrência quando ela é editada ou efetivada, e a repetição pode não ter **data final** (RN-0062). Atribuir cada ocorrência a uma _Fatura_ daria uma lista de _Faturas_ sem fim, e nenhuma regra diz até quando elas são mostradas nem se existem antes do primeiro lançamento persistido. Uma despesa mensal de R$ 100,00 lançada no cartão em 10/12/2026 tem a ocorrência de 10/01/2027, mas a _Fatura_ de janeiro só existe se outro lançamento cair nela.
+
+**Impacto**: RN-0052, RN-0053, RN-0054, RN-0057, RN-0062, RN-0063, RN-0204, RN-0208.
+
+**Alternativas**:
+
+1. Mostrar também as _Faturas_ calculadas, sem persistir, até a que contém o fim de um horizonte fixo, como os 5 meses seguintes da projeção de fluxo de caixa (RN-0206).
+2. Mostrar as _Faturas_ calculadas só até a "Aberta", e deixar as futuras para a projeção de fluxo de caixa.
+3. Mostrar só as _Faturas_ persistidas: a ocorrência entra no **valor total** quando outro lançamento abrir a _Fatura_.
+
+**Recomendação do analista**: Alternativa 1. O _Usuário_ que tem uma assinatura no cartão espera ver as próximas _Faturas_ com ela, e o horizonte da RN-0206 já é o que a projeção vai precisar para somar o **saldo devedor** de cada _Fatura_ (RN-0208). A alternativa 2 esconde a _Fatura_ futura, que as parcelas já mostram. A 3 deixa sem _Fatura_ um lançamento que a listagem de _Transações_ mostra. Nas alternativas 1 e 2 falta dizer se a _Fatura_ calculada aceita o **pagamento** antecipado da RN-0057, que precisa de uma _Fatura_ persistida.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 3, de forma provisória: a ocorrência compõe o **valor total** e o detalhe das _Faturas_ persistidas, e o mês em que só ela cai não aparece na listagem de _Faturas_.
+
+## DA-0021 — Intervalo máximo da listagem de Transações
+
+- **status:** open
+
+**Contexto**: A listagem de _Transações_ exige um intervalo de datas, e nenhuma regra diz o tamanho máximo dele. A repetição do **tipo** "Padrão" sem **data final** (RN-0062) gera ocorrências sob demanda (RN-0063) até onde o intervalo pedir. Uma série "Diária" consultada em mil anos devolveria mais de 365 mil ocorrências numa única requisição.
+
+**Impacto**: RF-0008, RN-0061, RN-0062, RN-0063, RN-0204.
+
+**Alternativas**:
+
+1. Fixar um máximo como regra de negócio, comunicado ao _Usuário_, como 5 anos.
+2. Não fixar máximo como regra de negócio, mantendo só um limite técnico, maior que qualquer consulta de uso comum.
+3. Aceitar qualquer intervalo e devolver o resultado em páginas.
+
+**Recomendação do analista**: Alternativa 2. Nenhum objetivo do produto depende de um máximo, e o limite só protege o sistema. A alternativa 1 recusa o _Usuário_ que consulta um histórico longo sem ganho para ele. A 3 atende a qualquer intervalo, mas muda o contrato da listagem, e pode vir depois sem invalidar a 2.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API recusa o intervalo maior que 20 anos com `422 VALIDATION_FAILED`. É um limite técnico de proteção, com valor inicial não medido, e não uma regra de negócio.

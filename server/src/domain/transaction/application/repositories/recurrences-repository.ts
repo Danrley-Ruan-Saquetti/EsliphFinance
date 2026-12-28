@@ -1,5 +1,16 @@
+import { LocalDate } from '@core/value-objects/local-date'
 import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
+
+export interface StandardRecurrencesFilter {
+  ownerId: string
+  from?: LocalDate
+  to: LocalDate
+  accountId?: string
+}
 
 export abstract class RecurrencesRepository {
   abstract create(recurrence: Recurrence): Promise<void>
+  abstract findManyStandard(filter: StandardRecurrencesFilter): Promise<Recurrence[]>
+  abstract existsByDebitCardId(debitCardId: string): Promise<boolean>
+  abstract removeTagFromAll(tagId: string): Promise<void>
 }

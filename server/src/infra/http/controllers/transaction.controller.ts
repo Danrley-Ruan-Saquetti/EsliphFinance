@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
 import { z } from 'zod'
 
+import { LocalDate } from '@core/value-objects/local-date'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
@@ -18,6 +19,8 @@ import { localDateSchema } from '@infra/http/schemas/local-date-schema'
 import { moneySchema } from '@infra/http/schemas/money-schema'
 import { recurrenceSchema } from '@infra/http/schemas/recurrence-schema'
 import { incomeOrExpenseTypeSchema, transactionTypeSchema } from '@infra/http/schemas/transaction-type-schema'
+
+const MAX_LIST_INTERVAL_YEARS = 20
 
 const transactionIdParamSchema = z.uuid('A transação deve ser um identificador válido')
 
@@ -77,6 +80,10 @@ const listTransactionsQuerySchema = z
     accountId: z.uuid('A conta deve ser um identificador válido').optional(),
   })
   .refine(({ from, to }) => !to.isBefore(from), { message: 'A data final não pode ser anterior à data inicial', path: ['to'] })
+  .refine(({ from, to }) => from.calendarMonthsUntil(to) <= MAX_LIST_INTERVAL_YEARS * LocalDate.MONTHS_IN_YEAR, {
+    message: `O intervalo deve ter no máximo ${MAX_LIST_INTERVAL_YEARS} anos`,
+    path: ['to'],
+  })
 
 type ListTransactionsQuery = z.infer<typeof listTransactionsQuerySchema>
 
@@ -125,7 +132,7 @@ export class TransactionController {
       throw result.value
     }
 
-    return { transactions: result.value.transactions.map(transaction => TransactionPresenter.toHTTP(transaction)) }
+    return { transactions: result.value.entries.map(entry => TransactionPresenter.listEntryToHTTP(entry)) }
   }
 
   @Get('/:transactionId')
