@@ -1,6 +1,6 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0059 · RN-0060 · RN-0064 · RN-0065 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0197 · RN-0205 · RN-0215
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0059 · RN-0060 · RN-0061 · RN-0062 · RN-0064 · RN-0065 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0197 · RN-0198 · RN-0199 · RN-0200 · RN-0205 · RN-0215
 
 A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", o parcelamento, o registro de _Estornos_ da "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas.
 
@@ -266,6 +266,28 @@ A soma é feita no banco, numa consulta só: a porta `TransactionsRepository.sum
 
 Os _Estornos_ entram por uma segunda consulta, `RefundsRepository.sumAmountsByAccountId(accountId)`, que soma os _Estornos_ das _Transações_ da _Conta_ por um `join` com `transactions`. Como só a "Despesa" "Efetivada" recebe _Estorno_ e a reversão dela fica bloqueada (RN-0190), todo _Estorno_ somado é de uma despesa que já está no `balance`. O `projectedBalance` parte do `balance` e herda os _Estornos_.
 
+## Ocorrências da Repetição
+
+`listOccurrenceDates({ startDate, frequency, endDate, from, to })` é uma função pura que devolve, em ordem, as datas das _Ocorrências_ de uma _Repetição_ "Padrão" no intervalo consultado. As duas pontas do intervalo e a **data final** são inclusive. Sem **data final** (`null`), as datas vão até o fim do intervalo (RN-0062). Intervalo sem ocorrência devolve lista vazia, e nenhuma data é anterior à data inicial.
+
+As 13 frequências da RN-0061 são o enum `RecurrenceFrequency`:
+
+| Na regra | Valor | Datas |
+| -------- | ----- | ----- |
+| Diária | `daily` | todos os dias |
+| Dias da Semana | `weekdays` | segunda a sexta-feira, inclusive nos feriados (RN-0198) |
+| Fim de Semana | `weekends` | sábado e domingo (RN-0199) |
+| Semanalmente, A cada 2 semanas, A cada 4 semanas | `weekly`, `every_two_weeks`, `every_four_weeks` | a cada 7, 14 ou 28 dias da data inicial |
+| Mensalmente, A cada 2, 3, 4 e 6 meses | `monthly`, `every_two_months`, `every_three_months`, `every_four_months`, `every_six_months` | o dia da data inicial, ajustado para o último dia do mês que não o possui (RN-0200) |
+| Fim do mês | `end_of_month` | o último dia de cada mês, a partir do mês da data inicial |
+| Anualmente | `yearly` | o dia e o mês da data inicial, com o mesmo ajuste (RN-0200) |
+
+"Mensalmente" e "Fim do mês" divergem quando a série começa em 28/02: a primeira segue em 28/03, e a segunda, em 31/03.
+
+Cada data é a inicial somada a `n` passos, e o primeiro `n` sai da distância entre a data inicial e o começo do intervalo, por divisão. O custo depende do tamanho do intervalo, e não da distância até a data inicial: consultar um mês daqui a dez anos calcula só as datas daquele mês. Partir sempre da data inicial também impede que o ajuste do fim do mês se acumule, como explica [Datas e fuso horário](../dates-and-time-zones.md#somar-meses).
+
+A função devolve só as datas que a frequência gera. A data inicial que não pertence à frequência, como um sábado em "Dias da Semana", não aparece na lista, e o que fazer com a _Transação_ marcada nesse caso ainda não tem regra (DA-0014).
+
 ## Persistência
 
 A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_, e `debit_card_id` aceita nulo porque o cartão de débito é opcional (RN-0102). `destination_account_id` aceita nulo porque só a _Transferência_ tem conta de destino (RN-0044), e a entidade garante que ele é preenchido se, e somente se, o tipo é `transfer`. As chaves estrangeiras apontam para `users`, `accounts` (por `account_id` e por `destination_account_id`), `categories` e `debit_cards`. O índice `transactions_account_id_index`, em `account_id`, atende à soma do saldo, que filtra as _Transações_ de uma _Conta_, e o `transactions_destination_account_id_index` atende à soma do saldo e à listagem, que procuram a _Conta_ também na ponta de destino. O `transactions_debit_card_id_index`, em `debit_card_id`, atende à consulta de vínculo da exclusão do _Cartão de Débito_ e da troca da conta vinculada dele (RN-0103, RN-0212).
@@ -278,9 +300,9 @@ A tabela `transaction_tags` guarda o vínculo entre a _Transação_ e a _Tag_, c
 
 ## O que ainda não existe
 
+- A _Repetição_ do tipo "Padrão" (RN-0060, RN-0063): só o cálculo das datas existe, e a API recusa `standard`. A criação e a listagem com as _Ocorrências_ entram na T35.
 - A recusa de _Conta_ arquivada (RN-0188): o arquivamento de _Conta_ ainda não existe.
 - Os **anexos** (RN-0051).
-- A repetição do tipo "Padrão" (RN-0061 a RN-0063): a API recusa `standard`.
 - A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067), a antecipação (RN-0068) e o encerramento das repetições da _Conta_ (RN-0110).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.
 - A efetivação automática da "Prevista" do cartão (RN-0187).

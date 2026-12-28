@@ -61,7 +61,7 @@ Contextos de domínio em `src/domain/`:
 | `account` | `AccountGroup`, `AccountGroupType`, `Account`, `CreditCardTerms`, `DebitCard`, `AccountGroupsRepository`, `AccountsRepository`, `DebitCardsRepository`, `CreateAccountGroupUseCase`, `ListAccountGroupsUseCase`, `GetAccountGroupUseCase`, `UpdateAccountGroupUseCase`, `DeleteAccountGroupUseCase`, `CreateAccountUseCase`, `ListAccountsUseCase`, `GetAccountUseCase`, `UpdateAccountUseCase`, `CreateDebitCardUseCase`, `ListDebitCardsUseCase`, `GetDebitCardUseCase`, `UpdateDebitCardUseCase` | [Grupos de Contas, Contas e Cartões de Débito](../explanation/domains/account.md) |
 | `category` | `Category`, `CategoryNature`, `CategoriesRepository`, `CreateCategoryUseCase`, `GetCategoryUseCase`, `ListCategoriesUseCase`, `UpdateCategoryUseCase`, `ArchiveCategoryUseCase`, `UnarchiveCategoryUseCase` | [Categorias](../explanation/domains/category.md) |
 | `tag` | `Tag`, `TagsRepository`, `TagNameAlreadyInUseError`, `CreateTagUseCase`, `GetTagUseCase`, `ListTagsUseCase`, `EditTagUseCase`, `DeleteTagUseCase` | [Tags](../explanation/domains/tag.md) |
-| `transaction` | `Transaction`, `TransactionType`, `TransactionStatus`, `TransactionOrigin`, `Recurrence`, `RecurrenceType`, `Installment`, `TransactionsRepository`, `RecurrencesRepository`, `CreateTransactionUseCase`, `CreateTransferUseCase`, `GetTransactionUseCase`, `ListTransactionsUseCase`, `EditTransactionUseCase`, `DeleteTransactionUseCase`, `SettleTransactionUseCase`, `RevertTransactionUseCase`, `Refund`, `RefundsRepository`, `RegisterRefundUseCase`, `GetAccountBalanceUseCase` | [Transações](../explanation/domains/transaction.md) |
+| `transaction` | `Transaction`, `TransactionType`, `TransactionStatus`, `TransactionOrigin`, `Recurrence`, `RecurrenceType`, `RecurrenceFrequency`, `Installment`, `listOccurrenceDates`, `TransactionsRepository`, `RecurrencesRepository`, `CreateTransactionUseCase`, `CreateTransferUseCase`, `GetTransactionUseCase`, `ListTransactionsUseCase`, `EditTransactionUseCase`, `DeleteTransactionUseCase`, `SettleTransactionUseCase`, `RevertTransactionUseCase`, `Refund`, `RefundsRepository`, `RegisterRefundUseCase`, `GetAccountBalanceUseCase` | [Transações](../explanation/domains/transaction.md) |
 | `invoice` | `Invoice`, `InvoicePeriod`, `InvoicesRepository`, `findOrOpenInvoice`, `rescheduleInvoicesAfter` | [Faturas](../explanation/domains/invoice.md) |
 
 ## `server/test`
@@ -83,6 +83,7 @@ src/domain/<contexto>/
     entities/                    # entidades e agregados
     value-objects/
     events/
+    services/                    # funções puras de domínio que não pertencem a uma entidade
   application/
     use-cases/                   # um caso de uso por arquivo
     repositories/                # portas de repositório (classes abstratas)

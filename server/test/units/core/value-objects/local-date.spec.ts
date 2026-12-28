@@ -144,6 +144,34 @@ describe('LocalDate', () => {
     expect(LocalDate.parse('2026-01-31').endOfMonth().toString()).toBe('2026-01-31')
   })
 
+  it.each([
+    ['2026-12-04', '2026-12-04', 0],
+    ['2026-12-31', '2027-01-01', 1],
+    ['2027-01-01', '2026-12-31', -1],
+    ['2028-02-28', '2028-03-01', 2],
+    ['0001-01-01', '0002-01-01', 365],
+  ])('deve contar os dias de %s até %s', (start, end, expected) => {
+    expect(LocalDate.parse(start).daysUntil(LocalDate.parse(end))).toBe(expected)
+  })
+
+  it.each([
+    ['2026-12-01', '2026-12-31', 0],
+    ['2026-12-31', '2027-01-01', 1],
+    ['2027-01-01', '2026-12-31', -1],
+    ['2026-01-31', '2028-02-01', 25],
+  ])('deve contar os meses do calendário de %s até %s, sem olhar o dia', (start, end, expected) => {
+    expect(LocalDate.parse(start).calendarMonthsUntil(LocalDate.parse(end))).toBe(expected)
+  })
+
+  it.each([
+    ['2027-01-01', false],
+    ['2027-01-02', true],
+    ['2027-01-03', true],
+    ['2027-01-04', false],
+  ])('deve dizer se %s é fim de semana', (date, expected) => {
+    expect(LocalDate.parse(date).isWeekend()).toBe(expected)
+  })
+
   it('deve comparar duas datas pela ordem do calendário', () => {
     const sut = LocalDate.parse('2026-12-04')
 
