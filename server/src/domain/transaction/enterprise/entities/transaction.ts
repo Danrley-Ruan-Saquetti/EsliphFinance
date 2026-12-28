@@ -12,6 +12,7 @@ import { TransactionType } from '@domain/transaction/enterprise/entities/transac
 export interface TransactionProps {
   ownerId: UniqueEntityID
   accountId: UniqueEntityID
+  destinationAccountId: UniqueEntityID | null
   categoryId: UniqueEntityID | null
   debitCardId: UniqueEntityID | null
   type: TransactionType
@@ -23,9 +24,12 @@ export interface TransactionProps {
   createdAt: Date
 }
 
-export type TransactionEditableProps = Pick<TransactionProps, 'accountId' | 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description' | 'date'>
+export type TransactionEditableProps = Pick<
+  TransactionProps,
+  'accountId' | 'destinationAccountId' | 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description' | 'date'
+>
 
-type TransactionValidatedProps = Pick<TransactionProps, 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description'>
+type TransactionValidatedProps = Pick<TransactionProps, 'accountId' | 'destinationAccountId' | 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description'>
 
 export class Transaction extends Entity<TransactionProps> {
   static create(props: Optional<TransactionProps, 'createdAt'>, id?: UniqueEntityID): Transaction {
@@ -47,6 +51,12 @@ export class Transaction extends Entity<TransactionProps> {
     if (props.debitCardId !== null && props.type !== TransactionType.Expense) {
       throw new InvariantError('Somente a despesa pode ter o cartão de débito')
     }
+    if ((props.destinationAccountId === null) === (props.type === TransactionType.Transfer)) {
+      throw new InvariantError('A transferência deve ter a conta de destino, e a receita e a despesa não a possuem')
+    }
+    if (props.destinationAccountId?.equals(props.accountId)) {
+      throw new InvariantError('A conta de origem e a conta de destino da transferência não podem ser a mesma')
+    }
   }
 
   static isCategoryNatureCompatible(type: TransactionType, nature: CategoryNature): boolean {
@@ -67,6 +77,10 @@ export class Transaction extends Entity<TransactionProps> {
 
   get accountId(): UniqueEntityID {
     return this.props.accountId
+  }
+
+  get destinationAccountId(): UniqueEntityID | null {
+    return this.props.destinationAccountId
   }
 
   get categoryId(): UniqueEntityID | null {
@@ -107,6 +121,12 @@ export class Transaction extends Entity<TransactionProps> {
 
   isOwnedBy(userId: string): boolean {
     return this.props.ownerId.toString() === userId
+  }
+
+  signedAmountFor(accountId: UniqueEntityID): Money {
+    const isCredit = this.props.type === TransactionType.Income || this.props.destinationAccountId?.equals(accountId) === true
+
+    return isCredit ? this.props.amount : Money.zero().subtract(this.props.amount)
   }
 
   canChangeTypeTo(type: TransactionType): boolean {

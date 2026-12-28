@@ -6,6 +6,7 @@ export class TransactionPresenter {
     return {
       id: transaction.id.toString(),
       accountId: transaction.accountId.toString(),
+      destinationAccountId: transaction.destinationAccountId?.toString() ?? null,
       categoryId: transaction.categoryId?.toString() ?? null,
       debitCardId: transaction.debitCardId?.toString() ?? null,
       type: transaction.type,

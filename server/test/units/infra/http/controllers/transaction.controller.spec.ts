@@ -7,8 +7,10 @@ import { Money } from '@core/value-objects/money'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
+import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
+import { TransferSameAccountError } from '@domain/transaction/application/use-cases/errors/transfer-same-account-error'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
 import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
@@ -57,10 +59,12 @@ describe('TransactionController', () => {
       new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
       new SettleTransactionUseCase(transactionsRepository, usersRepository, clock),
       new RevertTransactionUseCase(transactionsRepository, refundsRepository),
+      new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork),
     )
 
     await usersRepository.create(makeUser({}, ownerA))
     await accountsRepository.create(makeAccount({ ownerId: ownerA }, new UniqueEntityID('account-1')))
+    await accountsRepository.create(makeAccount({ ownerId: ownerA, name: 'Poupança' }, new UniqueEntityID('account-2')))
     await categoriesRepository.create(makeCategory({ ownerId: ownerA, nature: CategoryNature.Expense }, new UniqueEntityID('category-1')))
   })
 
@@ -88,6 +92,33 @@ describe('TransactionController', () => {
 
     it('deve lançar o erro do caso de uso quando a natureza da categoria é incompatível (RN-0042)', async () => {
       await expect(sut.create({ ...body, type: TransactionType.Income }, { id: 'owner-a' })).rejects.toBeInstanceOf(IncompatibleCategoryNatureError)
+    })
+  })
+
+  describe('transfer', () => {
+    const body = {
+      accountId: 'account-1',
+      destinationAccountId: 'account-2',
+      amount: Money.fromCents(30000),
+      date: LocalDate.parse('2026-12-10'),
+    }
+
+    it('deve responder a transferência criada para o usuário do token (RN-0010, RN-0044)', async () => {
+      const response = await sut.transfer(body, { id: 'owner-a' })
+
+      expect(response.transaction).toMatchObject({
+        type: 'transfer',
+        accountId: 'account-1',
+        destinationAccountId: 'account-2',
+        categoryId: null,
+        amount: { amountInCents: 30000 },
+        status: 'settled',
+      })
+      expect(transactionsRepository.items[0].ownerId.toString()).toBe('owner-a')
+    })
+
+    it('deve lançar o erro do caso de uso quando a origem é o destino (RN-0046)', async () => {
+      await expect(sut.transfer({ ...body, destinationAccountId: 'account-1' }, { id: 'owner-a' })).rejects.toBeInstanceOf(TransferSameAccountError)
     })
   })
 

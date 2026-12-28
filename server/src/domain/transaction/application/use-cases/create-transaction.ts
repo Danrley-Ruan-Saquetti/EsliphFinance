@@ -85,6 +85,7 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
     const transaction = Transaction.create({
       ownerId: new UniqueEntityID(ownerId),
       accountId: account.id,
+      destinationAccountId: null,
       categoryId: category.id,
       debitCardId: debitCardId === undefined ? null : new UniqueEntityID(debitCardId),
       type,

@@ -17,7 +17,7 @@ import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-r
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
-import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
 
@@ -111,9 +111,7 @@ describe('Registrar estorno', () => {
   })
 
   it('deve recusar o estorno de uma "Transferência" (RN-0095)', async () => {
-    await transactionsRepository.create(
-      makeTransaction({ ownerId, type: TransactionType.Transfer, categoryId: null, status: TransactionStatus.Settled }, new UniqueEntityID('transfer-1')),
-    )
+    await transactionsRepository.create(makeTransfer({ ownerId, status: TransactionStatus.Settled }, new UniqueEntityID('transfer-1')))
 
     const result = await registerRefund(100, 'transfer-1')
 

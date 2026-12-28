@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post
 import { z } from 'zod'
 
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
+import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
@@ -14,7 +15,7 @@ import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
 import { TransactionPresenter } from '@infra/http/presenters/transaction-presenter'
 import { localDateSchema } from '@infra/http/schemas/local-date-schema'
 import { moneySchema } from '@infra/http/schemas/money-schema'
-import { incomeOrExpenseTypeSchema } from '@infra/http/schemas/transaction-type-schema'
+import { incomeOrExpenseTypeSchema, transactionTypeSchema } from '@infra/http/schemas/transaction-type-schema'
 
 const transactionIdParamSchema = z.uuid('A transação deve ser um identificador válido')
 
@@ -28,11 +29,22 @@ const createTransactionBodySchema = z.object({
   date: localDateSchema,
 })
 
+const createTransferBodySchema = z.object({
+  accountId: z.uuid('A conta de origem deve ser um identificador válido'),
+  destinationAccountId: z.uuid('A conta de destino deve ser um identificador válido'),
+  categoryId: z.never('A transferência não possui categoria').optional(),
+  debitCardId: z.never('A transferência não possui cartão de débito').optional(),
+  amount: moneySchema,
+  description: z.string().trim().min(1, 'A descrição não pode ser vazia').optional(),
+  date: localDateSchema,
+})
+
 const editTransactionBodySchema = z.object({
   accountId: z.uuid('A conta deve ser um identificador válido').optional(),
+  destinationAccountId: z.uuid('A conta de destino deve ser um identificador válido').optional(),
   categoryId: z.uuid('A categoria deve ser um identificador válido').optional(),
   debitCardId: z.uuid('O cartão de débito deve ser um identificador válido').nullable().optional(),
-  type: incomeOrExpenseTypeSchema.optional(),
+  type: transactionTypeSchema.optional(),
   amount: moneySchema.optional(),
   description: z.string().trim().min(1, 'A descrição não pode ser vazia').nullable().optional(),
   date: localDateSchema.optional(),
@@ -45,6 +57,7 @@ const settleTransactionBodySchema = z
   .default({})
 
 type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>
+type CreateTransferBody = z.infer<typeof createTransferBodySchema>
 type EditTransactionBody = z.infer<typeof editTransactionBodySchema>
 type SettleTransactionBody = z.infer<typeof settleTransactionBodySchema>
 
@@ -68,12 +81,25 @@ export class TransactionController {
     private readonly deleteTransaction: DeleteTransactionUseCase,
     private readonly settleTransaction: SettleTransactionUseCase,
     private readonly revertTransaction: RevertTransactionUseCase,
+    private readonly createTransfer: CreateTransferUseCase,
   ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(@Body(new ZodValidationPipe(createTransactionBodySchema)) body: CreateTransactionBody, @CurrentUser() currentUser: AuthenticatedUser) {
     const result = await this.createTransaction.execute({ ...body, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { transaction: TransactionPresenter.toHTTP(result.value.transaction) }
+  }
+
+  @Post('/transfers')
+  @HttpCode(HttpStatus.CREATED)
+  async transfer(@Body(new ZodValidationPipe(createTransferBodySchema)) body: CreateTransferBody, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.createTransfer.execute({ ...body, ownerId: currentUser.id })
 
     if (result.isLeft()) {
       throw result.value

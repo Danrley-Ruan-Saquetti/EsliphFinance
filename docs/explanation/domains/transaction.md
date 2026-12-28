@@ -1,12 +1,12 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0205 · RN-0215
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0205 · RN-0215
 
-A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre, por enquanto, a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita" e "Despesa", o registro de _Estornos_ da "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas. A _Transferência_ entra nas tasks seguintes do épico.
+A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", o registro de _Estornos_ da "Despesa", e o **saldo** e o **saldo projetado** da _Conta_ que saem delas.
 
 ## Modelo
 
-A entidade `Transaction` guarda o dono, a **conta**, a **categoria**, o **cartão de débito** opcional (RN-0102), o **tipo**, o **valor**, a **descrição** opcional, a **data**, a **situação** e a **origem** (RN-0040). Os três enums usam o valor em inglês na API e no banco:
+A entidade `Transaction` guarda o dono, a **conta** (na _Transferência_, a **conta de origem**), a **conta de destino** da _Transferência_ (RN-0044), a **categoria**, o **cartão de débito** opcional (RN-0102), o **tipo**, o **valor**, a **descrição** opcional, a **data**, a **situação** e a **origem** (RN-0040). Os três enums usam o valor em inglês na API e no banco:
 
 | Na regra | Enum | Valores na API e no banco |
 | -------- | ---- | ------------------------- |
@@ -19,11 +19,13 @@ A entidade `Transaction` guarda o dono, a **conta**, a **categoria**, o **cartã
 - o valor não é maior que zero (RN-0041);
 - a descrição informada é vazia ou só tem espaços;
 - a "Receita" ou a "Despesa" não tem categoria (RN-0042), ou a _Transferência_ tem (RN-0043);
-- a "Receita" ou a _Transferência_ tem cartão de débito (RN-0102).
+- a "Receita" ou a _Transferência_ tem cartão de débito (RN-0102);
+- a _Transferência_ não tem conta de destino, ou a "Receita" ou a "Despesa" tem (RN-0044);
+- a conta de destino é a própria conta de origem (RN-0046).
 
-O valor é sempre positivo, em centavos (`Money`, RNF-0004), e o sinal vem do tipo (RN-0041). Nada no modelo guarda valor negativo.
+O valor é sempre positivo, em centavos (`Money`, RNF-0004), e o sinal vem do tipo (RN-0041). Nada no modelo guarda valor negativo. `signedAmountFor(accountId)` dá o valor com o sinal que ele tem para uma _Conta_: a "Receita" é positiva, a "Despesa" é negativa, e a _Transferência_ é negativa para a conta de origem e positiva para a de destino.
 
-`Transaction.edit` recebe só os dados editáveis (`TransactionEditableProps`: conta, categoria, cartão de débito, tipo, valor, descrição e data) e repete as mesmas verificações de `create`, antes de alterar qualquer campo. Ele também lança `InvariantError` quando o tipo muda de ou para "Transferência" (RN-0089), o que `canChangeTypeTo` responde sem lançar.
+`Transaction.edit` recebe só os dados editáveis (`TransactionEditableProps`: conta, conta de destino, categoria, cartão de débito, tipo, valor, descrição e data) e repete as mesmas verificações de `create`, antes de alterar qualquer campo. Ele também lança `InvariantError` quando o tipo muda de ou para "Transferência" (RN-0089), o que `canChangeTypeTo` responde sem lançar.
 
 A entidade não tem método que altere a origem ou o dono: a origem é fixada na criação (RN-0156). A situação muda só por `settle(date)` e `revert()`, que lançam `InvariantError` quando a transação já está na situação de destino (RN-0086, RN-0087); os casos de uso conferem isso antes e respondem `left`, então a exceção só protege a invariante.
 
@@ -45,7 +47,7 @@ A entidade não tem método que altere a origem ou o dono: a origem é fixada na
 | Cartão de débito numa "Receita", ou vinculado a outra _Conta_ | `422 INCOMPATIBLE_DEBIT_CARD` (RN-0102) |
 | Cartão de débito numa _Conta_ de grupo "Cartão de Crédito" | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0102) |
 
-O tipo `transfer` existe no enum, mas a rota ainda o recusa: a _Transferência_ precisa da conta de destino (RN-0044) e entra na T23.
+Esta rota recusa o tipo `transfer`: a _Transferência_ tem rota e corpo próprios, descritos em [Transferência](#transferência).
 
 ### Natureza compatível
 
@@ -81,13 +83,33 @@ A data futura nunca nasce `settled`, com ou sem a preferência (RN-0131). Por is
 
 A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo período contém a **data**, gravando a _Fatura_ se ela ainda não existir (RN-0052, RN-0053). A _Fatura_ e a _Transação_ são gravadas na mesma `UnitOfWork`. A _Transação_ não guarda referência para a _Fatura_: a atribuição sai da **data** (ADR-0013). Ver [Faturas](invoice.md#atribuição-do-lançamento).
 
+## Transferência
+
+`POST /transactions/transfers` recebe `accountId` (a conta de origem), `destinationAccountId`, `amount`, `date` e, opcionalmente, `description`, e responde `201 { transaction }`. O tipo não vem do cliente: a rota só cria `transfer`. A situação inicial segue a mesma [regra da criação](#situação-inicial), e a origem é sempre "Manual".
+
+| Situação | Resposta |
+| -------- | -------- |
+| `categoryId` ou `debitCardId` informado | `422 VALIDATION_FAILED` (RN-0043, RN-0102) |
+| `amount` zero ou negativo | `422 INVARIANT_VIOLATION` (RN-0041) |
+| Conta de origem ou de destino inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Conta de origem igual à de destino | `422 TRANSFER_SAME_ACCOUNT` (RN-0046) |
+| Conta de origem ou de destino de grupo "Cartão de Crédito" | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0045) |
+
+`validateTransferAccounts`, neste contexto, decide a RN-0045 e a RN-0046 para a criação e a edição, nesta ordem: as duas _Contas_ existem e são do _Usuário_, não são a mesma, e as duas são de grupo "Padrão". A mesma conta responde `TRANSFER_SAME_ACCOUNT` antes da conferência do grupo, porque é a causa mais direta.
+
+A _Transferência_ é **uma linha só** em `transactions`: `account_id` é a origem e `destination_account_id` é o destino. A alternativa, duas linhas ligadas (uma saída e uma entrada), exigiria manter o par consistente em toda edição, exclusão, efetivação e reversão. Com uma linha, essas operações valem para a _Transferência_ sem nenhum código a mais, e o débito e o crédito não podem divergir: o valor, a data e a situação são os mesmos por construção.
+
+Uma linha também é uma gravação só, então a atomicidade da RNF-0008 vem do próprio `INSERT`: ou as duas _Contas_ veem a _Transferência_, ou nenhuma vê. A gravação passa pela `UnitOfWork` mesmo assim, para que a garantia não dependa de a escrita continuar sendo uma só.
+
+A _Transferência_ não tem categoria (RN-0043) e não entra nos totais de receita e despesa (RN-0047), que ainda não existem: os relatórios são de outro épico.
+
 ## Consulta
 
 `GET /transactions/:transactionId` devolve uma _Transação_. A de outro usuário responde `404`, como a inexistente (RN-0011, ADR-0007). O id que não é UUID responde `422` antes de chegar ao caso de uso. O `TransactionPresenter` não expõe o dono, devolve o valor como `{ amountInCents, formatted }` e a data como `AAAA-MM-DD`.
 
 ## Listagem
 
-`GET /transactions?from=AAAA-MM-DD&to=AAAA-MM-DD` devolve as _Transações_ do _Usuário_ com **data** no intervalo, incluindo os dois extremos. O intervalo é obrigatório e a data final não pode ser anterior à inicial. O filtro opcional `accountId` restringe a uma _Conta_.
+`GET /transactions?from=AAAA-MM-DD&to=AAAA-MM-DD` devolve as _Transações_ do _Usuário_ com **data** no intervalo, incluindo os dois extremos. O intervalo é obrigatório e a data final não pode ser anterior à inicial. O filtro opcional `accountId` restringe a uma _Conta_, e a _Transferência_ entra na lista das duas pontas: a da conta de origem e a da conta de destino.
 
 | Situação | Resposta |
 | -------- | -------- |
@@ -102,7 +124,7 @@ A ordem é a do extrato: **data** crescente, depois o instante de criação e, n
 
 ## Edição
 
-`PATCH /transactions/:transactionId` recebe, todos opcionais, `accountId`, `categoryId`, `debitCardId`, `type`, `amount`, `description` e `date`. O campo ausente fica como está, `description: null` remove a descrição e `debitCardId: null` remove o cartão de débito. A situação e a origem não vêm do cliente: o schema descarta `status` e `origin` (RN-0156).
+`PATCH /transactions/:transactionId` recebe, todos opcionais, `accountId`, `destinationAccountId`, `categoryId`, `debitCardId`, `type`, `amount`, `description` e `date`. O campo ausente fica como está, `description: null` remove a descrição e `debitCardId: null` remove o cartão de débito. A situação e a origem não vêm do cliente: o schema descarta `status` e `origin` (RN-0156).
 
 O `EditTransactionUseCase` valida tudo antes de alterar a entidade, então uma edição recusada não deixa nenhum campo mudado:
 
@@ -110,6 +132,10 @@ O `EditTransactionUseCase` valida tudo antes de alterar a entidade, então uma e
 | -------- | -------- |
 | Transação, conta, categoria ou cartão de débito inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
 | Tipo de ou para "Transferência" | `422 TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` (RN-0089) |
+| `categoryId` numa _Transferência_, ou `destinationAccountId` numa "Receita" ou "Despesa" | `422 INCOMPATIBLE_TRANSACTION_FIELD` (RN-0043, RN-0044) |
+| Conta de origem ou de destino resultante inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Conta de origem igual à de destino | `422 TRANSFER_SAME_ACCOUNT` (RN-0046) |
+| Conta de origem ou de destino de grupo "Cartão de Crédito" | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0045) |
 | Natureza da categoria incompatível com o tipo resultante | `422 INCOMPATIBLE_CATEGORY_NATURE` (RN-0042) |
 | Troca para uma categoria arquivada, ou subcategoria de uma arquivada | `422 ARCHIVED_CATEGORY` (RN-0188, RN-0189) |
 | Data futura numa transação `settled` | `422 SETTLED_TRANSACTION_WITH_FUTURE_DATE` (RN-0131) |
@@ -120,7 +146,9 @@ O `EditTransactionUseCase` valida tudo antes de alterar a entidade, então uma e
 | Troca de tipo da transação que tem _Estornos_ | `422 TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` (RN-0191) |
 | `amount` menor que a soma dos _Estornos_ | `422 REFUNDS_EXCEED_TRANSACTION_AMOUNT` (RN-0192) |
 
-Trocar "Receita" por "Despesa", e o contrário, é aceito. A compatibilidade da RN-0042 é conferida contra o tipo e a categoria resultantes sempre que um dos dois vem na requisição: trocar só o tipo confere a categoria atual, que precisa servir ao tipo novo (a de natureza "Ambas" serve aos dois). Na rota, `type` aceita só `income` e `expense`, então a troca para "Transferência" já responde `422 VALIDATION_FAILED`; a recusa de `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` vale para a _Transferência_ existente, quando a T23 a criar.
+Trocar "Receita" por "Despesa", e o contrário, é aceito. A compatibilidade da RN-0042 é conferida contra o tipo e a categoria resultantes sempre que um dos dois vem na requisição: trocar só o tipo confere a categoria atual, que precisa servir ao tipo novo (a de natureza "Ambas" serve aos dois). Na rota, `type` aceita os três tipos, e a troca de ou para "Transferência" responde `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED`; reenviar `transfer` na própria _Transferência_ não é troca.
+
+Na _Transferência_, a conta de origem e a de destino são conferidas de novo, pela mesma `validateTransferAccounts` da criação, sempre que `accountId` ou `destinationAccountId` vem na requisição. A conferência usa as duas contas resultantes: trocar só a origem para a conta que já é o destino responde `TRANSFER_SAME_ACCOUNT`.
 
 A recusa da categoria arquivada só vale quando a requisição troca a categoria. A _Transação_ que já usa uma categoria arquivada continua editável nos demais campos, e reenviar o mesmo `categoryId` não é troca (RN-0188).
 
@@ -183,8 +211,10 @@ A **data** do _Estorno_ vai da **data** da despesa até a data atual, com os doi
 
 | Valor | Cálculo |
 | ----- | ------- |
-| `balance` | **saldo inicial** + "Receitas" "Efetivadas" − "Despesas" "Efetivadas" + _Estornos_ (RN-0021, RN-0050) |
-| `projectedBalance` | `balance` + "Receitas" "Previstas" − "Despesas" "Previstas" com **data** até o fim do mês corrente (RN-0050, RN-0205) |
+| `balance` | **saldo inicial** + "Receitas" "Efetivadas" − "Despesas" "Efetivadas" ± _Transferências_ "Efetivadas" + _Estornos_ (RN-0021, RN-0050) |
+| `projectedBalance` | `balance` + "Receitas" "Previstas" − "Despesas" "Previstas" ± _Transferências_ "Previstas" com **data** até o fim do mês corrente (RN-0050, RN-0205) |
+
+A _Transferência_ subtrai da conta de origem e soma na de destino, então a soma dos saldos das duas _Contas_ não muda (RN-0021, RN-0044).
 
 O fim do mês corrente é o de `clock.today(user.timeZone).endOfMonth()`, então o mês vira na meia-noite do fuso do _Usuário_, e não na de UTC (RN-0129). A "Prevista" com data passada, que a preferência `createPastTransactionsAsPlanned` cria, entra no projetado, porque a data dela também é anterior ao fim do mês. O saldo pode ser negativo (RN-0136): `Money` aceita centavos negativos, e nada no cálculo os recusa.
 
@@ -196,13 +226,13 @@ O fim do mês corrente é o de `clock.today(user.timeZone).endOfMonth()`, então
 
 A _Conta_ de cartão responde erro, e não `balance: null`, porque a rota existe só para o saldo: pedir o saldo do cartão é pedir algo que a regra diz não existir, e o `422` deixa isso explícito para o cliente. O `AccountPresenter`, que mostra a _Conta_ inteira, segue com `initialBalance: null` no cartão.
 
-A soma é feita no banco, numa consulta só: a porta `TransactionsRepository.sumSignedAmountsByAccountId(accountId, plannedUntil)` devolve `{ settled, plannedUntil }`, as somas assinadas ("Receita" positiva, "Despesa" negativa) das "Efetivadas" e das "Previstas" até a data. O Drizzle usa `sum(...) filter (where ...)` sobre a expressão `case` do sinal, e o in-memory percorre a lista. Carregar as _Transações_ para somar na aplicação custaria uma linha transferida por lançamento, a cada consulta de saldo. A _Transferência_ fica fora das duas somas: o sinal dela depende de qual ponta é a _Conta_, e ela entra na T23.
+A soma é feita no banco, numa consulta só: a porta `TransactionsRepository.sumSignedAmountsByAccountId(accountId, plannedUntil)` devolve `{ settled, plannedUntil }`, as somas assinadas das "Efetivadas" e das "Previstas" até a data, sobre as _Transações_ em que a _Conta_ é `account_id` ou `destination_account_id`. O sinal é o de `signedAmountFor`: positivo na "Receita" e na _Transferência_ em que a _Conta_ é o destino, negativo no resto. O Drizzle usa `sum(...) filter (where ...)` sobre a expressão `case` do sinal, e o in-memory percorre a lista com `signedAmountFor`. Carregar as _Transações_ para somar na aplicação custaria uma linha transferida por lançamento, a cada consulta de saldo.
 
 Os _Estornos_ entram por uma segunda consulta, `RefundsRepository.sumAmountsByAccountId(accountId)`, que soma os _Estornos_ das _Transações_ da _Conta_ por um `join` com `transactions`. Como só a "Despesa" "Efetivada" recebe _Estorno_ e a reversão dela fica bloqueada (RN-0190), todo _Estorno_ somado é de uma despesa que já está no `balance`. O `projectedBalance` parte do `balance` e herda os _Estornos_.
 
 ## Persistência
 
-A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_, e `debit_card_id` aceita nulo porque o cartão de débito é opcional (RN-0102). As chaves estrangeiras apontam para `users`, `accounts`, `categories` e `debit_cards`. O índice `transactions_account_id_index`, em `account_id`, atende à soma do saldo, que filtra as _Transações_ de uma _Conta_, e o `transactions_debit_card_id_index`, em `debit_card_id`, atende à consulta de vínculo da exclusão do _Cartão de Débito_ e da troca da conta vinculada dele (RN-0103, RN-0212).
+A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_, e `debit_card_id` aceita nulo porque o cartão de débito é opcional (RN-0102). `destination_account_id` aceita nulo porque só a _Transferência_ tem conta de destino (RN-0044), e a entidade garante que ele é preenchido se, e somente se, o tipo é `transfer`. As chaves estrangeiras apontam para `users`, `accounts` (por `account_id` e por `destination_account_id`), `categories` e `debit_cards`. O índice `transactions_account_id_index`, em `account_id`, atende à soma do saldo, que filtra as _Transações_ de uma _Conta_, e o `transactions_destination_account_id_index` atende à soma do saldo e à listagem, que procuram a _Conta_ também na ponta de destino. O `transactions_debit_card_id_index`, em `debit_card_id`, atende à consulta de vínculo da exclusão do _Cartão de Débito_ e da troca da conta vinculada dele (RN-0103, RN-0212).
 
 A tabela `refunds` tem `amount` em `moneyAmount`, `date` do tipo `date` e chaves estrangeiras para `users` e `transactions`. O índice `refunds_transaction_id_index` atende às somas por _Transação_ (RN-0098, RN-0192) e ao `join` do saldo, e à remoção na exclusão.
 
@@ -211,7 +241,8 @@ A tabela `refunds` tem `amount` em `moneyAmount`, `date` do tipo `date` e chaves
 - A recusa de _Conta_ arquivada (RN-0188): o arquivamento de _Conta_ ainda não existe.
 - As _Tags_ (RN-0037) e os **anexos** (RN-0051).
 - A efetivação automática da "Prevista" do cartão (RN-0187).
-- No saldo (RN-0021): os **pagamentos** de _Fatura_ (T30), os **ajustes de saldo** (T42) e a _Transferência_ (T23).
+- No saldo (RN-0021): os **pagamentos** de _Fatura_ (T30) e os **ajustes de saldo** (T42).
+- A recusa de _Conta_ arquivada como origem ou destino da _Transferência_ (RN-0188), pelo mesmo motivo da criação: o arquivamento de _Conta_ ainda não existe.
 - A remoção dos **anexos** na exclusão (RN-0101), que entra com eles na T54.
 - A edição e a exclusão do _Estorno_ (RN-0193), e a listagem dos _Estornos_ de uma _Transação_.
 - O abatimento do _Estorno_ na despesa da categoria e no orçamento (RN-0099, RN-0100): os relatórios e os orçamentos são de outros épicos.

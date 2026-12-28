@@ -7,7 +7,7 @@ import { ListTransactionsUseCase } from '@domain/transaction/application/use-cas
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { makeAccount } from '@tests/factories/make-account'
-import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 
 const ownerA = new UniqueEntityID('owner-a')
 const ownerB = new UniqueEntityID('owner-b')
@@ -70,6 +70,16 @@ describe('Listar transações', () => {
     const result = await sut.execute({ ownerId: 'owner-a', accountId: 'account-a2', ...december })
 
     expect(result.isRight() && result.value.transactions.map(transaction => transaction.description)).toEqual(['Conta 2'])
+  })
+
+  it('deve listar a transferência no filtro pela conta de origem e pela conta de destino (RN-0044)', async () => {
+    await transactionsRepository.create(makeTransfer({ ownerId: ownerA, accountId: accountA1, destinationAccountId: accountA2, description: 'Reserva' }))
+
+    const byOrigin = await sut.execute({ ownerId: 'owner-a', accountId: 'account-a1', ...december })
+    const byDestination = await sut.execute({ ownerId: 'owner-a', accountId: 'account-a2', ...december })
+
+    expect(byOrigin.isRight() && byOrigin.value.transactions.map(transaction => transaction.description)).toEqual(['Reserva'])
+    expect(byDestination.isRight() && byDestination.value.transactions.map(transaction => transaction.description)).toEqual(['Reserva'])
   })
 
   it('deve aplicar o filtro pela conta junto com o intervalo de datas', async () => {

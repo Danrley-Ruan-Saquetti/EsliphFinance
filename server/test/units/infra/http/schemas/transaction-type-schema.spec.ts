@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
-import { incomeOrExpenseTypeSchema } from '@infra/http/schemas/transaction-type-schema'
+import { incomeOrExpenseTypeSchema, transactionTypeSchema } from '@infra/http/schemas/transaction-type-schema'
 
 describe('incomeOrExpenseTypeSchema', () => {
   it('deve aceitar os tipos "Receita" e "Despesa" (RN-0039)', () => {
@@ -16,6 +16,23 @@ describe('incomeOrExpenseTypeSchema', () => {
     expect(result.success).toBe(false)
     if (!result.success) {
       expect(result.error.issues[0].message).toBe('O tipo deve ser "income" ou "expense"')
+    }
+  })
+})
+
+describe('transactionTypeSchema', () => {
+  it('deve aceitar os tipos "Receita", "Despesa" e "Transferência" (RN-0039)', () => {
+    const types = ['income', 'expense', 'transfer'].map(value => transactionTypeSchema.parse(value))
+
+    expect(types).toEqual([TransactionType.Income, TransactionType.Expense, TransactionType.Transfer])
+  })
+
+  it('deve recusar o tipo fora dos três (RN-0039)', () => {
+    const result = transactionTypeSchema.safeParse('refund')
+
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error.issues[0].message).toBe('O tipo deve ser "income", "expense" ou "transfer"')
     }
   })
 })

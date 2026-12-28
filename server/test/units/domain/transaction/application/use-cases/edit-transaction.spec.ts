@@ -13,9 +13,11 @@ import { IncompatibleCategoryNatureError } from '@domain/category/application/us
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { EditTransactionRequest, EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { IncompatibleDebitCardError } from '@domain/transaction/application/use-cases/errors/incompatible-debit-card-error'
+import { IncompatibleTransactionFieldError } from '@domain/transaction/application/use-cases/errors/incompatible-transaction-field-error'
 import { RefundsExceedTransactionAmountError } from '@domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error'
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
+import { TransferSameAccountError } from '@domain/transaction/application/use-cases/errors/transfer-same-account-error'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -31,7 +33,7 @@ import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-accoun
 import { makeCategory } from '@tests/factories/make-category'
 import { makeDebitCard } from '@tests/factories/make-debit-card'
 import { makeRefund } from '@tests/factories/make-refund'
-import { makeTransaction } from '@tests/factories/make-transaction'
+import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
 
@@ -100,6 +102,15 @@ describe('Editar transação', () => {
 
   function request(override: Partial<EditTransactionRequest> = {}): EditTransactionRequest {
     return { transactionId: 'transaction-1', ownerId: OWNER_ID, ...override }
+  }
+
+  async function addTransfer(): Promise<void> {
+    await transactionsRepository.create(
+      makeTransfer(
+        { ownerId, accountId: new UniqueEntityID('account-1'), destinationAccountId: new UniqueEntityID('account-2') },
+        new UniqueEntityID('transfer-1'),
+      ),
+    )
   }
 
   function storedTransaction() {
@@ -289,12 +300,99 @@ describe('Editar transação', () => {
   })
 
   it('deve recusar a categoria informada para a "Transferência" (RN-0043)', async () => {
-    await transactionsRepository.create(makeTransaction({ ownerId, type: TransactionType.Transfer, categoryId: null }, new UniqueEntityID('transfer-1')))
+    await addTransfer()
 
-    const result = sut.execute(request({ transactionId: 'transfer-1', categoryId: 'both-category' }))
+    const result = await sut.execute(request({ transactionId: 'transfer-1', categoryId: 'both-category' }))
 
-    await expect(result).rejects.toThrow(InvariantError)
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleTransactionFieldError)
+    }
     expect(transactionsRepository.items[1].categoryId).toBeNull()
+  })
+
+  it('deve recusar a conta de destino informada para a "Despesa" (RN-0044)', async () => {
+    const result = await sut.execute(request({ destinationAccountId: 'account-2' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleTransactionFieldError)
+    }
+    expect(storedTransaction().destinationAccountId).toBeNull()
+  })
+
+  it('deve aceitar o tipo "Transferência" reenviado na própria "Transferência" (RN-0089)', async () => {
+    await addTransfer()
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', type: TransactionType.Transfer, amount: Money.fromCents(100) }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[1].amount.amountInCents).toBe(100)
+  })
+
+  it('deve trocar a conta de destino da "Transferência" por outra conta "Padrão" do usuário (RN-0044, RN-0045)', async () => {
+    await accountsRepository.create(makeAccount({ ownerId, name: 'Poupança' }, new UniqueEntityID('account-3')))
+    await addTransfer()
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', destinationAccountId: 'account-3' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[1].destinationAccountId?.toString()).toBe('account-3')
+  })
+
+  it.each([
+    ['a conta de destino', { destinationAccountId: 'account-1' }],
+    ['a conta de origem', { accountId: 'account-2' }],
+  ])('deve recusar a troca que deixa %s igual à outra ponta da "Transferência" (RN-0046)', async (_, override) => {
+    await addTransfer()
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', ...override }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(TransferSameAccountError)
+    }
+    expect(transactionsRepository.items[1].accountId.toString()).toBe('account-1')
+    expect(transactionsRepository.items[1].destinationAccountId?.toString()).toBe('account-2')
+  })
+
+  it.each([
+    ['de destino', { destinationAccountId: 'credit-card-account' }],
+    ['de origem', { accountId: 'credit-card-account' }],
+  ])('deve recusar a conta %s de grupo "Cartão de Crédito" na "Transferência" (RN-0045)', async (_, override) => {
+    await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card-account')))
+    await addTransfer()
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', ...override }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleAccountGroupTypeError)
+    }
+  })
+
+  it('deve responder como inexistente a conta de destino de outro usuário (RN-0010, RN-0011)', async () => {
+    await accountsRepository.create(makeAccount({ ownerId: otherOwnerId }, new UniqueEntityID('foreign-account')))
+    await addTransfer()
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', destinationAccountId: 'foreign-account' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
+    expect(transactionsRepository.items[1].destinationAccountId?.toString()).toBe('account-2')
+  })
+
+  it('deve recusar o cartão de débito na "Transferência" (RN-0102)', async () => {
+    await addTransfer()
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', debitCardId: 'debit-card-1' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleDebitCardError)
+    }
   })
 
   it('deve recusar a troca do tipo para "Transferência" (RN-0089)', async () => {
@@ -308,7 +406,7 @@ describe('Editar transação', () => {
   })
 
   it('deve recusar a troca do tipo de "Transferência" para "Despesa" (RN-0089)', async () => {
-    await transactionsRepository.create(makeTransaction({ ownerId, type: TransactionType.Transfer, categoryId: null }, new UniqueEntityID('transfer-1')))
+    await addTransfer()
 
     const result = await sut.execute(request({ transactionId: 'transfer-1', type: TransactionType.Expense, categoryId: 'expense-category' }))
 
@@ -320,7 +418,7 @@ describe('Editar transação', () => {
   })
 
   it('deve alterar o valor da "Transferência" sem exigir categoria (RN-0043)', async () => {
-    await transactionsRepository.create(makeTransaction({ ownerId, type: TransactionType.Transfer, categoryId: null }, new UniqueEntityID('transfer-1')))
+    await addTransfer()
 
     const result = await sut.execute(request({ transactionId: 'transfer-1', amount: Money.fromCents(100) }))
 
