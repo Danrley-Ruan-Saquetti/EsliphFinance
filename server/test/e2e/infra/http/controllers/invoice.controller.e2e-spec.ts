@@ -93,7 +93,7 @@ describe('InvoiceController (e2e)', () => {
           closingDate: '2026-02-03',
           dueDate: '2026-02-10',
           totalAmount: { amountInCents: -3000, formatted: '-30.00' },
-          status: 'closed',
+          status: 'paid',
         },
         {
           id: expect.any(String),

@@ -108,6 +108,7 @@ describe('Listar faturas', () => {
 
   it('deve passar a Fatura a "Fechada" à meia-noite do dia seguinte ao fechamento no fuso do usuário (RN-0090, RN-0129)', async () => {
     await invoicesRepository.create(makeInvoice({ ownerId, accountId }))
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId, date: LocalDate.parse('2026-12-01') }))
     clock.setNow(new Date('2026-12-04T03:00:00Z'))
 
     const [invoice] = await listInvoices()

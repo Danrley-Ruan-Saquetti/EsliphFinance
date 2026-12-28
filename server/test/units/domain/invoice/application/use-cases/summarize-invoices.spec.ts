@@ -15,12 +15,12 @@ class StubInvoiceTotalsRepository extends InvoiceTotalsRepository {
 }
 
 describe('Resumir faturas', () => {
-  it('deve juntar a cada Fatura o seu valor total, zero quando não há lançamentos, e a situação na data (RN-0054, RN-0090)', async () => {
+  it('deve juntar a cada Fatura o seu valor total, zero quando não há lançamentos, e a situação na data (RN-0054, RN-0090, RN-0092)', async () => {
     const invoices = [makeInvoice({}, new UniqueEntityID('invoice-1')), makeInvoice({}, new UniqueEntityID('invoice-2'))]
 
     const summaries = await summarizeInvoices(new StubInvoiceTotalsRepository(), invoices, LocalDate.parse('2026-12-04'))
 
     expect(summaries.map(({ totalAmount }) => totalAmount.amountInCents)).toEqual([4590, 0])
-    expect(summaries.map(({ status }) => status)).toEqual([InvoiceStatus.Closed, InvoiceStatus.Closed])
+    expect(summaries.map(({ status }) => status)).toEqual([InvoiceStatus.Closed, InvoiceStatus.Paid])
   })
 })

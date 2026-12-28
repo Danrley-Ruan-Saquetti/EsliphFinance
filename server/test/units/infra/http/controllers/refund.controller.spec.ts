@@ -41,7 +41,6 @@ describe('RefundController', () => {
       ),
     )
 
-
     await usersRepository.create(makeUser({}, new UniqueEntityID('owner-a')))
     await transactionsRepository.create(
       makeTransaction({ ownerId: new UniqueEntityID('owner-a'), amount: Money.fromCents(10000) }, new UniqueEntityID('transaction-1')),

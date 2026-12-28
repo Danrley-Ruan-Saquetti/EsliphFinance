@@ -54,7 +54,6 @@ describe('Registrar estorno', () => {
       invoicesRepository,
     )
 
-
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await transactionsRepository.create(
       makeTransaction(

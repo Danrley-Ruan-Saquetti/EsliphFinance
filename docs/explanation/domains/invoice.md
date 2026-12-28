@@ -1,6 +1,6 @@
 # Faturas
 
-> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RN-0020 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0058 · RN-0090 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0196 · RN-0213 · RN-0214 · **Decisões** ADR-0013
+> **Cobre** `server/src/domain/invoice` · **Requisitos** RF-0009 · RN-0020 · RN-0052 · RN-0053 · RN-0054 · RN-0055 · RN-0058 · RN-0090 · RN-0091 · RN-0092 · RN-0093 · RN-0129 · RN-0181 · RN-0182 · RN-0196 · RN-0213 · RN-0214 · **Decisões** ADR-0013
 
 A _Fatura_ junta os lançamentos de uma _Conta_ de cartão num período de fechamento. Este contexto cobre o cálculo do **período** e da **data de vencimento**, a atribuição do lançamento à _Fatura_ e a consulta, com o **valor total** e a **situação**. O **pagamento** entra na T30.
 
@@ -10,7 +10,7 @@ A entidade `Invoice` guarda o dono, a **conta**, o **período** (`InvoicePeriod`
 
 O value object `InvoicePeriod` tem o início e a data de fechamento, os dois inclusive, e lança `InvariantError` quando o início é posterior ao fechamento. `contains(date)` responde se a data está no período.
 
-A _Fatura_ não guarda o **valor total**: ele é a soma dos lançamentos atribuídos e é calculado na consulta (ADR-0013). A **situação** também não é gravada: `statusOn(today)` a deriva do período.
+A _Fatura_ não guarda o **valor total**: ele é a soma dos lançamentos atribuídos e é calculado na consulta (ADR-0013). A **situação** também não é gravada: `statusOn(today, amountDue)` a deriva do período e do **saldo devedor**.
 
 ## Período
 
@@ -84,9 +84,17 @@ A soma é feita no banco pela porta `InvoiceTotalsRepository.sumByInvoiceIds(inv
 
 ## Situação
 
-`Invoice.statusOn(today)` devolve `open` até o dia de fechamento, inclusive, e `closed` a partir do dia seguinte (RN-0090). `today` é a data no fuso do _Usuário_ (RN-0129), então a _Fatura_ fecha à meia-noite dele, e não na de UTC. Uma _Fatura_ de período futuro, aberta por um lançamento "Previsto", também é `open`.
+`Invoice.statusOn(today, amountDue)` devolve:
 
-O enum `InvoiceStatus` tem os quatro valores da RN-0055, e `partially_paid` e `paid` ainda não são devolvidos: dependem do **pagamento** (T30). Até lá, a _Fatura_ fechada de total zero ou negativo aparece como `closed`, embora a RN-0092 a considere "Paga".
+| Data atual | **Saldo devedor** | Situação |
+| ---------- | ----------------- | -------- |
+| até o dia de fechamento, inclusive | qualquer | `open` (RN-0090) |
+| depois do fechamento | positivo | `closed` (RN-0090) |
+| depois do fechamento | zero ou negativo | `paid` (RN-0092) |
+
+`today` é a data no fuso do _Usuário_ (RN-0129), então a _Fatura_ fecha à meia-noite dele, e não na de UTC. Uma _Fatura_ de período futuro, aberta por um lançamento "Previsto", também é `open`.
+
+O **saldo devedor** é o **valor total** menos os **pagamentos** (RN-0091). Como o **pagamento** ainda não existe (T30), `summarizeInvoices` usa o próprio valor total, e é ali que os pagamentos vão ser descontados. A RN-0092 não exige pagamento para a "Paga": a _Fatura_ fechada sem lançamentos, ou com abatimentos que cobrem as despesas, já é `paid`, e volta a `closed` se uma despesa incluída depois deixar saldo devedor (RN-0093). O enum `InvoiceStatus` tem os quatro valores da RN-0055, e só `partially_paid` ainda não é devolvido, porque depende do **pagamento**.
 
 ## Consulta
 
@@ -112,9 +120,11 @@ A tabela `invoices` tem `account_id`, `period_start`, `closing_date` e `due_date
 
 A porta `InvoicesRepository` tem `create`, `findById`, `findManyByAccountId` (da mais recente para a mais antiga), `findByAccountIdAndDate` (a _Fatura_ que contém a data), `findLastClosingBefore` (a última que fecha antes da data) e `findFirstStartingAfter` (a primeira que começa depois dela). As duas últimas servem ao recorte. O **valor total** fica em outra porta, `InvoiceTotalsRepository`, porque lê as tabelas `transactions` e `refunds`.
 
-Dois lançamentos simultâneos num período sem _Fatura_ tentam gravar a mesma _Fatura_, e o segundo responde 500 pelo índice único.
+Dois lançamentos simultâneos num período sem _Fatura_, _Transações_ ou _Estornos_, tentam gravar a mesma _Fatura_, e o segundo responde 500 pelo índice único.
+
+A _Fatura_ só é aberta na gravação do lançamento, e a consulta não abre nenhuma. O _Estorno_, a efetivação com `date` e a troca de _Conta_ de despesa com _Estornos_ só passaram a abri-la na LIPH-81: o que foi gravado antes disso num período sem _Fatura_ fica fora da consulta até que outro lançamento abra a _Fatura_ desse período. Não há migration que as crie retroativamente.
 
 ## O que ainda não existe
 
-- O **pagamento**, o **saldo devedor** e as situações "Parcialmente Paga" e "Paga" (RN-0056, RN-0057, RN-0091, RN-0092), que entram na T30.
+- O **pagamento**, o desconto dele no **saldo devedor** e a situação "Parcialmente Paga" (RN-0056, RN-0057, RN-0091, RN-0092), que entram na T30.
 - O **saldo anterior** (RN-0094), que entra na T31.

@@ -13,9 +13,10 @@ export interface InvoiceSummary {
 export async function summarizeInvoices(invoiceTotalsRepository: InvoiceTotalsRepository, invoices: Invoice[], today: LocalDate): Promise<InvoiceSummary[]> {
   const totals = await invoiceTotalsRepository.sumByInvoiceIds(invoices.map(invoice => invoice.id.toString()))
 
-  return invoices.map(invoice => ({
-    invoice,
-    totalAmount: totals.get(invoice.id.toString()) ?? Money.zero(),
-    status: invoice.statusOn(today),
-  }))
+  return invoices.map(invoice => {
+    const totalAmount = totals.get(invoice.id.toString()) ?? Money.zero()
+    const amountDue = totalAmount
+
+    return { invoice, totalAmount, status: invoice.statusOn(today, amountDue) }
+  })
 }

@@ -126,6 +126,17 @@ describe('Consultar fatura', () => {
     expect(await totalInCents()).toBe(-500)
   })
 
+  it('deve passar a Fatura fechada de "Paga" a "Fechada" quando a inclusão de uma despesa deixa saldo devedor (RN-0092, RN-0093)', async () => {
+    const { summary: withoutEntries } = await getInvoice()
+
+    await addEntry('forgotten-purchase', 2000, '2026-11-20')
+
+    const { summary: withPurchase } = await getInvoice()
+
+    expect(withoutEntries.status).toBe(InvoiceStatus.Paid)
+    expect(withPurchase.status).toBe(InvoiceStatus.Closed)
+  })
+
   it('deve abater o estorno da Fatura que contém a data dele, mesmo de uma compra de Fatura anterior (RN-0058)', async () => {
     await addEntry('october-purchase', 8000, '2026-10-20')
     await addEntry('purchase', 10000, '2026-12-01')

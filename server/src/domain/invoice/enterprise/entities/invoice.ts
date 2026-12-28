@@ -3,6 +3,7 @@ import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { InvariantError } from '@core/errors/invariant-error'
 import { Optional } from '@core/types/optional'
 import { LocalDate } from '@core/value-objects/local-date'
+import { Money } from '@core/value-objects/money'
 import { InvoiceStatus } from '@domain/invoice/enterprise/entities/invoice-status'
 import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
 
@@ -47,7 +48,11 @@ export class Invoice extends Entity<InvoiceProps> {
     return this.props.ownerId.toString() === userId
   }
 
-  statusOn(today: LocalDate): InvoiceStatus {
-    return today.isAfter(this.props.period.closingDate) ? InvoiceStatus.Closed : InvoiceStatus.Open
+  statusOn(today: LocalDate, amountDue: Money): InvoiceStatus {
+    if (!today.isAfter(this.props.period.closingDate)) {
+      return InvoiceStatus.Open
+    }
+
+    return amountDue.amountInCents <= 0 ? InvoiceStatus.Paid : InvoiceStatus.Closed
   }
 }
