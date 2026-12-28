@@ -239,3 +239,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 2. O estorno é a devolução de um valor já pago, então ele acontece depois da despesa e não pode ser agendado, como a despesa "Efetivada" não pode ter **data** futura (RN-0131). A alternativa 3 dá ao _Estorno_ a situação que ele não tem.
 
 **Situação**: O responsável pelo produto escolheu a alternativa 2 em 2026-12-28, registrada na RN-0215.
+
+## DA-0014 — Data inicial da Repetição que não pertence à frequência
+
+- **status:** open
+
+**Contexto**: A _Transação_ marcada para repetir (RN-0059) tem a sua própria **data**, e a frequência gera as ocorrências (RN-0061). Em três frequências, essa **data** pode não ser um dia que a frequência gera: um sábado em "Dias da Semana" (RN-0198), uma quarta-feira em "Fim de Semana" (RN-0199) e o dia 10 em "Fim do mês". Nenhuma regra diz o que acontece com a _Transação_ marcada nesse caso.
+
+**Impacto**: RN-0059, RN-0061, RN-0063, RN-0198, RN-0199.
+
+**Alternativas**:
+
+1. Aceitar: a _Transação_ marcada mantém a **data** informada, como primeiro lançamento da série, e as seguintes seguem a frequência.
+2. Recusar a repetição até que o _Usuário_ informe uma **data** que pertença à frequência.
+3. Mover a **data** da _Transação_ para o primeiro dia que a frequência gera.
+
+**Recomendação do analista**: Alternativa 1. A **data** da _Transação_ é um fato que o _Usuário_ informou, e a repetição só diz o que vem depois dela. A alternativa 2 impede o _Usuário_ de registrar hoje uma despesa que passa a se repetir no fim do mês, e a 3 altera um lançamento que pode já estar "Efetivado".
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, `listOccurrenceDates` devolve só os dias que a frequência gera, e a criação da repetição (LIPH-87) é quem depende da resposta.

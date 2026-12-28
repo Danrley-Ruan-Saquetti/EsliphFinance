@@ -1,0 +1,15 @@
+export enum RecurrenceFrequency {
+  Daily = 'daily',
+  Weekdays = 'weekdays',
+  Weekends = 'weekends',
+  Weekly = 'weekly',
+  EveryTwoWeeks = 'every_two_weeks',
+  EveryFourWeeks = 'every_four_weeks',
+  Monthly = 'monthly',
+  EndOfMonth = 'end_of_month',
+  EveryTwoMonths = 'every_two_months',
+  EveryThreeMonths = 'every_three_months',
+  EveryFourMonths = 'every_four_months',
+  EverySixMonths = 'every_six_months',
+  Yearly = 'yearly',
+}
