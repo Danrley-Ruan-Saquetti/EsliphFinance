@@ -36,6 +36,7 @@ import { DeleteTagUseCase } from '@domain/tag/application/use-cases/delete-tag'
 import { EditTagUseCase } from '@domain/tag/application/use-cases/edit-tag'
 import { GetTagUseCase } from '@domain/tag/application/use-cases/get-tag'
 import { ListTagsUseCase } from '@domain/tag/application/use-cases/list-tags'
+import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
@@ -43,6 +44,7 @@ import { EditTransactionUseCase } from '@domain/transaction/application/use-case
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
+import { RegisterRefundUseCase } from '@domain/transaction/application/use-cases/register-refund'
 import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
 import { SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
@@ -67,6 +69,7 @@ import { AccountController } from '@infra/http/controllers/account.controller'
 import { CategoryController } from '@infra/http/controllers/category.controller'
 import { DebitCardController } from '@infra/http/controllers/debit-card.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
+import { RefundController } from '@infra/http/controllers/refund.controller'
 import { SessionController } from '@infra/http/controllers/session.controller'
 import { TagController } from '@infra/http/controllers/tag.controller'
 import { TransactionController } from '@infra/http/controllers/transaction.controller'
@@ -89,6 +92,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     CategoryController,
     TagController,
     TransactionController,
+    RefundController,
   ],
   providers: [
     {
@@ -330,13 +334,26 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         clock: Clock,
         invoicesRepository: InvoicesRepository,
         unitOfWork: UnitOfWork,
-      ) => new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork),
-      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, DebitCardsRepository, UsersRepository, Clock, InvoicesRepository, UnitOfWork],
+        refundsRepository: RefundsRepository,
+      ) =>
+        new EditTransactionUseCase(
+          transactionsRepository,
+          accountsRepository,
+          categoriesRepository,
+          debitCardsRepository,
+          usersRepository,
+          clock,
+          invoicesRepository,
+          unitOfWork,
+          refundsRepository,
+        ),
+      inject: [TransactionsRepository, AccountsRepository, CategoriesRepository, DebitCardsRepository, UsersRepository, Clock, InvoicesRepository, UnitOfWork, RefundsRepository],
     },
     {
       provide: DeleteTransactionUseCase,
-      useFactory: (transactionsRepository: TransactionsRepository) => new DeleteTransactionUseCase(transactionsRepository),
-      inject: [TransactionsRepository],
+      useFactory: (transactionsRepository: TransactionsRepository, refundsRepository: RefundsRepository, unitOfWork: UnitOfWork) =>
+        new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
+      inject: [TransactionsRepository, RefundsRepository, UnitOfWork],
     },
     {
       provide: SettleTransactionUseCase,
@@ -346,14 +363,31 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: RevertTransactionUseCase,
-      useFactory: (transactionsRepository: TransactionsRepository) => new RevertTransactionUseCase(transactionsRepository),
-      inject: [TransactionsRepository],
+      useFactory: (transactionsRepository: TransactionsRepository, refundsRepository: RefundsRepository) =>
+        new RevertTransactionUseCase(transactionsRepository, refundsRepository),
+      inject: [TransactionsRepository, RefundsRepository],
     },
     {
       provide: GetAccountBalanceUseCase,
-      useFactory: (transactionsRepository: TransactionsRepository, accountsRepository: AccountsRepository, usersRepository: UsersRepository, clock: Clock) =>
-        new GetAccountBalanceUseCase(transactionsRepository, accountsRepository, usersRepository, clock),
-      inject: [TransactionsRepository, AccountsRepository, UsersRepository, Clock],
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        accountsRepository: AccountsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+      ) => new GetAccountBalanceUseCase(transactionsRepository, refundsRepository, accountsRepository, usersRepository, clock),
+      inject: [TransactionsRepository, RefundsRepository, AccountsRepository, UsersRepository, Clock],
+    },
+    {
+      provide: RegisterRefundUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+      ) => new RegisterRefundUseCase(transactionsRepository, refundsRepository, usersRepository, clock, unitOfWork),
+      inject: [TransactionsRepository, RefundsRepository, UsersRepository, Clock, UnitOfWork],
     },
   ],
 })

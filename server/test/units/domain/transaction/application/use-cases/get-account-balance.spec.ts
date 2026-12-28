@@ -10,9 +10,11 @@ import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-ca
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
+import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -24,6 +26,7 @@ const accountId = new UniqueEntityID(ACCOUNT_ID)
 const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
+let refundsRepository: InMemoryRefundsRepository
 let accountsRepository: InMemoryAccountsRepository
 let usersRepository: InMemoryUsersRepository
 let clock: FakeClock
@@ -35,7 +38,8 @@ describe('Consultar saldo da conta', () => {
     accountsRepository = new InMemoryAccountsRepository()
     usersRepository = new InMemoryUsersRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
-    sut = new GetAccountBalanceUseCase(transactionsRepository, accountsRepository, usersRepository, clock)
+    refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    sut = new GetAccountBalanceUseCase(transactionsRepository, refundsRepository, accountsRepository, usersRepository, clock)
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId, initialBalance: Money.fromCents(100000) }, accountId))
@@ -81,6 +85,29 @@ describe('Consultar saldo da conta', () => {
     const result = await balanceInCents()
 
     expect(result.balance).toBe(100000 - 4590)
+  })
+
+  it('deve acrescer ao saldo e ao saldo projetado os estornos das despesas da conta (RN-0021)', async () => {
+    const expense = makeTransaction({ ownerId, accountId, amount: Money.fromCents(10000), status: TransactionStatus.Settled })
+
+    await transactionsRepository.create(expense)
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: expense.id, amount: Money.fromCents(6000) }))
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: expense.id, amount: Money.fromCents(1500) }))
+
+    const result = await balanceInCents()
+
+    expect(result).toEqual({ balance: 100000 - 10000 + 6000 + 1500, projectedBalance: 100000 - 10000 + 6000 + 1500 })
+  })
+
+  it('deve ignorar os estornos das despesas de outras contas (RN-0021, RN-0095)', async () => {
+    const otherAccountExpense = makeTransaction({ ownerId, accountId: new UniqueEntityID('account-2'), amount: Money.fromCents(10000) })
+
+    await transactionsRepository.create(otherAccountExpense)
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: otherAccountExpense.id, amount: Money.fromCents(6000) }))
+
+    const result = await balanceInCents()
+
+    expect(result.balance).toBe(100000)
   })
 
   it('deve deixar as "Previstas" fora do saldo e somá-las ao saldo projetado (RN-0050)', async () => {

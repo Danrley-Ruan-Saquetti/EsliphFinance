@@ -13,6 +13,7 @@ import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-ca
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { AccountController } from '@infra/http/controllers/account.controller'
@@ -41,7 +42,7 @@ describe('AccountController', () => {
       new ListAccountsUseCase(accountsRepository),
       new GetAccountUseCase(accountsRepository),
       new UpdateAccountUseCase(accountsRepository, accountGroupsRepository),
-      new GetAccountBalanceUseCase(transactionsRepository, accountsRepository, usersRepository, new FakeClock(new Date('2026-12-17T15:00:00Z'))),
+      new GetAccountBalanceUseCase(transactionsRepository, new InMemoryRefundsRepository(transactionsRepository), accountsRepository, usersRepository, new FakeClock(new Date('2026-12-17T15:00:00Z'))),
     )
 
     await accountGroupsRepository.create(makeAccountGroup({ ownerId: ownerA }, new UniqueEntityID('group-1')))

@@ -237,6 +237,30 @@ describe('AccountController (e2e)', () => {
       })
     })
 
+    it('GET /accounts/:accountId/balance acresce ao saldo os estornos das despesas da conta', async () => {
+      await request(app.getHttpServer()).patch('/me').set('authorization', `Bearer ${accessToken}`).send({ createPastTransactionsAsPlanned: false })
+
+      const account = await postAccount({ groupId: defaultGroupId, name: 'C6', icon: 'bank', color: '#222222', initialBalance: 10000 })
+      const category = await request(app.getHttpServer())
+        .post('/categories')
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ name: 'Compras', nature: 'expense', icon: 'cart', color: '#00aa00' })
+      const expense = await request(app.getHttpServer())
+        .post('/transactions')
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ accountId: account.body.account.id, categoryId: category.body.category.id, type: 'expense', amount: 4000, date: '2020-01-16' })
+
+      await request(app.getHttpServer())
+        .post(`/transactions/${expense.body.transaction.id}/refunds`)
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ amount: 1500, date: '2020-01-20' })
+
+      const response = await getBalance(account.body.account.id)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.balance).toEqual({ amountInCents: 7500, formatted: '75.00' })
+    })
+
     it('GET /accounts/:accountId/balance responde 422 para a conta de cartão', async () => {
       const account = await postAccount({ groupId: creditCardGroupId, name: 'Visa', icon: 'card', color: '#000000', limit: 500000, closingDay: 1, dueDay: 10 })
 

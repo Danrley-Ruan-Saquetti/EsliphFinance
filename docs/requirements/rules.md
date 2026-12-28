@@ -498,6 +498,12 @@ Decidida em 2026-12-17 na pergunta Q10 (LIPH-27). Estende a RN-0098 à edição 
 
 Decidida em 2026-12-17 na pergunta Q11 (LIPH-28).
 
+### RN-0215 — A **data** do _Estorno_ não pode ser anterior à **data** da _Transação_ estornada nem posterior à data atual.
+
+- **status:** active
+
+Decidida em 2026-12-28 pelo responsável pelo produto, fechando a DA-0013 (LIPH-79). A data atual é a do fuso do _Usuário_ (RN-0129), e a **data** igual à da _Transação_ estornada ou à atual é aceita. Como o _Estorno_ não tem data futura, todo _Estorno_ registrado compõe o **saldo** (RN-0021).
+
 ### RN-0099 — O _Estorno_ abate o total de despesas da **categoria** da _Transação_ estornada no período da sua **data**, não compondo o total de receitas.
 
 - **status:** active

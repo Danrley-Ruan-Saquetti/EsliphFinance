@@ -19,6 +19,7 @@ import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
@@ -45,14 +46,17 @@ describe('TransactionController', () => {
     const unitOfWork = new InMemoryUnitOfWork()
 
     transactionsRepository = new InMemoryTransactionsRepository()
+
+    const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+
     sut = new TransactionController(
       new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork),
       new GetTransactionUseCase(transactionsRepository),
       new ListTransactionsUseCase(transactionsRepository, accountsRepository),
-      new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork),
-      new DeleteTransactionUseCase(transactionsRepository),
+      new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, refundsRepository),
+      new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
       new SettleTransactionUseCase(transactionsRepository, usersRepository, clock),
-      new RevertTransactionUseCase(transactionsRepository),
+      new RevertTransactionUseCase(transactionsRepository, refundsRepository),
     )
 
     await usersRepository.create(makeUser({}, ownerA))

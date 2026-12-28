@@ -13,6 +13,7 @@ import { IncompatibleCategoryNatureError } from '@domain/category/application/us
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { EditTransactionRequest, EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { IncompatibleDebitCardError } from '@domain/transaction/application/use-cases/errors/incompatible-debit-card-error'
+import { RefundsExceedTransactionAmountError } from '@domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error'
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
@@ -22,12 +23,14 @@ import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeCategory } from '@tests/factories/make-category'
 import { makeDebitCard } from '@tests/factories/make-debit-card'
+import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -44,6 +47,7 @@ let categoriesRepository: InMemoryCategoriesRepository
 let debitCardsRepository: InMemoryDebitCardsRepository
 let usersRepository: InMemoryUsersRepository
 let invoicesRepository: InMemoryInvoicesRepository
+let refundsRepository: InMemoryRefundsRepository
 let clock: FakeClock
 let sut: EditTransactionUseCase
 
@@ -55,8 +59,19 @@ describe('Editar transação', () => {
     debitCardsRepository = new InMemoryDebitCardsRepository()
     usersRepository = new InMemoryUsersRepository()
     invoicesRepository = new InMemoryInvoicesRepository()
+    refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
     clock = new FakeClock(SAO_PAULO_NOON)
-    sut = new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, new InMemoryUnitOfWork())
+    sut = new EditTransactionUseCase(
+      transactionsRepository,
+      accountsRepository,
+      categoriesRepository,
+      debitCardsRepository,
+      usersRepository,
+      clock,
+      invoicesRepository,
+      new InMemoryUnitOfWork(),
+      refundsRepository,
+    )
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('account-1')))
@@ -157,6 +172,49 @@ describe('Editar transação', () => {
 
     expect(result.isRight()).toBe(true)
     expect(transactionsRepository.items[1].type).toBe(TransactionType.Income)
+  })
+
+  it('deve recusar a troca do tipo da transação que possui estornos, sem alterá-la (RN-0191)', async () => {
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: new UniqueEntityID('transaction-1'), amount: Money.fromCents(1000) }))
+
+    const result = await sut.execute(request({ type: TransactionType.Income, categoryId: 'income-category' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(TransactionTypeChangeNotAllowedError)
+    }
+    expect(storedTransaction().type).toBe(TransactionType.Expense)
+  })
+
+  it('deve aceitar o mesmo tipo informado de novo na transação que possui estornos (RN-0191)', async () => {
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: new UniqueEntityID('transaction-1'), amount: Money.fromCents(1000) }))
+
+    const result = await sut.execute(request({ type: TransactionType.Expense, description: 'Jantar' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().description).toBe('Jantar')
+  })
+
+  it('deve recusar o valor um centavo abaixo da soma dos estornos, sem alterar a transação (RN-0192)', async () => {
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: new UniqueEntityID('transaction-1'), amount: Money.fromCents(2000) }))
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: new UniqueEntityID('transaction-1'), amount: Money.fromCents(1000) }))
+
+    const result = await sut.execute(request({ amount: Money.fromCents(2999) }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(RefundsExceedTransactionAmountError)
+    }
+    expect(storedTransaction().amount.amountInCents).toBe(4590)
+  })
+
+  it('deve aceitar o valor igual à soma dos estornos (RN-0192)', async () => {
+    await refundsRepository.create(makeRefund({ ownerId, transactionId: new UniqueEntityID('transaction-1'), amount: Money.fromCents(3000) }))
+
+    const result = await sut.execute(request({ amount: Money.fromCents(3000) }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().amount.amountInCents).toBe(3000)
   })
 
   it('deve recusar a troca de tipo que deixa a categoria atual com natureza incompatível (RN-0042)', async () => {
