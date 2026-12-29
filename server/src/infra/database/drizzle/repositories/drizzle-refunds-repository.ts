@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, getTableColumns, gte, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gte, inArray, lte, sql } from 'drizzle-orm'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
@@ -62,12 +62,12 @@ export class DrizzleRefundsRepository extends RefundsRepository {
     return Money.fromCents(totals.refunded)
   }
 
-  async sumAmountsByAccountId(accountId: string): Promise<Money> {
+  async sumAmountsByAccountIds(accountIds: string[]): Promise<Money> {
     const [totals] = await this.txHost.tx
       .select({ refunded: refundedAmount })
       .from(refunds)
       .innerJoin(transactions, eq(transactions.id, refunds.transactionId))
-      .where(eq(transactions.accountId, accountId))
+      .where(inArray(transactions.accountId, accountIds))
 
     return Money.fromCents(totals.refunded)
   }

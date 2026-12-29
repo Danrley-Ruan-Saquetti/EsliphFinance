@@ -246,7 +246,7 @@ describe('Listar faturas', () => {
     }
 
     async function paidFromChecking(): Promise<number> {
-      const paid = await invoicePaymentsRepository.sumAmountsByAccountId('checking')
+      const paid = await invoicePaymentsRepository.sumAmountsByAccountIds(['checking'])
 
       return paid.amountInCents
     }

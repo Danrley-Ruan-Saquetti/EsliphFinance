@@ -32,6 +32,7 @@ import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-c
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
+import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import { GoalsRepository } from '@domain/goal/application/repositories/goals-repository'
 import { GoalProgressCalculator } from '@domain/goal/application/services/goal-progress-calculator'
@@ -65,6 +66,7 @@ import { DeleteBalanceAdjustmentUseCase } from '@domain/transaction/application/
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/edit-balance-adjustment'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
+import { EndAccountRecurrencesUseCase } from '@domain/transaction/application/use-cases/end-account-recurrences'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
@@ -601,6 +603,18 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       ],
     },
     {
+      provide: EndAccountRecurrencesUseCase,
+      useFactory: (
+        recurrencesRepository: RecurrencesRepository,
+        transactionsRepository: TransactionsRepository,
+        accountsRepository: AccountsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+      ) => new EndAccountRecurrencesUseCase(recurrencesRepository, transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork),
+      inject: [RecurrencesRepository, TransactionsRepository, AccountsRepository, UsersRepository, Clock, UnitOfWork],
+    },
+    {
       provide: RegisterBalanceAdjustmentUseCase,
       useFactory: (
         balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
@@ -832,6 +846,23 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         clock: Clock,
       ) => new GetMonthlyTotalsUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
       inject: [TransactionsRepository, RefundsRepository, RecurrencesRepository, UsersRepository, Clock],
+    },
+    {
+      provide: GetConsolidatedBalanceUseCase,
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+        invoicePaymentsRepository: InvoicePaymentsRepository,
+      ) =>
+        new GetConsolidatedBalanceUseCase(accountsRepository, {
+          transactionsRepository,
+          refundsRepository,
+          balanceAdjustmentsRepository,
+          invoicePaymentsRepository,
+        }),
+      inject: [AccountsRepository, TransactionsRepository, RefundsRepository, BalanceAdjustmentsRepository, InvoicePaymentsRepository],
     },
   ],
 })

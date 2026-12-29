@@ -1,6 +1,6 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RF-0017 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0059 · RN-0060 · RN-0061 · RN-0062 · RN-0063 · RN-0064 · RN-0065 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0132 · RN-0133 · RN-0134 · RN-0135 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0194 · RN-0197 · RN-0198 · RN-0199 · RN-0200 · RN-0204 · RN-0205 · RN-0215
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RF-0017 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0059 · RN-0060 · RN-0061 · RN-0062 · RN-0063 · RN-0064 · RN-0065 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0110 · RN-0111 · RN-0112 · RN-0113 · RN-0114 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0132 · RN-0133 · RN-0134 · RN-0135 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0194 · RN-0197 · RN-0198 · RN-0199 · RN-0200 · RN-0204 · RN-0205 · RN-0215
 
 A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", o parcelamento, a _Repetição_ "Padrão" com as suas _Ocorrências_, o registro de _Estornos_ da "Despesa", o **ajuste de saldo** da _Conta_, e o **saldo** e o **saldo projetado** que saem deles.
 
@@ -154,12 +154,44 @@ As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 | [Listagem](#listagem) | aparece no intervalo, marcada como calculada |
 | [Saldo projetado](#saldo-da-conta) | soma até o fim do mês corrente (RN-0205); o saldo não muda (RN-0050) |
 | [Valor total e detalhe da _Fatura_](invoice.md#valor-total) | entra na _Fatura_ gravada cujo período contém a data (RN-0053); não abre _Fatura_ (DA-0020) |
-| [Receitas e despesas do mês](dashboard.md#receitas-e-despesas-do-mês) | soma ao previsto do mês da data (RN-0142) |
+| [Receitas e despesas do mês](dashboard.md#receitas-e-despesas-do-mês) | soma ao previsto do mês da data (RN-0142); a de _Transferência_ não soma (RN-0047) |
 | Exclusão e troca da conta vinculada do _Cartão de Débito_ | bloqueia as duas (RN-0103, RN-0212) |
 | [Exclusão da _Conta_](account.md#exclusão-da-conta) | bloqueia (RN-0024) |
 | Exclusão da _Tag_ | a _Tag_ sai da série (RN-0115) |
 
 A recusa da DA-0014 mora em `validateRecurrenceStart`. O cálculo já funciona com a data fora da frequência, então aceitar essa data é remover a verificação.
+
+## Encerramento das repetições da Conta
+
+`PATCH /accounts/:accountId/end-recurrences` encerra de uma vez todas as repetições vinculadas à _Conta_ (RN-0110) e responde `204`. É uma **ação de risco** (RN-0113): o corpo precisa trazer `{ "confirmed": true }`, ou nada é lido nem gravado (RN-0114). Ver [Segurança](../security.md#o-que-exige-confirmação-ação-de-risco).
+
+O `EndAccountRecurrencesUseCase` usa a data atual do fuso do _Usuário_ (RN-0129) e faz as duas gravações na mesma `UnitOfWork` (RNF-0008):
+
+| O que | Efeito |
+| ----- | ------ |
+| Repetição "Padrão" sem **data final** ou com **data final** futura | a **data final** passa a ser a data atual (RN-0111) |
+| Repetição "Padrão" que já terminou | nada: trazer a **data final** para hoje criaria _Ocorrências_ novas |
+| Repetição "Padrão" que ainda não começou | a **data final** passa a ser a data atual, anterior à inicial, e a série fica sem _Ocorrências_ (RN-0111) |
+| Parcela "Prevista" com **data** posterior à atual | é excluída, com os vínculos com _Tags_ (RN-0112) |
+| Parcela "Efetivada", ou "Prevista" com **data** de hoje ou passada | permanece (RN-0112) |
+| Transação futura que não é parcela, inclusive a marcada com a repetição "Padrão" | permanece, de forma provisória (DA-0032) |
+
+A repetição "Padrão" está vinculada às _Contas_ que a série guarda, e a parcela, às dela mesma. Na _Transferência_ valem as duas pontas: encerrar as repetições da conta de destino encerra também a série que sai de outra _Conta_. Se uma parcela foi movida para outra _Conta_, encerrar as repetições da original não a alcança.
+
+As parcelas que ficam mantêm o número e o total. Na _Conta_ de cartão, a _Fatura_ das parcelas excluídas continua gravada, sem elas no **valor total**, como na [exclusão](#exclusão) de uma _Transação_.
+
+O encerramento retira impedimentos do [arquivamento da _Conta_](account.md#arquivamento-da-conta), que são a repetição ainda ativa e as parcelas futuras (RN-0109), mas nem sempre basta para arquivá-la. A série encerrada continua com as _Ocorrências_ não gravadas até a data atual, que contam como "Previstas" (RN-0204), e as "Previstas" que permanecem também impedem.
+
+A _Conta_ é lida com `FOR NO KEY UPDATE`, a mesma trava da criação e da _Transferência_: uma repetição criada ao mesmo tempo ou confirma antes, e é encerrada, ou espera e fica depois da operação. Ver [Persistência](../persistence.md#transação-entre-repositórios).
+
+Como a série pode terminar antes de começar, a recusa da **data final** anterior à da _Transação_ vale só na criação, em `createRecurrence`, e não em `Recurrence.create`, que também reconstrói a série lida do banco.
+
+| Situação | Resposta |
+| -------- | -------- |
+| `confirmed` ausente ou `false` | `422 RISKY_ACTION_NOT_CONFIRMED` (RN-0114) |
+| `confirmed` que não é booleano, ou `accountId` que não é UUID | `422 VALIDATION_FAILED` |
+| _Conta_ inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| _Conta_ sem repetições, ou já encerradas | `204`, sem alterar nada |
 
 ## Tags
 
@@ -264,6 +296,8 @@ As restrições de quem tem _Estornos_ só leem a soma deles quando a requisiç�
 
 `DELETE /transactions/:transactionId` apaga a linha da tabela, junto com os _Estornos_ dela, e responde `204` (RN-0101). A de outro usuário responde `404`, como a inexistente. As duas remoções são gravadas na mesma `UnitOfWork`, e a chave estrangeira de `refunds` não tem `ON DELETE CASCADE`: a remoção é do caso de uso, não do banco, para que a regra fique visível no domínio e testada no unitário.
 
+A primeira leitura é `TransactionsRepository.findByIdForUpdate`, dentro da `UnitOfWork`. A exclusão trava a _Transação_ antes de apagar os _Estornos_ e os vínculos com _Tags_, na mesma ordem do [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta): se os dois alcançam a mesma parcela, um espera o outro, e a exclusão que chega depois responde `404`.
+
 ## Estornos
 
 `POST /transactions/:transactionId/refunds` recebe `amount` e `date` e responde `201 { refund }` (RF-0016, RN-0096). O _Estorno_ é a entidade `Refund`, deste contexto, com o dono, a _Transação_ estornada, o **valor** (`Money`, maior que zero) e a **data** (`LocalDate`, RN-0128). Ele não guarda a _Conta_: ela é sempre a da _Transação_ estornada (RN-0095), inclusive depois de uma edição que troque a _Conta_ da despesa.
@@ -305,13 +339,15 @@ A _Conta_ de cartão responde erro, e não `balance: null`, porque a rota existe
 
 A soma é feita no banco, numa consulta só: a porta `TransactionsRepository.sumSignedAmountsByAccountId(accountId, plannedUntil)` devolve `{ settled, plannedUntil }`, as somas assinadas das "Efetivadas" e das "Previstas" até a data, sobre as _Transações_ em que a _Conta_ é `account_id` ou `destination_account_id`. O sinal é o de `signedAmountFor`: positivo na "Receita" e na _Transferência_ em que a _Conta_ é o destino, negativo no resto. O Drizzle usa `sum(...) filter (where ...)` sobre a expressão `case` do sinal, e o in-memory percorre a lista com `signedAmountFor`. Carregar as _Transações_ para somar na aplicação custaria uma linha transferida por lançamento, a cada consulta de saldo.
 
-Os _Estornos_ entram por uma segunda consulta, `RefundsRepository.sumAmountsByAccountId(accountId)`, que soma os _Estornos_ das _Transações_ da _Conta_ por um `join` com `transactions`. Como só a "Despesa" "Efetivada" recebe _Estorno_ e a reversão dela fica bloqueada (RN-0190), todo _Estorno_ somado é de uma despesa que já está no `balance`. Os **ajustes de saldo** entram por uma terceira, `BalanceAdjustmentsRepository.sumAmountsByAccountId(accountId)`. Os **pagamentos** de _Fatura_ debitados na _Conta_ saem por uma quarta, `InvoicePaymentsRepository.sumAmountsByAccountId(accountId)`, e todos já diminuem o `balance`, porque o **pagamento** não tem data futura (DA-0019); ver [Faturas](invoice.md#pagamento). O `projectedBalance` parte do `balance` e herda os três.
+Os _Estornos_ entram por uma segunda consulta, `RefundsRepository.sumAmountsByAccountIds(accountIds)`, que soma os _Estornos_ das _Transações_ da _Conta_ por um `join` com `transactions`. Como só a "Despesa" "Efetivada" recebe _Estorno_ e a reversão dela fica bloqueada (RN-0190), todo _Estorno_ somado é de uma despesa que já está no `balance`. Os **ajustes de saldo** entram por uma terceira, `BalanceAdjustmentsRepository.sumAmountsByAccountIds(accountIds)`. Os **pagamentos** de _Fatura_ debitados na _Conta_ saem por uma quarta, `InvoicePaymentsRepository.sumAmountsByAccountIds(accountIds)`, e todos já diminuem o `balance`, porque o **pagamento** não tem data futura (DA-0019); ver [Faturas](invoice.md#pagamento). O `projectedBalance` parte do `balance` e herda os três.
 
 As _Ocorrências_ não gravadas entram só no `projectedBalance`, por uma quinta consulta, `RecurrencesRepository.findManyStandard`, que traz as séries da _Conta_ iniciadas até o fim do mês corrente. `Recurrence.sumOccurrencesFor` conta as datas de cada série por divisão, com `countOccurrenceDates`, e multiplica pelo valor com sinal: o custo não cresce com o tempo desde o início da série. A _Ocorrência_ com data passada também entra, porque continua "Prevista" até ser efetivada.
 
 O cálculo do que está gravado fica na função `calculateAccountBalance`, chamada pela consulta do saldo e pelo registro do **ajuste de saldo**. O ajuste é a diferença para o saldo que a consulta mostra, então os dois precisam do mesmo cálculo. As parcelas do `balance` são somadas em `composeBalance`, função interna do mesmo arquivo: uma parcela nova entra ali e vale para ambos. As _Ocorrências_ ficam fora de `calculateAccountBalance` porque não alteram o `balance`, que é a base do ajuste.
 
-O progresso da _Meta_ precisa só do `balance`, sem data nenhuma. `calculateSettledBalance`, no mesmo arquivo, o devolve a partir de `TransactionsRepository.sumSettledAmountsByAccountId(accountId)`. A composição com os _Estornos_, os ajustes e os **pagamentos** passa pela mesma `composeBalance`, então uma parcela nova do saldo vale também para as _Metas_. Ver [Metas](goal.md#progresso).
+O progresso da _Meta_ e o **saldo consolidado** do painel precisam só do `balance`, sem data nenhuma. `calculateSettledBalance`, no mesmo arquivo, o devolve a partir de `TransactionsRepository.sumSettledAmountsByAccountIds(accountIds)`. A composição com os _Estornos_, os ajustes e os **pagamentos** passa pela mesma `composeBalance`, então uma parcela nova do saldo vale também para os dois. Ver [Metas](goal.md#progresso) e [Painel](dashboard.md#saldo-consolidado).
+
+As quatro somas recebem uma lista de _Contas_ e devolvem um total só. O saldo de uma _Conta_ passa a lista com ela, e o **saldo consolidado** passa todas as que entram na soma. A _Transferência_ entre duas _Contas_ da lista entra com os dois sinais e se anula; a que tem só uma ponta na lista conta só essa ponta. No Drizzle, por isso, o sinal é a entrada menos a saída, cada uma no seu `case`.
 
 ## Ajuste de saldo
 
@@ -373,9 +409,9 @@ A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` 
 
 ## O que ainda não existe
 
-- A edição, a exclusão (RN-0066, RN-0067) e a efetivação de uma _Ocorrência_ da repetição "Padrão", que a gravam (RN-0063). Por enquanto a série criada não pode ser alterada nem encerrada: excluir a _Transação_ marcada não encerra as _Ocorrências_, e o _Cartão de Débito_ que a série usa não pode ser excluído, só arquivado.
+- A edição, a exclusão (RN-0066, RN-0067) e a efetivação de uma _Ocorrência_ da repetição "Padrão", que a gravam (RN-0063). Por enquanto a série criada não pode ser alterada, e só termina antes da **data final** pelo [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta): excluir a _Transação_ marcada não encerra as _Ocorrências_, e o _Cartão de Débito_ que a série usa não pode ser excluído, só arquivado.
 - Os **anexos** (RN-0051).
-- A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067), a antecipação (RN-0068) e o encerramento das repetições da _Conta_ (RN-0110).
+- A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067) e a antecipação (RN-0068).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
 - A consulta e a listagem dos **ajustes de saldo**: o `id` só sai na resposta do registro e da edição.

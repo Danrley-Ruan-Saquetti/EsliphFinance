@@ -313,7 +313,7 @@ O caso de uso que grava uma tabela só não precisa da porta.
 
 ## 9. Quando a operação é uma ação de risco
 
-Se a RN diz que a operação é uma **ação de risco** (RN-0114), o caso de uso estende `RiskyAction` em vez de implementar `UseCase`, e a operação vai em `executeConfirmed`. No encerramento das repetições de uma _Conta_ (RN-0113), a forma é esta, reduzida ao essencial:
+Se a RN diz que a operação é uma **ação de risco** (RN-0114), o caso de uso estende `RiskyAction` em vez de implementar `UseCase`, e a operação vai em `executeConfirmed`. No encerramento das repetições de uma _Conta_ (RN-0113), a forma é esta, reduzida ao essencial (o caso de uso real também calcula a data atual, exclui as parcelas e grava numa `UnitOfWork`):
 
 ```ts
 export class EndAccountRecurrencesUseCase extends RiskyAction<EndAccountRecurrencesRequest, ResourceNotFoundError, null> {

@@ -19,14 +19,14 @@ export class DeleteTransactionUseCase implements UseCase<DeleteTransactionReques
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  async execute({ transactionId, ownerId }: DeleteTransactionRequest): Promise<DeleteTransactionResponse> {
-    const transaction = await this.transactionsRepository.findById(transactionId)
-
-    if (!transaction || !transaction.isOwnedBy(ownerId)) {
-      return left(new ResourceNotFoundError('Transação não encontrada'))
-    }
-
+  execute({ transactionId, ownerId }: DeleteTransactionRequest): Promise<DeleteTransactionResponse> {
     return this.unitOfWork.run(async () => {
+      const transaction = await this.transactionsRepository.findByIdForUpdate(transactionId)
+
+      if (!transaction || !transaction.isOwnedBy(ownerId)) {
+        return left(new ResourceNotFoundError('Transação não encontrada'))
+      }
+
       await this.refundsRepository.deleteManyByTransactionId(transactionId)
       await this.transactionsRepository.delete(transaction)
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, getTableColumns, gt, gte, inArray, lte, or, SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gt, gte, inArray, isNotNull, lte, or, SQL, sql } from 'drizzle-orm'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
@@ -20,8 +20,15 @@ function involvesAccount(accountId: string): SQL | undefined {
   return or(eq(transactions.accountId, accountId), eq(transactions.destinationAccountId, accountId))
 }
 
-function signedAmountFor(accountId: string): SQL {
-  return sql`case when ${transactions.type} = 'income' or ${transactions.destinationAccountId} = ${accountId} then ${transactions.amount} else -${transactions.amount} end`
+function involvesAnyAccount(accountIds: string[]): SQL | undefined {
+  return or(inArray(transactions.accountId, accountIds), inArray(transactions.destinationAccountId, accountIds))
+}
+
+function signedAmountFor(accountIds: string[]): SQL {
+  const inflow = sql`case when ${transactions.type} = 'income' or ${inArray(transactions.destinationAccountId, accountIds)} then ${transactions.amount} else 0 end`
+  const outflow = sql`case when ${transactions.type} <> 'income' and ${inArray(transactions.accountId, accountIds)} then ${transactions.amount} else 0 end`
+
+  return sql`${inflow} - ${outflow}`
 }
 
 function sumAmountsWhere(type: TransactionRecord['type'], status: TransactionRecord['status']): SQL<number> {
@@ -51,6 +58,30 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
   async delete(transaction: Transaction): Promise<void> {
     await this.txHost.tx.delete(transactionTags).where(eq(transactionTags.transactionId, transaction.id.toString()))
     await this.txHost.tx.delete(transactions).where(eq(transactions.id, transaction.id.toString()))
+  }
+
+  async deletePlannedInstallmentsByAccountIdAfter(accountId: string, date: LocalDate): Promise<void> {
+    const records = await this.txHost.tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(
+        and(
+          involvesAccount(accountId),
+          isNotNull(transactions.installmentNumber),
+          eq(transactions.status, TransactionStatus.Planned),
+          gt(transactions.date, date.toString()),
+        ),
+      )
+      .for('update')
+
+    if (records.length === 0) {
+      return
+    }
+
+    const ids = records.map(record => record.id)
+
+    await this.txHost.tx.delete(transactionTags).where(inArray(transactionTags.transactionId, ids))
+    await this.txHost.tx.delete(transactions).where(inArray(transactions.id, ids))
   }
 
   async findById(id: string): Promise<Transaction | null> {
@@ -124,7 +155,7 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
   }
 
   async sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {
-    const signedAmount = signedAmountFor(accountId)
+    const signedAmount = signedAmountFor([accountId])
 
     const [totals] = await this.txHost.tx
       .select({
@@ -154,11 +185,11 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     }
   }
 
-  async sumSettledAmountsByAccountId(accountId: string): Promise<Money> {
+  async sumSettledAmountsByAccountIds(accountIds: string[]): Promise<Money> {
     const [totals] = await this.txHost.tx
-      .select({ settled: sql<number>`coalesce(sum(${signedAmountFor(accountId)}), 0)::bigint`.mapWith(Number) })
+      .select({ settled: sql<number>`coalesce(sum(${signedAmountFor(accountIds)}), 0)::bigint`.mapWith(Number) })
       .from(transactions)
-      .where(and(involvesAccount(accountId), eq(transactions.status, TransactionStatus.Settled)))
+      .where(and(involvesAnyAccount(accountIds), eq(transactions.status, TransactionStatus.Settled)))
 
     return Money.fromCents(totals.settled)
   }

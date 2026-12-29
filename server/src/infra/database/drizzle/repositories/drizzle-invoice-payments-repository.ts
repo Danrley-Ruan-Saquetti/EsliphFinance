@@ -90,8 +90,8 @@ export class DrizzleInvoicePaymentsRepository extends InvoicePaymentsRepository 
     return new Map(records.map(({ invoiceId, paid }) => [invoiceId, Money.fromCents(paid)]))
   }
 
-  async sumAmountsByAccountId(accountId: string): Promise<Money> {
-    const [totals] = await this.txHost.tx.select({ paid: paidAmount }).from(invoicePayments).where(eq(invoicePayments.accountId, accountId))
+  async sumAmountsByAccountIds(accountIds: string[]): Promise<Money> {
+    const [totals] = await this.txHost.tx.select({ paid: paidAmount }).from(invoicePayments).where(inArray(invoicePayments.accountId, accountIds))
 
     return Money.fromCents(totals.paid)
   }

@@ -55,6 +55,16 @@ describe('DrizzleRecurrenceMapper', () => {
     expect(restored).toEqual(recurrence)
   })
 
+  it('deve ler do banco a repetição encerrada antes da sua data inicial (RN-0111)', () => {
+    const recurrence = makeStandardRecurrence({ startDate: LocalDate.parse('2027-01-10') })
+
+    recurrence.endOn(LocalDate.parse('2026-12-17'))
+
+    const restored = DrizzleRecurrenceMapper.toDomain(DrizzleRecurrenceMapper.toPersistence(recurrence) as RecurrenceRecord)
+
+    expect(restored.series?.endDate).toEqual(LocalDate.parse('2026-12-17'))
+  })
+
   it('deve converter nos dois sentidos a repetição "Padrão" da transferência, sem data final nem descrição (RN-0043, RN-0044)', () => {
     const recurrence = makeStandardRecurrence({
       type: TransactionType.Transfer,

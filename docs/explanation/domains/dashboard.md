@@ -1,8 +1,22 @@
 # Painel
 
-> **Cobre** `server/src/domain/dashboard` · **Requisitos** RF-0014 · RN-0010 · RN-0011 · RN-0047 · RN-0099 · RN-0129 · RN-0134 · RN-0142 · RN-0204 · **Decisões** ADR-0012 · ADR-0018
+> **Cobre** `server/src/domain/dashboard` · **Requisitos** RF-0014 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0025 · RN-0047 · RN-0050 · RN-0077 · RN-0078 · RN-0099 · RN-0129 · RN-0134 · RN-0142 · RN-0204 · **Decisões** ADR-0012 · ADR-0018
 
-O painel junta indicadores calculados sobre os registros dos outros contextos. Ele não tem entidade nem tabela: cada indicador é um caso de uso de leitura, com a sua rota em `/dashboard`. Hoje existe um, o de receitas e despesas do mês.
+O painel junta indicadores calculados sobre os registros dos outros contextos. Ele não tem entidade nem tabela: cada indicador é um caso de uso de leitura, com a sua rota em `/dashboard`. Hoje existem dois: o **saldo consolidado** e o de receitas e despesas do mês.
+
+## Saldo consolidado
+
+`GET /dashboard/consolidated-balance` devolve quanto o _Usuário_ tem hoje (RN-0078). `GetConsolidatedBalanceUseCase` soma os **saldos** das _Contas_ "Padrão" não arquivadas (RN-0077):
+
+- **_Conta_ de cartão.** Fica fora, porque não tem **saldo** (RN-0022). O que se deve no cartão só diminui o consolidado quando a _Fatura_ é paga por uma _Conta_ somada.
+- **_Conta_ arquivada.** Fica fora, mesmo que o **saldo** dela não seja zero. Na _Transferência_ entre ela e uma _Conta_ somada, conta só o lado da _Conta_ somada.
+- **"Previstas".** Ficam fora, como no **saldo** de cada _Conta_ (RN-0050).
+
+Quem não tem nenhuma _Conta_ que entre na soma recebe zero.
+
+O cálculo é o `calculateSettledBalance` do contexto de transações, o mesmo do progresso da _Meta_, chamado uma vez com todas as _Contas_ da soma. Ele compõe as mesmas parcelas que o `balance` de `GET /accounts/:accountId/balance`, então o consolidado é igual à soma dos **saldos** que o app mostra. Ver [Saldo da Conta](transaction.md#saldo-da-conta).
+
+São cinco consultas, qualquer que seja o número de _Contas_: a lista das _Contas_ e uma soma para cada parcela do **saldo**. Chamar o cálculo uma vez por _Conta_ custaria quatro consultas para cada uma. Nenhuma medição foi feita.
 
 ## Receitas e despesas do mês
 
@@ -17,6 +31,7 @@ O que decide o mês é a **data** de cada lançamento, do primeiro ao último di
 
 - **_Ocorrência_ não gravada.** Ela é "Prevista" em todas as regras (RN-0204), e por isso entra no previsto, mesmo num mês passado. A _Transação_ que deu origem à _Repetição_ está gravada e não é contada de novo.
 - **_Estorno_.** Abate as despesas no mês da **data** dele, que pode ser outro que o da compra, e nunca entra em receitas (RN-0099). Só a despesa "Efetivada" tem _Estorno_, então ele sai do efetivado. O mês que só tem o _Estorno_ de uma compra anterior fica com o total de despesas negativo.
+- **_Conta_ arquivada.** Os lançamentos dela continuam nos totais, porque o arquivamento preserva o histórico (RN-0025). É o contrário do **saldo consolidado**, que a deixa fora (RN-0077).
 - **_Transferência_ e ajuste de saldo.** Ficam fora (RN-0047, RN-0134). A _Transferência_ não é "Receita" nem "Despesa", e o **ajuste de saldo** mora em outra tabela, que o caso de uso não lê.
 
 ## O mês selecionado
@@ -27,12 +42,11 @@ Com o mês informado, o fuso não muda nada: a **data** do lançamento é de cal
 
 ## Onde a soma acontece
 
-As _Transações_ e os _Estornos_ são somados no banco, por `TransactionsRepository.sumIncomeAndExpensesByOwnerId` e `RefundsRepository.sumAmountsByOwnerId`, e o caso de uso não carrega os lançamentos do mês. As _Ocorrências_ não estão no banco (ADR-0018): o caso de uso as calcula a partir das _Repetições_ e soma o resultado ao previsto.
+Nas receitas e despesas do mês, as _Transações_ e os _Estornos_ são somados no banco, por `TransactionsRepository.sumIncomeAndExpensesByOwnerId` e `RefundsRepository.sumAmountsByOwnerId`, e o caso de uso não carrega os lançamentos do mês. As _Ocorrências_ não estão no banco (ADR-0018): o caso de uso as calcula a partir das _Repetições_ e soma o resultado ao previsto.
 
 As somas ficam nas portas do contexto de transações, que é o dono das tabelas. O painel não tem porta própria.
 
 ## O que ainda não existe
 
-- O **saldo consolidado** (RN-0077, RN-0078).
 - Os gastos por _Categoria_ (RN-0143).
 - A evolução mensal (RN-0144).

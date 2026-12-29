@@ -147,6 +147,14 @@ describe('Consultar receitas e despesas do mês', () => {
     expect(totals).toEqual(NO_TOTALS)
   })
 
+  it('deve manter nos totais os lançamentos da conta arquivada (RN-0025, RN-0142)', async () => {
+    const archivedAccount = makeAccount({ ownerId, archivedAt: SAO_PAULO_NOON })
+
+    await transactionsRepository.create(makeTransaction({ ownerId, accountId: archivedAccount.id, amount: Money.fromCents(4590) }))
+
+    expect(await totalsInCents(DECEMBER)).toEqual({ ...NO_TOTALS, settledExpenses: 4590 })
+  })
+
   it('deve abater o estorno das despesas efetivadas, sem o somar às receitas (RN-0099)', async () => {
     await addTransaction(TransactionType.Expense, TransactionStatus.Settled, 10000)
     await addRefund(6000, '2026-12-12')

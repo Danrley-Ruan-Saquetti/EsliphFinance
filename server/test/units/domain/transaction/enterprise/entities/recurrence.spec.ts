@@ -60,10 +60,9 @@ describe('Recurrence', () => {
     expect(() => Recurrence.create({ ownerId, type: RecurrenceType.Installments, installmentCount: 2, series })).toThrow(InvariantError)
   })
 
-  it('deve recusar a data final anterior à data da transação e aceitar a do mesmo dia (RN-0062)', () => {
+  it('deve ficar sem ocorrências quando a data final é a própria data da transação (RN-0062)', () => {
     const startDate = LocalDate.parse('2026-12-10')
 
-    expect(() => makeStandardRecurrence({ startDate, endDate: LocalDate.parse('2026-12-09') })).toThrow(InvariantError)
     expect(makeStandardRecurrence({ startDate, endDate: startDate }).listOccurrences({ to: LocalDate.parse('2027-12-31') })).toEqual([])
   })
 
@@ -143,6 +142,43 @@ describe('Recurrence', () => {
 
     expect(recurrence.sumOccurrencesFor(accountId, { to: until }).amountInCents).toBe(-2000)
     expect(recurrence.sumOccurrencesFor(destinationAccountId, { to: until }).amountInCents).toBe(2000)
+  })
+
+  describe('endOn', () => {
+    const today = LocalDate.parse('2026-12-17')
+
+    it.each([
+      ['sem data final', null, '2026-12-17'],
+      ['com data final futura', '2027-06-10', '2026-12-17'],
+      ['com data final no próprio dia', '2026-12-17', '2026-12-17'],
+      ['já encerrada, que não é reaberta', '2026-12-16', '2026-12-16'],
+    ])('deve fixar a data final da repetição %s (RN-0111)', (_, endDate, expected) => {
+      const recurrence = makeStandardRecurrence({ endDate: endDate === null ? null : LocalDate.parse(endDate) })
+
+      recurrence.endOn(today)
+
+      expect(recurrence.series?.endDate?.toString()).toBe(expected)
+    })
+
+    it('deve deixar sem ocorrências a repetição encerrada antes da sua data inicial (RN-0111)', () => {
+      const to = LocalDate.parse('2028-12-31')
+      const accountId = new UniqueEntityID('account-1')
+      const recurrence = makeStandardRecurrence({ startDate: LocalDate.parse('2027-01-10'), type: TransactionType.Income, accountId })
+
+      recurrence.endOn(today)
+
+      expect(recurrence.series?.endDate).toEqual(today)
+      expect(recurrence.listOccurrences({ to })).toEqual([])
+      expect(recurrence.sumOccurrencesFor(accountId, { to }).amountInCents).toBe(0)
+    })
+
+    it('deve manter sem data final a repetição do tipo "Parcelas" (RN-0060)', () => {
+      const recurrence = createInstallments(2)
+
+      recurrence.endOn(today)
+
+      expect(recurrence.series).toBeNull()
+    })
   })
 
   it('deve recusar a divisão em parcelas da repetição do tipo "Padrão" (RN-0060)', () => {

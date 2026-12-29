@@ -28,6 +28,7 @@ export abstract class TransactionsRepository {
   abstract create(transaction: Transaction): Promise<void>
   abstract save(transaction: Transaction): Promise<void>
   abstract delete(transaction: Transaction): Promise<void>
+  abstract deletePlannedInstallmentsByAccountIdAfter(accountId: string, date: LocalDate): Promise<void>
   abstract findById(id: string): Promise<Transaction | null>
   abstract findByIdForUpdate(id: string): Promise<Transaction | null>
   abstract findMany(filter: TransactionsListFilter): Promise<Transaction[]>
@@ -39,5 +40,5 @@ export abstract class TransactionsRepository {
   abstract removeTagFromAll(tagId: string): Promise<void>
   abstract sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals>
   abstract sumIncomeAndExpensesByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<IncomeAndExpenseTotals>
-  abstract sumSettledAmountsByAccountId(accountId: string): Promise<Money>
+  abstract sumSettledAmountsByAccountIds(accountIds: string[]): Promise<Money>
 }

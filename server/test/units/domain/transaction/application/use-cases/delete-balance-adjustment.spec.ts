@@ -28,7 +28,7 @@ describe('Excluir ajuste de saldo', () => {
 
     const result = await sut.execute({ balanceAdjustmentId: ADJUSTMENT_ID, ownerId: OWNER_ID })
 
-    const adjusted = await balanceAdjustmentsRepository.sumAmountsByAccountId('account-1')
+    const adjusted = await balanceAdjustmentsRepository.sumAmountsByAccountIds(['account-1'])
 
     expect(result.isRight()).toBe(true)
     expect(adjusted.amountInCents).toBe(-300)

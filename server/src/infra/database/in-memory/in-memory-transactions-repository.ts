@@ -36,6 +36,16 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve()
   }
 
+  async deletePlannedInstallmentsByAccountIdAfter(accountId: string, date: LocalDate): Promise<void> {
+    const plannedInstallments = this.items.filter(
+      transaction => transaction.installment !== null && transaction.status === TransactionStatus.Planned && transaction.involvesAccount(accountId),
+    )
+
+    for (const installment of plannedInstallments.filter(transaction => transaction.date.isAfter(date))) {
+      await this.delete(installment)
+    }
+  }
+
   findById(id: string): Promise<Transaction | null> {
     return Promise.resolve(this.items.find(transaction => transaction.id.toString() === id) ?? null)
   }
@@ -126,13 +136,16 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     }
   }
 
-  sumSettledAmountsByAccountId(accountId: string): Promise<Money> {
-    const accountEntityId = new UniqueEntityID(accountId)
-    const settledTransactions = this.items.filter(transaction => transaction.involvesAccount(accountId) && transaction.status === TransactionStatus.Settled)
+  sumSettledAmountsByAccountIds(accountIds: string[]): Promise<Money> {
+    const settledTransactions = this.items.filter(transaction => transaction.status === TransactionStatus.Settled)
 
-    const settled = settledTransactions.reduce((sum, transaction) => sum.add(transaction.signedAmountFor(accountEntityId)), Money.zero())
+    const signedAmounts = accountIds.flatMap(accountId =>
+      settledTransactions
+        .filter(transaction => transaction.involvesAccount(accountId))
+        .map(transaction => transaction.signedAmountFor(new UniqueEntityID(accountId))),
+    )
 
-    return Promise.resolve(settled)
+    return Promise.resolve(signedAmounts.reduce((sum, signedAmount) => sum.add(signedAmount), Money.zero()))
   }
 }
 
