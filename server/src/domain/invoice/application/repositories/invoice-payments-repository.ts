@@ -10,5 +10,5 @@ export abstract class InvoicePaymentsRepository {
   abstract findManyByInvoiceId(invoiceId: string): Promise<InvoicePayment[]>
   abstract findInvoiceReferenceDatesAfter(creditCardAccountId: string, date: LocalDate): Promise<LocalDate[]>
   abstract sumAmountsByInvoiceIds(invoiceIds: string[]): Promise<Map<string, Money>>
-  abstract sumAmountsByAccountId(accountId: string): Promise<Money>
+  abstract sumAmountsByAccountIds(accountIds: string[]): Promise<Money>
 }

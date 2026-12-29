@@ -20,8 +20,15 @@ function involvesAccount(accountId: string): SQL | undefined {
   return or(eq(transactions.accountId, accountId), eq(transactions.destinationAccountId, accountId))
 }
 
-function signedAmountFor(accountId: string): SQL {
-  return sql`case when ${transactions.type} = 'income' or ${transactions.destinationAccountId} = ${accountId} then ${transactions.amount} else -${transactions.amount} end`
+function involvesAnyAccount(accountIds: string[]): SQL | undefined {
+  return or(inArray(transactions.accountId, accountIds), inArray(transactions.destinationAccountId, accountIds))
+}
+
+function signedAmountFor(accountIds: string[]): SQL {
+  const inflow = sql`case when ${transactions.type} = 'income' or ${inArray(transactions.destinationAccountId, accountIds)} then ${transactions.amount} else 0 end`
+  const outflow = sql`case when ${transactions.type} <> 'income' and ${inArray(transactions.accountId, accountIds)} then ${transactions.amount} else 0 end`
+
+  return sql`${inflow} - ${outflow}`
 }
 
 function sumAmountsWhere(type: TransactionRecord['type'], status: TransactionRecord['status']): SQL<number> {
@@ -112,7 +119,7 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
   }
 
   async sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals> {
-    const signedAmount = signedAmountFor(accountId)
+    const signedAmount = signedAmountFor([accountId])
 
     const [totals] = await this.txHost.tx
       .select({
@@ -142,11 +149,11 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     }
   }
 
-  async sumSettledAmountsByAccountId(accountId: string): Promise<Money> {
+  async sumSettledAmountsByAccountIds(accountIds: string[]): Promise<Money> {
     const [totals] = await this.txHost.tx
-      .select({ settled: sql<number>`coalesce(sum(${signedAmountFor(accountId)}), 0)::bigint`.mapWith(Number) })
+      .select({ settled: sql<number>`coalesce(sum(${signedAmountFor(accountIds)}), 0)::bigint`.mapWith(Number) })
       .from(transactions)
-      .where(and(involvesAccount(accountId), eq(transactions.status, TransactionStatus.Settled)))
+      .where(and(involvesAnyAccount(accountIds), eq(transactions.status, TransactionStatus.Settled)))
 
     return Money.fromCents(totals.settled)
   }
