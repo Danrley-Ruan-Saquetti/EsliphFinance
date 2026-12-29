@@ -310,7 +310,47 @@ export class TransferBetweenAccountsUseCase implements UseCase<TransferBetweenAc
 `right` confirma, `left` desfaz e é devolvido, exceção desfaz e é relançada. No `http.module.ts`, a `UnitOfWork` entra no `inject` como qualquer porta; no teste unitário, passe um `InMemoryUnitOfWork`, que só executa o trabalho. Que o `left` desfaz as escritas, só o e2e prova. Ver [Persistência](../explanation/persistence.md#transação-entre-repositórios).
 
 O caso de uso que grava uma tabela só não precisa da porta.
-## 9. Exponha a rota
+
+## 9. Quando a operação é uma ação de risco
+
+Se a RN diz que a operação é uma **ação de risco** (RN-0114), o caso de uso estende `RiskyAction` em vez de implementar `UseCase`, e a operação vai em `executeConfirmed`. No encerramento das repetições de uma _Conta_ (RN-0113), a forma é esta, reduzida ao essencial:
+
+```ts
+export class EndAccountRecurrencesUseCase extends RiskyAction<EndAccountRecurrencesRequest, ResourceNotFoundError, null> {
+  constructor(
+    private readonly accountsRepository: AccountsRepository,
+    private readonly recurrencesRepository: RecurrencesRepository,
+  ) {
+    super()
+  }
+
+  protected async executeConfirmed({ accountId, ownerId }: EndAccountRecurrencesRequest): Promise<Either<ResourceNotFoundError, null>> {
+    const account = await this.accountsRepository.findById(accountId)
+
+    if (!account || !account.isOwnedBy(ownerId)) {
+      return left(new ResourceNotFoundError('Conta não encontrada'))
+    }
+
+    await this.recurrencesRepository.endAllByAccountId(accountId)
+
+    return right(null)
+  }
+}
+```
+
+Não declare `confirmed` no `EndAccountRecurrencesRequest` nem sobrescreva o `execute`: a classe base acrescenta o campo e confere a confirmação. No controller, receba o corpo com o `riskyActionBodySchema` e repasse-o:
+
+```ts
+@Body(new ZodValidationPipe(riskyActionBodySchema)) body: RiskyActionBody
+```
+
+```ts
+const result = await this.endAccountRecurrences.execute({ ...body, accountId, ownerId: currentUser.id })
+```
+
+Teste no caso de uso que, com `confirmed: false`, nada é gravado. Ver [Segurança](../explanation/security.md#o-que-exige-confirmação-ação-de-risco).
+
+## 10. Exponha a rota
 
 O presenter, em `server/src/infra/http/presenters/account-presenter.ts`:
 
@@ -410,7 +450,7 @@ A ordem de `inject` precisa ser a ordem dos parâmetros da fábrica.
 
 O `JwtAuthGuard` global exige o token de acesso em toda rota sem `@Public()`. No e2e, cadastre um usuário, faça login em `POST /sessions` e envie `Authorization: Bearer <accessToken>`. Ver [Segurança](../explanation/security.md).
 
-## 10. Confira
+## 11. Confira
 
 ```sh
 ./spur -C server check

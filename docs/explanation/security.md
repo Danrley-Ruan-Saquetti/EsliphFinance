@@ -1,6 +1,6 @@
 # Segurança
 
-> **Cobre** `server/src/infra/auth`, `server/src/infra/http/middlewares` · **Requisitos** RNF-0005 · RNF-0006 · RNF-0007 · RN-0004–RN-0011
+> **Cobre** `server/src/infra/auth`, `server/src/infra/http/middlewares`, `server/src/core/risky-action.ts` · **Requisitos** RNF-0005 · RNF-0006 · RNF-0007 · RN-0004–RN-0011 · RN-0114 · RN-0152
 
 Três perguntas definem a segurança da API: o canal é seguro, quem está pedindo e o que essa pessoa pode alcançar. Nesta versão só a primeira tem resposta completa no código. As outras duas têm a decisão tomada (nos requisitos e nos ADRs) e só pedaços construídos. Esta página separa o que já existe do que é a forma decidida.
 
@@ -46,6 +46,16 @@ if (!account || !account.isOwnedBy(ownerId)) {
 ```
 
 `NotAllowedError` (403) fica para a operação que o dono não pode fazer sobre o que é dele, e nunca para propriedade.
+
+## O que exige confirmação: ação de risco
+
+A **ação de risco** só é executada depois da confirmação explícita do _Usuário_ (RN-0114). Quais operações são de risco, os requisitos dizem; a primeira é o encerramento das repetições de uma _Conta_ (RN-0113), ainda não construído.
+
+A marca é o tipo do caso de uso: ele estende `RiskyAction`, em `core/`, e escreve a operação em `executeConfirmed`. Quem chama só alcança o `execute`, que confere o campo `confirmed` e, sem ele verdadeiro, devolve `RiskyActionNotConfirmedError` antes de ler ou gravar qualquer coisa. Por vir antes da busca, a recusa é a mesma para o registro do _Usuário_, o alheio e o inexistente, e não revela qual é o caso (ADR-0007).
+
+A conferência fica no caso de uso, e não num guard ou decorator da rota, porque a rota não vai ser o único caminho: o assistente vai chamar os mesmos casos de uso (RN-0150), e uma trava no HTTP não o alcançaria. O assistente também não pode executar ações de risco (RN-0152). A classe não impõe essa segunda regra, já que ele poderia enviar `confirmed: true`, mas a marca no tipo permite reconhecer a ação de risco com `instanceof RiskyAction` e deixá-la fora das ferramentas dele.
+
+A confirmação é um campo na própria requisição, `{ "confirmed": true }`, e a ausência dele vale como não confirmado. Uma confirmação em dois passos, com um token emitido pela API, foi descartada: exigiria guardar e vencer o token para provar apenas que o cliente fez duas chamadas, e não que a pessoa leu o aviso. Mostrar o aviso e só enviar o campo depois da resposta da pessoa é responsabilidade do cliente. A escolha deve ser revista se a confirmação precisar provar o que foi mostrado, como a lista das parcelas que serão excluídas.
 
 ## O que ainda não existe
 

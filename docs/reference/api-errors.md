@@ -57,6 +57,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `INVALID_REFRESH_TOKEN` | 401 | `InvalidRefreshTokenError`, no `RefreshSessionUseCase` e no `EndSessionUseCase` |
 | `RESOURCE_NOT_FOUND` | 404 | `ResourceNotFoundError` |
 | `NOT_ALLOWED` | 403 | `NotAllowedError` |
+| `RISKY_ACTION_NOT_CONFIRMED` | 422 | `RiskyActionNotConfirmedError`, em todo caso de uso que estende `RiskyAction`, para a chamada sem a confirmação explícita (RN-0114) |
 | `INSECURE_TRANSPORT` | 403 | `InsecureTransportError`, no `HttpsRedirectMiddleware` |
 | `EMAIL_ALREADY_IN_USE` | 409 | `EmailAlreadyInUseError`, no `RegisterUserUseCase` |
 | `ACCOUNT_GROUP_NAME_ALREADY_IN_USE` | 409 | `AccountGroupNameAlreadyInUseError`, no `CreateAccountGroupUseCase` e no `UpdateAccountGroupUseCase` |
@@ -94,6 +95,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `InvariantError` | `src/core/errors/invariant-error.ts` | `INVARIANT_VIOLATION` | nenhuma; a mensagem é obrigatória |
 | `ResourceNotFoundError` | `src/core/errors/resource-not-found-error.ts` | `RESOURCE_NOT_FOUND` | `Registro não encontrado` |
 | `NotAllowedError` | `src/core/errors/not-allowed-error.ts` | `NOT_ALLOWED` | `Operação não permitida` |
+| `RiskyActionNotConfirmedError` | `src/core/errors/risky-action-not-confirmed-error.ts` | `RISKY_ACTION_NOT_CONFIRMED` | `Esta é uma ação de risco e exige a confirmação explícita para ser executada` |
 | `UnauthenticatedError` | `src/infra/auth/errors/unauthenticated-error.ts` | `UNAUTHENTICATED` | `Autenticação necessária` |
 | `ValidationError` | `src/infra/http/errors/validation-error.ts` | `VALIDATION_FAILED` | `Falha na validação` |
 | `EmailAlreadyInUseError` | `src/domain/user/application/use-cases/errors/email-already-in-use-error.ts` | `EMAIL_ALREADY_IN_USE` | `Este e-mail já está em uso` |
