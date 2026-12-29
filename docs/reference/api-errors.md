@@ -64,10 +64,15 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `ACCOUNT_GROUP_HAS_ACCOUNTS` | 409 | `AccountGroupHasAccountsError`, no `UpdateAccountGroupUseCase` e no `DeleteAccountGroupUseCase` |
 | `ACCOUNT_NAME_ALREADY_IN_USE` | 409 | `AccountNameAlreadyInUseError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase` |
 | `CREDIT_CARD_TERMS_REQUIRED` | 422 | `CreditCardTermsRequiredError`, no `CreateAccountUseCase` |
-| `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase`, e no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` pela conta vinculada de grupo "Cartão de Crédito", e no `CreateTransactionUseCase` e no `EditTransactionUseCase` pelo cartão de débito numa conta de grupo "Cartão de Crédito", e no `CreateTransferUseCase` e no `EditTransactionUseCase` pela conta de origem ou de destino da transferência de grupo "Cartão de Crédito", e no `ListInvoicesUseCase` e no `GetAvailableLimitUseCase` pela conta de grupo "Padrão", e no `RegisterInvoicePaymentUseCase` e no `EditInvoicePaymentUseCase` pela conta pagadora de grupo "Cartão de Crédito" |
+| `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase`, e no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` pela conta vinculada de grupo "Cartão de Crédito", e no `CreateTransactionUseCase` e no `EditTransactionUseCase` pelo cartão de débito numa conta de grupo "Cartão de Crédito", e no `CreateTransferUseCase` e no `EditTransactionUseCase` pela conta de origem ou de destino da transferência de grupo "Cartão de Crédito", e no `ListInvoicesUseCase` e no `GetAvailableLimitUseCase` pela conta de grupo "Padrão", e no `RegisterInvoicePaymentUseCase` e no `EditInvoicePaymentUseCase` pela conta pagadora de grupo "Cartão de Crédito", e no `CreateGoalUseCase` e no `EditGoalUseCase` pela conta vinculada de grupo "Cartão de Crédito" |
 | `DEBIT_CARD_NAME_ALREADY_IN_USE` | 409 | `DebitCardNameAlreadyInUseError`, no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` |
 | `DEBIT_CARD_HAS_TRANSACTIONS` | 409 | `DebitCardHasTransactionsError`, no `DeleteDebitCardUseCase` e no `UpdateDebitCardUseCase` pela troca da conta vinculada |
 | `ARCHIVED_DEBIT_CARD` | 422 | `ArchivedDebitCardError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
+| `ARCHIVED_ACCOUNT` | 422 | `ArchivedAccountError`, no `CreateTransactionUseCase`, no `CreateTransferUseCase` e no `EditTransactionUseCase` |
+| `ACCOUNT_BALANCE_NOT_ZERO` | 409 | `AccountBalanceNotZeroError`, no `ArchiveAccountUseCase` |
+| `AVAILABLE_LIMIT_DIFFERS_FROM_LIMIT` | 409 | `AvailableLimitDiffersFromLimitError`, no `ArchiveAccountUseCase` |
+| `ACCOUNT_HAS_PLANNED_TRANSACTIONS` | 409 | `AccountHasPlannedTransactionsError`, no `ArchiveAccountUseCase` |
+| `ACCOUNT_HAS_ACTIVE_RECURRENCES` | 409 | `AccountHasActiveRecurrencesError`, no `ArchiveAccountUseCase` |
 | `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` e no `RegisterBalanceAdjustmentUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
@@ -85,6 +90,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `REFUNDS_EXCEED_TRANSACTION_AMOUNT` | 422 | `RefundsExceedTransactionAmountError`, no `RegisterRefundUseCase`, quando a soma dos estornos passaria do valor da despesa, e no `EditTransactionUseCase`, quando o valor ficaria abaixo dela |
 | `INCOMPATIBLE_TRANSACTION_FIELD` | 422 | `IncompatibleTransactionFieldError`, no `EditTransactionUseCase`, pela categoria numa transferência ou pela conta de destino numa receita ou despesa |
 | `TRANSFER_SAME_ACCOUNT` | 422 | `TransferSameAccountError`, no `CreateTransferUseCase` e no `EditTransactionUseCase`, pela conta de origem igual à de destino |
+| `ACCOUNT_ALREADY_HAS_GOAL` | 409 | `AccountAlreadyHasGoalError`, no `CreateGoalUseCase` e no `EditGoalUseCase`, pela conta que já é a conta vinculada de outra meta |
 
 ## Classes de erro
 
@@ -108,6 +114,11 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `DebitCardNameAlreadyInUseError` | `src/domain/account/application/use-cases/errors/debit-card-name-already-in-use-error.ts` | `DEBIT_CARD_NAME_ALREADY_IN_USE` | `Já existe um cartão de débito com este nome` |
 | `DebitCardHasTransactionsError` | `src/domain/account/application/use-cases/errors/debit-card-has-transactions-error.ts` | `DEBIT_CARD_HAS_TRANSACTIONS` | `O cartão de débito possui transações vinculadas`; os casos de uso informam `O cartão de débito não pode ser excluído porque possui transações vinculadas; ele pode ser arquivado` ou `A conta vinculada do cartão de débito não pode ser alterada porque ele possui transações vinculadas` |
 | `ArchivedDebitCardError` | `src/domain/account/application/use-cases/errors/archived-debit-card-error.ts` | `ARCHIVED_DEBIT_CARD` | `O cartão de débito arquivado não pode ser usado na transação` |
+| `ArchivedAccountError` | `src/domain/account/application/use-cases/errors/archived-account-error.ts` | `ARCHIVED_ACCOUNT` | `A conta arquivada não pode ser usada na transação` |
+| `AccountBalanceNotZeroError` | `src/domain/account/application/use-cases/errors/account-balance-not-zero-error.ts` | `ACCOUNT_BALANCE_NOT_ZERO` | `A conta só pode ser arquivada com saldo igual a zero` |
+| `AvailableLimitDiffersFromLimitError` | `src/domain/account/application/use-cases/errors/available-limit-differs-from-limit-error.ts` | `AVAILABLE_LIMIT_DIFFERS_FROM_LIMIT` | `A conta de cartão de crédito só pode ser arquivada quando o limite disponível for igual ao limite` |
+| `AccountHasPlannedTransactionsError` | `src/domain/account/application/use-cases/errors/account-has-planned-transactions-error.ts` | `ACCOUNT_HAS_PLANNED_TRANSACTIONS` | `A conta não pode ser arquivada enquanto possuir transações previstas` |
+| `AccountHasActiveRecurrencesError` | `src/domain/account/application/use-cases/errors/account-has-active-recurrences-error.ts` | `ACCOUNT_HAS_ACTIVE_RECURRENCES` | `A conta não pode ser arquivada enquanto possuir repetições sem data final ou com data final futura` |
 | `AccountWithoutBalanceError` | `src/domain/account/application/use-cases/errors/account-without-balance-error.ts` | `ACCOUNT_WITHOUT_BALANCE` | `A conta de cartão de crédito não possui saldo, e sim limite e faturas` |
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |
@@ -125,4 +136,5 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `RefundsExceedTransactionAmountError` | `src/domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error.ts` | `REFUNDS_EXCEED_TRANSACTION_AMOUNT` | `A soma dos estornos não pode ultrapassar o valor da transação`; a edição informa `O valor da transação não pode ser menor que a soma dos seus estornos` |
 | `IncompatibleTransactionFieldError` | `src/domain/transaction/application/use-cases/errors/incompatible-transaction-field-error.ts` | `INCOMPATIBLE_TRANSACTION_FIELD` | `O dado informado não é compatível com o tipo da transação` |
 | `TransferSameAccountError` | `src/domain/transaction/application/use-cases/errors/transfer-same-account-error.ts` | `TRANSFER_SAME_ACCOUNT` | `A conta de origem e a conta de destino da transferência não podem ser a mesma` |
+| `AccountAlreadyHasGoalError` | `src/domain/goal/application/use-cases/errors/account-already-has-goal-error.ts` | `ACCOUNT_ALREADY_HAS_GOAL` | `A conta já está vinculada a outra meta` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |

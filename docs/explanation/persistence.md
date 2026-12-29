@@ -49,11 +49,13 @@ O caso de uso que grava em mais de uma tabela recebe a porta pelo `inject` do `u
 - **exceção desfaz** e é relançada;
 - **um `run` dentro de outro reaproveita a transação externa.** O `left` do interno não desfaz nada sozinho: quem decide é o que o externo devolver.
 
-Há um segundo motivo para usar a porta: **manter uma trava até o fim da gravação**. O `SELECT ... FOR UPDATE` dos métodos `findByIdForUpdate` dura só enquanto a transação está aberta. Fora de um `run`, ele solta a linha assim que a consulta termina, sem erro nenhum. Por isso, nos três casos de uso que travam uma linha, a leitura com a trava, as validações e a gravação ficam no mesmo `run`:
+Há um segundo motivo para usar a porta: **manter uma trava até o fim da gravação**. O `SELECT ... FOR UPDATE` dos métodos `findByIdForUpdate`, e o `FOR NO KEY UPDATE` de `AccountsRepository.findByIdForNoKeyUpdate`, duram só enquanto a transação está aberta. Fora de um `run`, eles soltam a linha assim que a consulta termina, sem erro nenhum. Por isso, nos casos de uso que travam uma linha, a leitura com a trava, as validações e a gravação ficam no mesmo `run`:
 
 - o `RegisterBalanceAdjustmentUseCase` grava só `balance_adjustments`, e usa a porta apenas pela trava;
 - o `RegisterInvoicePaymentUseCase` grava só `invoice_payments`, e também a usa apenas pela trava, na _Fatura_;
-- o `RegisterRefundUseCase` a usa pelos dois motivos. Além da trava, na _Conta_ de cartão sem _Fatura_ no período da **data** ele grava a _Fatura_ em `invoices` e o _Estorno_ em `refunds`, e as duas gravações precisam ser atômicas.
+- o `RegisterRefundUseCase` a usa pelos dois motivos. Além da trava, na _Conta_ de cartão sem _Fatura_ no período da **data** ele grava a _Fatura_ em `invoices` e o _Estorno_ em `refunds`, e as duas gravações precisam ser atômicas;
+- o `ArchiveAccountUseCase` e o `UnarchiveAccountUseCase` gravam só `accounts`, e a usam apenas pela trava;
+- o `CreateTransactionUseCase`, o `CreateTransferUseCase`, o `EditTransactionUseCase` e o `UpdateAccountUseCase` a usam pelos dois motivos.
 
 O caso de uso com uma gravação só, numa tabela só, e sem trava não precisa da porta.
 
@@ -63,13 +65,17 @@ Por baixo, o `DrizzleUnitOfWork` usa o `TransactionHost` do `@nestjs-cls/transac
 
 O `InMemoryUnitOfWork` só executa o trabalho e não desfaz nada. Os unitários provam a regra de negócio; que `left` e exceção desfazem as escritas, só o e2e contra o Postgres prova (`test/e2e/infra/database/drizzle/drizzle-unit-of-work.e2e-spec.ts`).
 
-Atomicidade não é isolamento: o `run` sozinho não impede que duas operações simultâneas leiam o mesmo saldo e decidam por ele. Três casos de uso travam uma linha por isso:
+Atomicidade não é isolamento: o `run` sozinho não impede que duas operações simultâneas leiam o mesmo saldo e decidam por ele. Os casos de uso que travam uma linha fazem isso por um destes motivos:
 
 - o registro de _Estorno_ trava a _Transação_ estornada, e dois _Estornos_ simultâneos não passam, juntos, do valor dela (RN-0098);
 - o registro do **pagamento** trava a _Fatura_, e a alteração dos dias da _Conta_ de cartão, que apaga as _Faturas_ futuras, espera por ele antes de ler os **pagamentos** (ADR-0017);
-- o registro de **ajuste de saldo** trava a _Conta_, e dois ajustes simultâneos não gravam a mesma diferença (RN-0132). A criação de uma _Transação_ na mesma _Conta_ e a edição que leva uma _Transação_ para ela também esperam, assim como o registro do **pagamento** de _Fatura_ debitado nela e a edição que leva um **pagamento** para ela, porque a chave estrangeira pede uma trava na linha da _Conta_. A alteração do **saldo inicial** espera porque atualiza essa linha.
+- o registro de **ajuste de saldo** trava a _Conta_, e dois ajustes simultâneos não gravam a mesma diferença (RN-0132). A criação de uma _Transação_ na mesma _Conta_ e a edição que leva uma _Transação_ para ela também esperam, assim como o registro do **pagamento** de _Fatura_ debitado nela e a edição que leva um **pagamento** para ela, porque a chave estrangeira pede uma trava na linha da _Conta_. A alteração do **saldo inicial** espera porque atualiza essa linha;
+- o arquivamento trava a _Conta_ com `FOR UPDATE` antes de conferir as condições (RN-0107 a RN-0109), e quem leva uma _Transação_ para ela a trava com `FOR NO KEY UPDATE` antes de conferir se está arquivada (RN-0188). Quem chega depois espera e relê a linha: ou o lançamento encontra a _Conta_ arquivada, ou o arquivamento encontra o lançamento. O e2e prova isso com pedidos simultâneos;
+- a alteração e o desarquivamento da _Conta_ a travam com `FOR NO KEY UPDATE` porque o `save` grava a linha inteira, e uma edição que leu antes do arquivamento o desfaria.
 
-As outras operações que mudam o saldo não esperam por essa trava: a edição que mantém a _Transação_ na _Conta_ ou a tira dela, a efetivação, a reversão e a exclusão de _Transações_, o registro de _Estorno_, a edição que mantém o **pagamento** de _Fatura_ na _Conta_ ou o tira dela, a exclusão do **pagamento**, e a alteração e a exclusão do próprio ajuste. Se uma delas confirma entre a leitura do saldo e a gravação do ajuste, a diferença gravada pode não a considerar, e o saldo final fica diferente do informado.
+A diferença entre as duas travas é a chave estrangeira. O registro que aponta para a _Conta_ pede `FOR KEY SHARE` na linha dela, que o `FOR UPDATE` bloqueia e o `FOR NO KEY UPDATE` não. O arquivamento e o **ajuste de saldo** precisam desse bloqueio, para que também o **pagamento** debitado na _Conta_ espere, e não travam mais nenhuma linha. A alteração dos dias da _Conta_ não pode tê-lo: ela espera pela _Fatura_ que o registro do **pagamento** travou, e o **pagamento** esperaria pela _Conta_, num impasse.
+
+As outras operações que mudam o saldo não esperam por essa trava: a edição que mantém a _Transação_ na _Conta_ ou a tira dela, a efetivação, a reversão e a exclusão de _Transações_, o registro de _Estorno_, a edição que mantém o **pagamento** de _Fatura_ na _Conta_ ou o tira dela, a exclusão do **pagamento**, e a alteração e a exclusão do próprio ajuste. Se uma delas confirma entre a leitura do saldo e a gravação do ajuste, a diferença gravada pode não a considerar, e o saldo final fica diferente do informado. Do mesmo modo, a que confirma entre as condições do arquivamento e a gravação dele deixa a _Conta_ arquivada sem que elas valham mais. O resultado é o da mesma operação feita logo depois do arquivamento, que é aceita de forma provisória (DA-0030).
 
 ## O que ainda não existe
 

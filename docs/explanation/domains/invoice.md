@@ -179,7 +179,7 @@ O `InvoicePresenter` expõe `id`, `accountId`, `periodStart`, `closingDate`, `du
 | "Aberta", cujo período contém a data atual | o **saldo devedor** |
 | futura, cujo período ainda não começou (`Invoice.isFutureOn`) | as parcelas mais o **saldo anterior**, menos os **pagamentos** |
 
-Os valores vêm de `summarizeInvoices`, a mesma função da consulta. A vencida é a única que transfere **saldo devedor**, então a soma das não vencidas conta cada dívida uma vez. As parcelas das _Faturas_ futuras são somadas no banco, por `InvoiceTotalsRepository.sumInstallmentsByInvoiceIds`, com a "Receita" parcelada abatendo (RN-0196).
+O cálculo mora em `calculateAvailableLimit`, que o [arquivamento da _Conta_](account.md#arquivamento-da-conta) também usa (RN-0108). Os valores vêm de `summarizeInvoices`, a mesma função da consulta. A vencida é a única que transfere **saldo devedor**, então a soma das não vencidas conta cada dívida uma vez. As parcelas das _Faturas_ futuras são somadas no banco, por `InvoiceTotalsRepository.sumInstallmentsByInvoiceIds`, com a "Receita" parcelada abatendo (RN-0196).
 
 A compra de R$ 1.000,00 em 10 vezes reduz o **limite disponível** em R$ 1.000,00 já na criação, porque cada parcela abre a sua _Fatura_. O **pagamento** devolve o valor a ele em qualquer _Fatura_, inclusive na vencida que tem uma seguinte gravada, porque diminui o **saldo anterior** dela. Quando a seguinte gravada é futura, o **saldo anterior** entra junto das parcelas: sem isso a dívida sumiria do cálculo, e pagá-la elevaria o **limite disponível** acima do **limite**. O valor pode passar do **limite**, quando há crédito, e ficar negativo, quando as compras o superam: nenhuma regra recusa a compra acima do **limite**.
 
@@ -216,5 +216,5 @@ A _Fatura_ só é aberta na gravação do lançamento ou na alteração dos dias
 
 ## O que ainda não existe
 
-- A recusa de _Conta_ arquivada como pagadora (RN-0025): o arquivamento de _Conta_ ainda não existe. A condição de **saldo** zero dele (RN-0107) já vai encontrar os **pagamentos** descontados.
+- A recusa de _Conta_ arquivada como pagadora: nenhuma RN a define, e o **pagamento** debitado nela é aceito de forma provisória (DA-0030).
 - O **pagamento** importado (RN-0172, RN-0173).

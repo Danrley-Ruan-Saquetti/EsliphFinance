@@ -40,6 +40,7 @@ A entidade não tem método que altere a origem ou o dono: a origem é fixada na
 | `amount` zero ou negativo | `422 INVARIANT_VIOLATION` (RN-0041) |
 | `date` fora de `AAAA-MM-DD` ou inexistente | `422 VALIDATION_FAILED` (RN-0128) |
 | Conta ou categoria inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Conta arquivada | `422 ARCHIVED_ACCOUNT` (RN-0188) |
 | Natureza da categoria incompatível com o tipo | `422 INCOMPATIBLE_CATEGORY_NATURE` (RN-0042) |
 | Categoria arquivada, ou subcategoria de uma arquivada | `422 ARCHIVED_CATEGORY` (RN-0188, RN-0189) |
 | Cartão de débito inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
@@ -54,6 +55,12 @@ Esta rota recusa o tipo `transfer`: a _Transferência_ tem rota e corpo próprio
 `Transaction.isCategoryNatureCompatible` decide a RN-0042: a "Receita" aceita a categoria de natureza "Receita" ou "Ambas", e a "Despesa" aceita "Despesa" ou "Ambas". A subcategoria é uma _Categoria_ como outra, e a regra olha a natureza dela, não a da pai.
 
 A exceção da RN-0042 para a _Transação_ importada "A classificar" não existe ainda: a importação é de outro épico.
+
+### Conta arquivada
+
+A _Transação_ não é criada numa _Conta_ arquivada, e a edição não a leva para uma (RN-0188). Na _Transferência_, a recusa vale para a origem e para o destino. A _Transação_ que já usa a _Conta_ arquivada continua editável: reenviar a mesma _Conta_ não é troca, nem inverter a origem e o destino de uma _Transferência_ que já usa as duas.
+
+A conferência lê a _Conta_ com trava, na mesma `UnitOfWork` da gravação, e o arquivamento simultâneo espera por ela ou é visto por ela. Quem confere mais de uma _Conta_ é `lockActiveAccounts`, que as trava em ordem de id: sem a ordem, duas _Transferências_ simultâneas em sentidos opostos esperariam uma pela outra.
 
 ### Categoria arquivada
 
@@ -94,6 +101,7 @@ A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo perí
 | Conta de origem ou de destino inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
 | Conta de origem igual à de destino | `422 TRANSFER_SAME_ACCOUNT` (RN-0046) |
 | Conta de origem ou de destino de grupo "Cartão de Crédito" | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0045) |
+| Conta de origem ou de destino arquivada | `422 ARCHIVED_ACCOUNT` (RN-0188) |
 
 `validateTransferAccounts`, neste contexto, decide a RN-0045 e a RN-0046 para a criação e a edição, nesta ordem: as duas _Contas_ existem e são do _Usuário_, não são a mesma, e as duas são de grupo "Padrão". A mesma conta responde `TRANSFER_SAME_ACCOUNT` antes da conferência do grupo, porque é a causa mais direta.
 
@@ -200,6 +208,7 @@ O `EditTransactionUseCase` valida tudo antes de alterar a entidade, então uma e
 | Tipo de ou para "Transferência" | `422 TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` (RN-0089) |
 | `categoryId` numa _Transferência_, ou `destinationAccountId` numa "Receita" ou "Despesa" | `422 INCOMPATIBLE_TRANSACTION_FIELD` (RN-0043, RN-0044) |
 | Conta de origem ou de destino resultante inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Troca para uma conta arquivada, na origem ou no destino | `422 ARCHIVED_ACCOUNT` (RN-0188) |
 | Conta de origem igual à de destino | `422 TRANSFER_SAME_ACCOUNT` (RN-0046) |
 | Conta de origem ou de destino de grupo "Cartão de Crédito" | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0045) |
 | Natureza da categoria incompatível com o tipo resultante | `422 INCOMPATIBLE_CATEGORY_NATURE` (RN-0042) |
@@ -298,7 +307,9 @@ Os _Estornos_ entram por uma segunda consulta, `RefundsRepository.sumAmountsByAc
 
 As _Ocorrências_ não gravadas entram só no `projectedBalance`, por uma quinta consulta, `RecurrencesRepository.findManyStandard`, que traz as séries da _Conta_ iniciadas até o fim do mês corrente. `Recurrence.sumOccurrencesFor` conta as datas de cada série por divisão, com `countOccurrenceDates`, e multiplica pelo valor com sinal: o custo não cresce com o tempo desde o início da série. A _Ocorrência_ com data passada também entra, porque continua "Prevista" até ser efetivada.
 
-O cálculo do que está gravado fica na função `calculateAccountBalance`, chamada pela consulta do saldo e pelo registro do **ajuste de saldo**. O ajuste é a diferença para o saldo que a consulta mostra, então os dois precisam do mesmo cálculo: uma parcela nova do saldo entra ali e vale para ambos. As _Ocorrências_ ficam fora dela porque não alteram o `balance`, que é a base do ajuste.
+O cálculo do que está gravado fica na função `calculateAccountBalance`, chamada pela consulta do saldo e pelo registro do **ajuste de saldo**. O ajuste é a diferença para o saldo que a consulta mostra, então os dois precisam do mesmo cálculo. As parcelas do `balance` são somadas em `composeBalance`, função interna do mesmo arquivo: uma parcela nova entra ali e vale para ambos. As _Ocorrências_ ficam fora de `calculateAccountBalance` porque não alteram o `balance`, que é a base do ajuste.
+
+O progresso da _Meta_ precisa só do `balance`, sem data nenhuma. `calculateSettledBalance`, no mesmo arquivo, o devolve a partir de `TransactionsRepository.sumSettledAmountsByAccountId(accountId)`. A composição com os _Estornos_, os ajustes e os **pagamentos** passa pela mesma `composeBalance`, então uma parcela nova do saldo vale também para as _Metas_. Ver [Metas](goal.md#progresso).
 
 ## Ajuste de saldo
 
@@ -361,14 +372,12 @@ A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` 
 ## O que ainda não existe
 
 - A edição, a exclusão (RN-0066, RN-0067) e a efetivação de uma _Ocorrência_ da repetição "Padrão", que a gravam (RN-0063). Por enquanto a série criada não pode ser alterada nem encerrada: excluir a _Transação_ marcada não encerra as _Ocorrências_, e o _Cartão de Débito_ que a série usa não pode ser excluído, só arquivado.
-- A recusa de _Conta_ arquivada (RN-0188): o arquivamento de _Conta_ ainda não existe.
 - Os **anexos** (RN-0051).
 - A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067), a antecipação (RN-0068) e o encerramento das repetições da _Conta_ (RN-0110).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
 - A consulta e a listagem dos **ajustes de saldo**: o `id` só sai na resposta do registro e da edição.
 - O **ajuste de saldo** da primeira importação (RN-0162, T75).
-- A recusa de _Conta_ arquivada como origem ou destino da _Transferência_ (RN-0188), pelo mesmo motivo da criação: o arquivamento de _Conta_ ainda não existe.
 - A remoção dos **anexos** na exclusão (RN-0101), que entra com eles na T54.
 - A edição e a exclusão do _Estorno_ (RN-0193), e a listagem dos _Estornos_ de uma _Transação_.
 - O abatimento do _Estorno_ no gasto por _Categoria_ (RN-0099, RN-0143) e no orçamento (RN-0100). No total de despesas do mês ele já abate: ver [Painel](dashboard.md).

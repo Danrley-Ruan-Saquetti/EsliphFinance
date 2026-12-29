@@ -26,6 +26,10 @@ export class InMemoryAccountsRepository extends AccountsRepository {
     return this.findById(id)
   }
 
+  findByIdForNoKeyUpdate(id: string): Promise<Account | null> {
+    return this.findById(id)
+  }
+
   findByOwnerIdAndName(ownerId: string, name: string): Promise<Account | null> {
     const lowerName = name.toLowerCase()
 

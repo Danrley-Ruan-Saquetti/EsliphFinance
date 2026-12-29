@@ -12,9 +12,12 @@ export interface BalanceRepositories {
   invoicePaymentsRepository: InvoicePaymentsRepository
 }
 
-export interface AccountBalanceInput {
+export interface SettledBalanceInput {
   accountId: string
   initialBalance: Money
+}
+
+export interface AccountBalanceInput extends SettledBalanceInput {
   plannedUntil: LocalDate
 }
 
@@ -24,14 +27,29 @@ export interface AccountBalance {
 }
 
 export async function calculateAccountBalance(
-  { transactionsRepository, refundsRepository, balanceAdjustmentsRepository, invoicePaymentsRepository }: BalanceRepositories,
+  repositories: BalanceRepositories,
   { accountId, initialBalance, plannedUntil }: AccountBalanceInput,
 ): Promise<AccountBalance> {
-  const totals = await transactionsRepository.sumSignedAmountsByAccountId(accountId, plannedUntil)
+  const totals = await repositories.transactionsRepository.sumSignedAmountsByAccountId(accountId, plannedUntil)
+  const balance = await composeBalance(repositories, { accountId, initialBalance }, totals.settled)
+
+  return { balance, projectedBalance: balance.add(totals.plannedUntil) }
+}
+
+export async function calculateSettledBalance(repositories: BalanceRepositories, input: SettledBalanceInput): Promise<Money> {
+  const settled = await repositories.transactionsRepository.sumSettledAmountsByAccountId(input.accountId)
+
+  return composeBalance(repositories, input, settled)
+}
+
+async function composeBalance(
+  { refundsRepository, balanceAdjustmentsRepository, invoicePaymentsRepository }: BalanceRepositories,
+  { accountId, initialBalance }: SettledBalanceInput,
+  settled: Money,
+): Promise<Money> {
   const refunded = await refundsRepository.sumAmountsByAccountId(accountId)
   const adjusted = await balanceAdjustmentsRepository.sumAmountsByAccountId(accountId)
   const paidInvoices = await invoicePaymentsRepository.sumAmountsByAccountId(accountId)
-  const balance = initialBalance.add(totals.settled).add(refunded).add(adjusted).subtract(paidInvoices)
 
-  return { balance, projectedBalance: balance.add(totals.plannedUntil) }
+  return initialBalance.add(settled).add(refunded).add(adjusted).subtract(paidInvoices)
 }

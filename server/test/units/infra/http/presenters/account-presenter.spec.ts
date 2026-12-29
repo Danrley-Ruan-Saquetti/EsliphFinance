@@ -24,6 +24,7 @@ describe('AccountPresenter', () => {
       color: '#8a05be',
       initialBalance: { amountInCents: 123456, formatted: '1234.56' },
       creditCard: null,
+      archivedAt: null,
       createdAt: '2026-12-01T12:00:00.000Z',
     })
   })
@@ -35,5 +36,13 @@ describe('AccountPresenter', () => {
 
     expect(body.initialBalance).toBeNull()
     expect(body.creditCard).toEqual({ limit: { amountInCents: 500000, formatted: '5000.00' }, closingDay: 3, dueDay: 10 })
+  })
+
+  it('deve expor o instante do arquivamento da conta arquivada (RN-0025)', () => {
+    const account = makeAccount({ archivedAt: new Date('2026-12-28T12:00:00Z') })
+
+    const body = AccountPresenter.toHTTP(account)
+
+    expect(body.archivedAt).toBe('2026-12-28T12:00:00.000Z')
   })
 })

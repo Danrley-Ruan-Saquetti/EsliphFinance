@@ -22,6 +22,7 @@ export const accounts = pgTable(
     creditLimit: moneyAmount('credit_limit'),
     closingDay: smallint('closing_day'),
     dueDay: smallint('due_day'),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   table => [

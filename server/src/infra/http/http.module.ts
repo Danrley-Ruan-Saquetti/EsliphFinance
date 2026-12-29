@@ -6,6 +6,7 @@ import { UnitOfWork } from '@core/unit-of-work'
 import { AccountGroupsRepository } from '@domain/account/application/repositories/account-groups-repository'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
+import { ArchiveAccountUseCase } from '@domain/account/application/use-cases/archive-account'
 import { ArchiveDebitCardUseCase } from '@domain/account/application/use-cases/archive-debit-card'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
 import { CreateAccountGroupUseCase } from '@domain/account/application/use-cases/create-account-group'
@@ -18,6 +19,7 @@ import { GetDebitCardUseCase } from '@domain/account/application/use-cases/get-d
 import { ListAccountGroupsUseCase } from '@domain/account/application/use-cases/list-account-groups'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
 import { ListDebitCardsUseCase } from '@domain/account/application/use-cases/list-debit-cards'
+import { UnarchiveAccountUseCase } from '@domain/account/application/use-cases/unarchive-account'
 import { UnarchiveDebitCardUseCase } from '@domain/account/application/use-cases/unarchive-debit-card'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
@@ -30,6 +32,13 @@ import { ListCategoriesUseCase } from '@domain/category/application/use-cases/li
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
+import { GoalsRepository } from '@domain/goal/application/repositories/goals-repository'
+import { GoalProgressCalculator } from '@domain/goal/application/services/goal-progress-calculator'
+import { CreateGoalUseCase } from '@domain/goal/application/use-cases/create-goal'
+import { DeleteGoalUseCase } from '@domain/goal/application/use-cases/delete-goal'
+import { EditGoalUseCase } from '@domain/goal/application/use-cases/edit-goal'
+import { GetGoalUseCase } from '@domain/goal/application/use-cases/get-goal'
+import { ListGoalsUseCase } from '@domain/goal/application/use-cases/list-goals'
 import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
@@ -85,6 +94,7 @@ import { BalanceAdjustmentController } from '@infra/http/controllers/balance-adj
 import { CategoryController } from '@infra/http/controllers/category.controller'
 import { DashboardController } from '@infra/http/controllers/dashboard.controller'
 import { DebitCardController } from '@infra/http/controllers/debit-card.controller'
+import { GoalController } from '@infra/http/controllers/goal.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { InvoicePaymentController } from '@infra/http/controllers/invoice-payment.controller'
 import { InvoiceController } from '@infra/http/controllers/invoice.controller'
@@ -113,6 +123,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     TransactionController,
     RefundController,
     BalanceAdjustmentController,
+    GoalController,
     InvoiceController,
     InvoicePaymentController,
     DashboardController,
@@ -254,6 +265,53 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         UnitOfWork,
         InvoicePaymentsRepository,
       ],
+    },
+    {
+      provide: ArchiveAccountUseCase,
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        refundsRepository: RefundsRepository,
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+        invoicesRepository: InvoicesRepository,
+        invoiceTotalsRepository: InvoiceTotalsRepository,
+        invoicePaymentsRepository: InvoicePaymentsRepository,
+      ) =>
+        new ArchiveAccountUseCase(
+          accountsRepository,
+          usersRepository,
+          clock,
+          unitOfWork,
+          transactionsRepository,
+          recurrencesRepository,
+          refundsRepository,
+          balanceAdjustmentsRepository,
+          invoicesRepository,
+          invoiceTotalsRepository,
+          invoicePaymentsRepository,
+        ),
+      inject: [
+        AccountsRepository,
+        UsersRepository,
+        Clock,
+        UnitOfWork,
+        TransactionsRepository,
+        RecurrencesRepository,
+        RefundsRepository,
+        BalanceAdjustmentsRepository,
+        InvoicesRepository,
+        InvoiceTotalsRepository,
+        InvoicePaymentsRepository,
+      ],
+    },
+    {
+      provide: UnarchiveAccountUseCase,
+      useFactory: (accountsRepository: AccountsRepository, unitOfWork: UnitOfWork) => new UnarchiveAccountUseCase(accountsRepository, unitOfWork),
+      inject: [AccountsRepository, UnitOfWork],
     },
     {
       provide: CreateDebitCardUseCase,
@@ -547,6 +605,52 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: DeleteBalanceAdjustmentUseCase,
       useFactory: (balanceAdjustmentsRepository: BalanceAdjustmentsRepository) => new DeleteBalanceAdjustmentUseCase(balanceAdjustmentsRepository),
       inject: [BalanceAdjustmentsRepository],
+    },
+    {
+      provide: GoalProgressCalculator,
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+        invoicePaymentsRepository: InvoicePaymentsRepository,
+      ) =>
+        new GoalProgressCalculator(accountsRepository, {
+          transactionsRepository,
+          refundsRepository,
+          balanceAdjustmentsRepository,
+          invoicePaymentsRepository,
+        }),
+      inject: [AccountsRepository, TransactionsRepository, RefundsRepository, BalanceAdjustmentsRepository, InvoicePaymentsRepository],
+    },
+    {
+      provide: CreateGoalUseCase,
+      useFactory: (goalsRepository: GoalsRepository, accountsRepository: AccountsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new CreateGoalUseCase(goalsRepository, accountsRepository, goalProgressCalculator),
+      inject: [GoalsRepository, AccountsRepository, GoalProgressCalculator],
+    },
+    {
+      provide: EditGoalUseCase,
+      useFactory: (goalsRepository: GoalsRepository, accountsRepository: AccountsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new EditGoalUseCase(goalsRepository, accountsRepository, goalProgressCalculator),
+      inject: [GoalsRepository, AccountsRepository, GoalProgressCalculator],
+    },
+    {
+      provide: GetGoalUseCase,
+      useFactory: (goalsRepository: GoalsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new GetGoalUseCase(goalsRepository, goalProgressCalculator),
+      inject: [GoalsRepository, GoalProgressCalculator],
+    },
+    {
+      provide: ListGoalsUseCase,
+      useFactory: (goalsRepository: GoalsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new ListGoalsUseCase(goalsRepository, goalProgressCalculator),
+      inject: [GoalsRepository, GoalProgressCalculator],
+    },
+    {
+      provide: DeleteGoalUseCase,
+      useFactory: (goalsRepository: GoalsRepository) => new DeleteGoalUseCase(goalsRepository),
+      inject: [GoalsRepository],
     },
     {
       provide: RegisterRefundUseCase,

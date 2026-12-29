@@ -145,6 +145,10 @@ export class Transaction extends Entity<TransactionProps> {
     return this.props.createdAt
   }
 
+  involvesAccount(accountId: string): boolean {
+    return this.props.accountId.toString() === accountId || this.props.destinationAccountId?.toString() === accountId
+  }
+
   isOwnedBy(userId: string): boolean {
     return this.props.ownerId.toString() === userId
   }
