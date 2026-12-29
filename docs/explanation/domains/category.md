@@ -48,12 +48,14 @@ No banco, dois índices únicos parciais sobre `lower(name)` guardam a regra: um
 
 Cada item traz também `archivedAt`, nulo na _Categoria_ que não está arquivada.
 
+A tela que seleciona a _Categoria_ de um novo lançamento pede `GET /categories?selectable=true`, que omite as arquivadas (RN-0035) e as subcategorias delas, ainda que não estejam arquivadas (RN-0084). A subcategoria omitida por causa da categoria pai sai com `archivedAt` nulo na listagem completa, então o cliente não deve decidir a seleção só por esse campo. Sem o parâmetro, a listagem traz tudo, e é por ela que o _Usuário_ encontra a arquivada para desarquivar.
+
 ## Arquivamento
 
 A _Categoria_ arquivada sai da seleção em novos lançamentos, mas o histórico dela é preservado (RN-0035), e ela pode ser desarquivada (RN-0083). `PATCH /categories/:categoryId/archive` arquiva e `PATCH /categories/:categoryId/unarchive` desarquiva; as duas respondem a _Categoria_ inteira.
 
 O estado é o instante `archivedAt`, como no glossário: nulo quando a _Categoria_ está ativa. O instante vem do `Clock`. Arquivar de novo uma _Categoria_ já arquivada mantém o instante original, e desarquivar uma que não está arquivada não muda nada; nos dois casos a resposta é `200`, porque o estado pedido já vale.
 
-Arquivar não apaga nem altera mais nada: a consulta e a listagem continuam devolvendo a _Categoria_ arquivada, marcada pelo `archivedAt`, com a mesma posição na hierarquia. As subcategorias não são arquivadas junto com a categoria pai, porque a RN-0084 trata a subcategoria de uma arquivada como uma que não está arquivada.
+Arquivar não apaga nem altera mais nada: a consulta e a listagem completa continuam devolvendo a _Categoria_ arquivada, marcada pelo `archivedAt`, com a mesma posição na hierarquia. As subcategorias não são arquivadas junto com a categoria pai, porque a RN-0084 trata a subcategoria de uma arquivada como uma que não está arquivada.
 
-A _Transação_ não pode ser criada com a _Categoria_ arquivada, nem com a subcategoria de uma arquivada, nem passar a usá-las na edição (RN-0188, RN-0189): quem decide é `isCategorySelectable`, e a recusa responde `422 ARCHIVED_CATEGORY`. A omissão da arquivada na seleção de novos lançamentos (RN-0035, RN-0084) é da tela de lançamento e ainda não existe.
+A _Transação_ não pode ser criada com a _Categoria_ arquivada, nem com a subcategoria de uma arquivada, nem passar a usá-las na edição (RN-0188, RN-0189): quem decide é `isCategorySelectable`, e a recusa responde `422 ARCHIVED_CATEGORY`. A listagem de seleção e a recusa usam o mesmo critério, `Category.isSelectable`, que recebe a categoria pai: `isCategorySelectable` a busca no repositório, e a listagem a encontra entre as _Categorias_ que já carregou, sem uma consulta por subcategoria.

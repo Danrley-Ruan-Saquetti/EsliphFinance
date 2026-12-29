@@ -169,6 +169,28 @@ describe('DebitCardController (e2e)', () => {
 
       expect(response.statusCode).toBe(422)
     })
+
+    it('GET /debit-cards?selectable=true omite os cartões arquivados, que seguem na listagem completa', async () => {
+      const activeId = await createDebitCard('Em uso')
+      const archivedId = await createDebitCard('Fora de uso')
+
+      await request(app.getHttpServer()).patch(`/debit-cards/${archivedId}/archive`).set('authorization', `Bearer ${accessToken}`)
+
+      const selectable = await request(app.getHttpServer()).get('/debit-cards?selectable=true').set('authorization', `Bearer ${accessToken}`)
+      const everything = await request(app.getHttpServer()).get('/debit-cards').set('authorization', `Bearer ${accessToken}`)
+
+      expect(selectable.statusCode).toBe(200)
+      expect(selectable.body.debitCards).not.toContainEqual(expect.objectContaining({ id: archivedId }))
+      expect(selectable.body.debitCards).toContainEqual(expect.objectContaining({ id: activeId }))
+
+      expect(everything.body.debitCards).toContainEqual(expect.objectContaining({ id: archivedId }))
+    })
+
+    it('GET /debit-cards responde 422 para o filtro de seleção inválido', async () => {
+      const response = await request(app.getHttpServer()).get('/debit-cards?selectable=talvez').set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(422)
+    })
   })
 
   describe('Update debit card', () => {

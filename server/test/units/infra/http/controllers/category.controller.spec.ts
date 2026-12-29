@@ -50,9 +50,18 @@ describe('CategoryController', () => {
       await categoriesRepository.create(makeCategory({ ownerId: new UniqueEntityID('owner-a'), name: 'Minha' }))
       await categoriesRepository.create(makeCategory({ ownerId: new UniqueEntityID('owner-b'), name: 'Alheia' }))
 
-      const response = await sut.list({ id: 'owner-a' })
+      const response = await sut.list({ selectable: false }, { id: 'owner-a' })
 
       expect(response.categories.map(category => category.name)).toEqual(['Minha'])
+    })
+
+    it('deve omitir as categorias arquivadas quando o filtro de seleção é pedido (RN-0035)', async () => {
+      await categoriesRepository.create(makeCategory({ ownerId: new UniqueEntityID('owner-a'), name: 'Em uso' }))
+      await categoriesRepository.create(makeCategory({ ownerId: new UniqueEntityID('owner-a'), name: 'Fora de uso', archivedAt: new Date('2026-12-01T12:00:00Z') }))
+
+      const response = await sut.list({ selectable: true }, { id: 'owner-a' })
+
+      expect(response.categories.map(category => category.name)).toEqual(['Em uso'])
     })
   })
 

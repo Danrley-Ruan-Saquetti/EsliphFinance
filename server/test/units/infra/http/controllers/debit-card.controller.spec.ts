@@ -68,9 +68,18 @@ describe('DebitCardController', () => {
       await debitCardsRepository.create(makeDebitCard({ ownerId, name: 'Débito Nubank' }))
       await debitCardsRepository.create(makeDebitCard({ ownerId: new UniqueEntityID('owner-b'), name: 'Débito Inter' }))
 
-      const response = await sut.list({ id: 'owner-a' })
+      const response = await sut.list({ selectable: false }, { id: 'owner-a' })
 
       expect(response.debitCards.map(debitCard => debitCard.name)).toEqual(['Débito Nubank'])
+    })
+
+    it('deve omitir os cartões arquivados quando o filtro de seleção é pedido (RN-0104)', async () => {
+      await debitCardsRepository.create(makeDebitCard({ ownerId, name: 'Em uso' }))
+      await debitCardsRepository.create(makeDebitCard({ ownerId, name: 'Fora de uso', archivedAt: new Date('2026-12-01T12:00:00Z') }))
+
+      const response = await sut.list({ selectable: true }, { id: 'owner-a' })
+
+      expect(response.debitCards.map(debitCard => debitCard.name)).toEqual(['Em uso'])
     })
   })
 

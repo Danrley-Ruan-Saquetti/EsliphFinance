@@ -50,7 +50,7 @@ src/
       middlewares/               # CORS, headers de segurança, x-request-id, redirecionamento HTTPS
       pipes/                     # ZodValidationPipe
       presenters/                # MoneyPresenter, UserPresenter, AccountGroupPresenter, AccountPresenter, DebitCardPresenter, CategoryPresenter, TagPresenter, TransactionPresenter, RefundPresenter, BalanceAdjustmentPresenter, InvoicePresenter, InvoicePaymentPresenter, GoalPresenter
-      schemas/                   # moneySchema, localDateSchema, timeZoneSchema, accountGroupTypeSchema, creditCardLimitSchema, creditCardDaySchema, categoryNatureSchema, incomeOrExpenseTypeSchema, riskyActionBodySchema
+      schemas/                   # moneySchema, localDateSchema, timeZoneSchema, accountGroupTypeSchema, creditCardLimitSchema, creditCardDaySchema, categoryNatureSchema, incomeOrExpenseTypeSchema, riskyActionBodySchema, listSelectionQuerySchema
       http.module.ts             # controllers, casos de uso, APP_FILTER, cadeia de middlewares
 ```
 

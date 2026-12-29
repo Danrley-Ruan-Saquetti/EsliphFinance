@@ -523,3 +523,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 2. Ela estende às demais operações o que a RN-0188 já faz com a _Transação_: o uso novo é recusado, e o histórico continua corrigível. A alternativa 1 mantém as condições sempre verdadeiras, mas contraria a permissão que a RN-0188 dá para alterar o **valor** de uma _Transação_ que já usa a _Conta_. A 3 deixa dinheiro fora do **saldo consolidado** sem o _Usuário_ perceber.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 3, de forma provisória: só a criação de _Transação_ na _Conta_ arquivada e a alteração para passar a usá-la são recusadas (RN-0188).
+
+## DA-0031 — Cartão de Débito ativo de Conta arquivada na seleção de novos lançamentos
+
+- **status:** open
+
+**Contexto**: A RN-0104 omite da seleção o _Cartão de Débito_ arquivado. Nenhuma regra trata do cartão que não está arquivado, mas cuja **conta vinculada** está. Arquivar a _Conta_ não arquiva os cartões dela. A _Transação_ com esse cartão é recusada de qualquer forma, porque usa a **conta vinculada** (RN-0102) e ela está arquivada (RN-0188). Para as subcategorias, a situação equivalente tem regra (RN-0084).
+
+**Impacto**: RN-0025, RN-0102, RN-0104, RN-0105, RN-0106, RN-0188.
+
+**Alternativas**:
+
+1. Omitir da seleção o cartão cuja **conta vinculada** está arquivada, ainda que ele não esteja; ele volta quando a _Conta_ é desarquivada.
+2. Manter o cartão na seleção, e recusar o lançamento por causa da _Conta_.
+3. Arquivar os cartões junto com a _Conta_.
+
+**Recomendação do analista**: Alternativa 1. É o mesmo critério da RN-0084, e a seleção deixa de oferecer um item que sempre leva a uma recusa. A alternativa 3 perde a informação de quais cartões já estavam arquivados antes, necessária ao desarquivar a _Conta_.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 2, de forma provisória: a seleção omite só o cartão arquivado, como a RN-0104 diz.
