@@ -91,6 +91,18 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     return records.map(record => LocalDate.parse(record.date))
   }
 
+  async existsByAccountId(accountId: string): Promise<boolean> {
+    const records = await this.txHost.tx.select({ id: transactions.id }).from(transactions).where(involvesAccount(accountId)).limit(1)
+
+    return records.length > 0
+  }
+
+  async existsByRecurrenceId(recurrenceId: string): Promise<boolean> {
+    const records = await this.txHost.tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.recurrenceId, recurrenceId)).limit(1)
+
+    return records.length > 0
+  }
+
   async existsByDebitCardId(debitCardId: string): Promise<boolean> {
     const records = await this.txHost.tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.debitCardId, debitCardId)).limit(1)
 

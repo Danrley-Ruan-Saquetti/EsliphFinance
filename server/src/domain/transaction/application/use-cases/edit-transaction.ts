@@ -216,7 +216,7 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     transaction: Transaction,
     accountId: string | undefined,
     destinationAccountId: string | undefined,
-  ): Promise<ArchivedAccountError | null> {
+  ): Promise<ResourceNotFoundError | ArchivedAccountError | null> {
     const newAccountIds = [accountId, destinationAccountId].filter(id => id !== undefined).filter(id => !transaction.involvesAccount(id))
 
     return lockActiveAccounts(this.accountsRepository, newAccountIds)

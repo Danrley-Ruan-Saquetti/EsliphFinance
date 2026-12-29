@@ -53,11 +53,10 @@ Cada _Meta_ custa cinco consultas: a _Conta_ e as quatro parcelas do **saldo**. 
 
 ## Persistência
 
-A tabela `goals` tem `account_id`, `name`, `target_amount` em `moneyAmount` e `target_date`, do tipo `date` e nulo quando ausente. As chaves estrangeiras apontam para `users` e `accounts`, sem `ON DELETE CASCADE`: o banco recusa a exclusão de uma _Conta_ com _Meta_ (RN-0024).
+A tabela `goals` tem `account_id`, `name`, `target_amount` em `moneyAmount` e `target_date`, do tipo `date` e nulo quando ausente. As chaves estrangeiras apontam para `users` e `accounts`, sem `ON DELETE CASCADE`: o banco recusa a exclusão de uma _Conta_ com _Meta_, e o `DeleteAccountUseCase` a recusa antes, com a mensagem (RN-0024). Ver [Exclusão da Conta](account.md#exclusão-da-conta).
 
 O índice único `goals_account_id_unique`, em `account_id`, garante a RN-0126 quando dois cadastros para a mesma _Conta_ chegam juntos. Nesse caso o segundo responde 500, e não 409, como nos nomes únicos dos outros contextos. O índice `goals_owner_id_index` atende à listagem.
 
 ## O que ainda não existe
 
-- A exclusão de _Conta_, com a mensagem para a que tem _Meta_ (RN-0024, LIPH-98).
 - A notificação de _Meta_ atingida (LIPH-117).

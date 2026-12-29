@@ -579,4 +579,166 @@ describe('AccountController (e2e)', () => {
       expect(responses.map(({ statusCode }) => statusCode)).toEqual(Array(10).fill(201))
     })
   })
+
+  describe('Delete account', () => {
+    let categoryId: string
+
+    beforeAll(async () => {
+      await resetData()
+
+      const category = await post('/categories', { name: 'Compras', nature: 'both', icon: 'cart', color: '#ff8800' })
+
+      categoryId = category.body.category.id
+    })
+
+    function post(path: string, body: object) {
+      return request(app.getHttpServer()).post(path).set('authorization', `Bearer ${accessToken}`).send(body)
+    }
+
+    function get(path: string) {
+      return request(app.getHttpServer()).get(path).set('authorization', `Bearer ${accessToken}`)
+    }
+
+    function remove(path: string, token = accessToken) {
+      return request(app.getHttpServer()).delete(path).set('authorization', `Bearer ${token}`)
+    }
+
+    async function createCardWithEmptyInvoice(name: string): Promise<{ accountId: string; invoiceId: string }> {
+      const card = await postAccount({ groupId: creditCardGroupId, name, icon: 'card', color: '#000000', limit: 500000, closingDay: 3, dueDay: 10 })
+      const accountId = card.body.account.id
+      const purchase = await post('/transactions', { accountId, categoryId, type: 'expense', amount: 1000, date: '2020-01-10' })
+      const invoices = await get(`/invoices?accountId=${accountId}`)
+
+      await remove(`/transactions/${purchase.body.transaction.id}`)
+
+      return { accountId, invoiceId: invoices.body.invoices[0].id }
+    }
+
+    async function distinctOutcomes(outcomes: Promise<string>[]): Promise<Set<string>> {
+      return new Set(await Promise.all(outcomes))
+    }
+
+    it('DELETE /accounts/:accountId remove a conta sem vínculos', async () => {
+      const accountId = await createAccount('Nubank')
+
+      const response = await remove(`/accounts/${accountId}`)
+      const account = await get(`/accounts/${accountId}`)
+
+      expect(response.statusCode).toBe(204)
+      expect(account.statusCode).toBe(404)
+    })
+
+    it('DELETE /accounts/:accountId remove o cartão junto com a fatura sem lançamento', async () => {
+      const { accountId, invoiceId } = await createCardWithEmptyInvoice('Visa')
+
+      const response = await remove(`/accounts/${accountId}`)
+      const invoice = await get(`/invoices/${invoiceId}`)
+
+      expect(response.statusCode).toBe(204)
+      expect(invoice.statusCode).toBe(404)
+    })
+
+    it('DELETE /accounts/:accountId remove a conta junto com a repetição sem ocorrências e as tags dela', async () => {
+      const accountId = await createAccount('Assinaturas')
+      const tag = await post('/tags', { name: 'Fixas' })
+      const recurrence = { type: 'standard', frequency: 'monthly', endDate: '2020-01-10' }
+      const tagIds = [tag.body.tag.id]
+      const marked = await post('/transactions', { accountId, categoryId, type: 'expense', amount: 1000, date: '2020-01-10', tagIds, recurrence })
+
+      await remove(`/transactions/${marked.body.transaction.id}`)
+
+      const response = await remove(`/accounts/${accountId}`)
+
+      expect(marked.statusCode).toBe(201)
+      expect(response.statusCode).toBe(204)
+    })
+
+    it('DELETE /accounts/:accountId responde 409 para cada vínculo, indicando o arquivamento', async () => {
+      const accountIds = {
+        transaction: await createAccount('Transação'),
+        origin: await createAccount('Origem'),
+        destination: await createAccount('Destino'),
+        recurrence: await createAccount('Repetição'),
+        payer: await createAccount('Pagadora'),
+        adjustment: await createAccount('Ajuste'),
+        debitCard: await createAccount('Débito'),
+        goal: await createAccount('Meta'),
+      }
+      const { accountId: creditCardId, invoiceId } = await createCardWithEmptyInvoice('Master')
+      const transaction = { categoryId, type: 'expense', amount: 1000, date: '2020-01-10' }
+      const recurrence = { type: 'standard', frequency: 'monthly' }
+      const repeated = await post('/transactions', { ...transaction, accountId: accountIds.recurrence, recurrence })
+
+      const links = [
+        await remove(`/transactions/${repeated.body.transaction.id}`),
+        await post('/transactions', { ...transaction, accountId: accountIds.transaction }),
+        await post('/transactions/transfers', {
+          accountId: accountIds.origin,
+          destinationAccountId: accountIds.destination,
+          amount: 1000,
+          date: '2020-01-10',
+        }),
+        await post(`/invoices/${invoiceId}/payments`, { accountId: accountIds.payer, amount: 1000, date: '2020-01-10' }),
+        await post('/balance-adjustments', { accountId: accountIds.adjustment, actualBalance: 1000 }),
+        await post('/debit-cards', { accountId: accountIds.debitCard, name: 'Débito' }),
+        await post('/goals', { accountId: accountIds.goal, name: 'Viagem', targetAmount: 1000 }),
+      ]
+
+      const responses = await Promise.all([...Object.values(accountIds), creditCardId].map(accountId => remove(`/accounts/${accountId}`)))
+
+      expect(links.map(({ statusCode }) => statusCode)).toEqual([204, 201, 201, 201, 201, 201, 201])
+      expect(responses.map(({ statusCode, body }) => [statusCode, body.code, body.message])).toEqual(
+        Array(9).fill([409, 'ACCOUNT_HAS_LINKED_RECORDS', expect.stringContaining('ela pode ser arquivada')]),
+      )
+    })
+
+    it('DELETE /accounts/:accountId responde 404 para a conta de outro usuário', async () => {
+      const accountId = await createAccount('Itaú')
+
+      const response = await remove(`/accounts/${accountId}`, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('DELETE /accounts/:accountId responde 422 para id que não é UUID', async () => {
+      const response = await remove('/accounts/nao-e-uuid')
+
+      expect(response.statusCode).toBe(422)
+    })
+
+    it('DELETE /accounts/:accountId simultâneo ao lançamento deixa passar só um dos dois', async () => {
+      const originId = await createAccount('Outra ponta')
+      const accountIds = await Promise.all(Array.from({ length: 10 }, (_, index) => createAccount(`Lançamento ${index}`)))
+
+      const outcomes = await distinctOutcomes(
+        accountIds.map(async (accountId, index) => {
+          const entry =
+            index % 2 === 0
+              ? post('/transactions', { accountId, categoryId, type: 'expense', amount: 1000, date: '2020-01-10' })
+              : post('/transactions/transfers', { accountId: originId, destinationAccountId: accountId, amount: 1000, date: '2020-01-10' })
+          const [deleted, created] = await Promise.all([remove(`/accounts/${accountId}`), entry])
+
+          return [deleted.statusCode, created.statusCode].join()
+        }),
+      )
+
+      expect(['204,404', '409,201']).toEqual(expect.arrayContaining([...outcomes]))
+    })
+
+    it('DELETE /accounts/:accountId simultâneo ao pagamento da fatura do cartão não entra em impasse', async () => {
+      const payerId = await createAccount('Pagadora do cartão')
+      const cards = await Promise.all(Array.from({ length: 10 }, (_, index) => createCardWithEmptyInvoice(`Cartão ${index}`)))
+
+      const outcomes = await distinctOutcomes(
+        cards.map(async ({ accountId, invoiceId }) => {
+          const payment = post(`/invoices/${invoiceId}/payments`, { accountId: payerId, amount: 1000, date: '2020-01-10' })
+          const [paid, deleted] = await Promise.all([payment, remove(`/accounts/${accountId}`)])
+
+          return [deleted.statusCode, paid.statusCode].join()
+        }),
+      )
+
+      expect(['204,404', '409,201']).toEqual(expect.arrayContaining([...outcomes]))
+    })
+  })
 })

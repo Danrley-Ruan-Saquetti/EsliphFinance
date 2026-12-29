@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
 import { z } from 'zod'
 
 import { ArchiveAccountUseCase } from '@domain/account/application/use-cases/archive-account'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
+import { DeleteAccountUseCase } from '@domain/account/application/use-cases/delete-account'
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
 import { UnarchiveAccountUseCase } from '@domain/account/application/use-cases/unarchive-account'
@@ -48,6 +49,7 @@ export class AccountController {
     private readonly getAccountAvailableLimit: GetAvailableLimitUseCase,
     private readonly archiveAccount: ArchiveAccountUseCase,
     private readonly unarchiveAccount: UnarchiveAccountUseCase,
+    private readonly deleteAccount: DeleteAccountUseCase,
   ) {}
 
   @Post()
@@ -115,6 +117,19 @@ export class AccountController {
     }
 
     return { account: AccountPresenter.toHTTP(result.value.account) }
+  }
+
+  @Delete('/:accountId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async delete(
+    @Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<void> {
+    const result = await this.deleteAccount.execute({ accountId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
   }
 
   @Get('/:accountId/balance')

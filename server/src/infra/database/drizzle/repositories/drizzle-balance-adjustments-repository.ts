@@ -36,6 +36,12 @@ export class DrizzleBalanceAdjustmentsRepository extends BalanceAdjustmentsRepos
     return record ? DrizzleBalanceAdjustmentMapper.toDomain(record) : null
   }
 
+  async existsByAccountId(accountId: string): Promise<boolean> {
+    const records = await this.txHost.tx.select({ id: balanceAdjustments.id }).from(balanceAdjustments).where(eq(balanceAdjustments.accountId, accountId)).limit(1)
+
+    return records.length > 0
+  }
+
   async sumAmountsByAccountId(accountId: string): Promise<Money> {
     const [totals] = await this.txHost.tx
       .select({ adjusted: sql<number>`coalesce(sum(${balanceAdjustments.amount}), 0)::bigint`.mapWith(Number) })

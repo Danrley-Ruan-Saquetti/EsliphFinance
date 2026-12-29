@@ -28,6 +28,13 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
     }
   }
 
+  async delete(recurrence: Recurrence): Promise<void> {
+    const recurrenceId = recurrence.id.toString()
+
+    await this.txHost.tx.delete(recurrenceTags).where(eq(recurrenceTags.recurrenceId, recurrenceId))
+    await this.txHost.tx.delete(recurrences).where(eq(recurrences.id, recurrenceId))
+  }
+
   async findManyStandard({ ownerId, from, to, accountId }: StandardRecurrencesFilter): Promise<Recurrence[]> {
     const records = await this.txHost.tx
       .select()

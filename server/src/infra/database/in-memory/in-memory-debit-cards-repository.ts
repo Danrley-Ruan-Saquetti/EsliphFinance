@@ -34,6 +34,10 @@ export class InMemoryDebitCardsRepository extends DebitCardsRepository {
     return Promise.resolve(this.items.find(debitCard => debitCard.isOwnedBy(ownerId) && debitCard.hasName(name)) ?? null)
   }
 
+  existsByAccountId(accountId: string): Promise<boolean> {
+    return Promise.resolve(this.items.some(debitCard => debitCard.accountId.toString() === accountId))
+  }
+
   findManyByOwnerId(ownerId: string): Promise<DebitCard[]> {
     const ownedDebitCards = this.items.filter(debitCard => debitCard.isOwnedBy(ownerId))
 

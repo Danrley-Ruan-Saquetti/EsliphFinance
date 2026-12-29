@@ -73,6 +73,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `AVAILABLE_LIMIT_DIFFERS_FROM_LIMIT` | 409 | `AvailableLimitDiffersFromLimitError`, no `ArchiveAccountUseCase` |
 | `ACCOUNT_HAS_PLANNED_TRANSACTIONS` | 409 | `AccountHasPlannedTransactionsError`, no `ArchiveAccountUseCase` |
 | `ACCOUNT_HAS_ACTIVE_RECURRENCES` | 409 | `AccountHasActiveRecurrencesError`, no `ArchiveAccountUseCase` |
+| `ACCOUNT_HAS_LINKED_RECORDS` | 409 | `AccountHasLinkedRecordsError`, no `DeleteAccountUseCase`, para a conta com transações, pagamentos de fatura, ajustes de saldo, cartões de débito ou meta |
 | `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` e no `RegisterBalanceAdjustmentUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
@@ -119,6 +120,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `AvailableLimitDiffersFromLimitError` | `src/domain/account/application/use-cases/errors/available-limit-differs-from-limit-error.ts` | `AVAILABLE_LIMIT_DIFFERS_FROM_LIMIT` | `A conta de cartão de crédito só pode ser arquivada quando o limite disponível for igual ao limite` |
 | `AccountHasPlannedTransactionsError` | `src/domain/account/application/use-cases/errors/account-has-planned-transactions-error.ts` | `ACCOUNT_HAS_PLANNED_TRANSACTIONS` | `A conta não pode ser arquivada enquanto possuir transações previstas` |
 | `AccountHasActiveRecurrencesError` | `src/domain/account/application/use-cases/errors/account-has-active-recurrences-error.ts` | `ACCOUNT_HAS_ACTIVE_RECURRENCES` | `A conta não pode ser arquivada enquanto possuir repetições sem data final ou com data final futura` |
+| `AccountHasLinkedRecordsError` | `src/domain/account/application/use-cases/errors/account-has-linked-records-error.ts` | `ACCOUNT_HAS_LINKED_RECORDS` | `A conta possui registros vinculados`; o caso de uso informa o vínculo, como em `A conta não pode ser excluída porque possui transações vinculadas; ela pode ser arquivada` |
 | `AccountWithoutBalanceError` | `src/domain/account/application/use-cases/errors/account-without-balance-error.ts` | `ACCOUNT_WITHOUT_BALANCE` | `A conta de cartão de crédito não possui saldo, e sim limite e faturas` |
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |

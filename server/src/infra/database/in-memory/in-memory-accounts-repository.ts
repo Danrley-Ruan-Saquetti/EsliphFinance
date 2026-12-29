@@ -18,6 +18,12 @@ export class InMemoryAccountsRepository extends AccountsRepository {
     return Promise.resolve()
   }
 
+  delete(account: Account): Promise<void> {
+    this.items = this.items.filter(item => !item.equals(account))
+
+    return Promise.resolve()
+  }
+
   findById(id: string): Promise<Account | null> {
     return Promise.resolve(this.items.find(account => account.id.toString() === id) ?? null)
   }

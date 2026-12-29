@@ -122,6 +122,12 @@ export class Recurrence extends Entity<RecurrenceProps> {
     return series !== null && this.countOccurrences(series, interval) > 0
   }
 
+  hasUnsavedOccurrences(): boolean {
+    const { series } = this.props
+
+    return series !== null && (series.endDate === null || this.countOccurrences(series, { to: series.endDate }) > 0)
+  }
+
   removeTag(tagId: UniqueEntityID): void {
     const { series } = this.props
 

@@ -55,7 +55,7 @@ Há um segundo motivo para usar a porta: **manter uma trava até o fim da grava�
 - o `RegisterInvoicePaymentUseCase` grava só `invoice_payments`, e também a usa apenas pela trava, na _Fatura_;
 - o `RegisterRefundUseCase` a usa pelos dois motivos. Além da trava, na _Conta_ de cartão sem _Fatura_ no período da **data** ele grava a _Fatura_ em `invoices` e o _Estorno_ em `refunds`, e as duas gravações precisam ser atômicas;
 - o `ArchiveAccountUseCase` e o `UnarchiveAccountUseCase` gravam só `accounts`, e a usam apenas pela trava;
-- o `CreateTransactionUseCase`, o `CreateTransferUseCase`, o `EditTransactionUseCase` e o `UpdateAccountUseCase` a usam pelos dois motivos.
+- o `CreateTransactionUseCase`, o `CreateTransferUseCase`, o `EditTransactionUseCase`, o `UpdateAccountUseCase` e o `DeleteAccountUseCase` a usam pelos dois motivos.
 
 O caso de uso com uma gravação só, numa tabela só, e sem trava não precisa da porta.
 
@@ -71,11 +71,16 @@ Atomicidade não é isolamento: o `run` sozinho não impede que duas operações
 - o registro do **pagamento** trava a _Fatura_, e a alteração dos dias da _Conta_ de cartão, que apaga as _Faturas_ futuras, espera por ele antes de ler os **pagamentos** (ADR-0017);
 - o registro de **ajuste de saldo** trava a _Conta_, e dois ajustes simultâneos não gravam a mesma diferença (RN-0132). A criação de uma _Transação_ na mesma _Conta_ e a edição que leva uma _Transação_ para ela também esperam, assim como o registro do **pagamento** de _Fatura_ debitado nela e a edição que leva um **pagamento** para ela, porque a chave estrangeira pede uma trava na linha da _Conta_. A alteração do **saldo inicial** espera porque atualiza essa linha;
 - o arquivamento trava a _Conta_ com `FOR UPDATE` antes de conferir as condições (RN-0107 a RN-0109), e quem leva uma _Transação_ para ela a trava com `FOR NO KEY UPDATE` antes de conferir se está arquivada (RN-0188). Quem chega depois espera e relê a linha: ou o lançamento encontra a _Conta_ arquivada, ou o arquivamento encontra o lançamento. O e2e prova isso com pedidos simultâneos;
-- a alteração e o desarquivamento da _Conta_ a travam com `FOR NO KEY UPDATE` porque o `save` grava a linha inteira, e uma edição que leu antes do arquivamento o desfaria.
+- a alteração e o desarquivamento da _Conta_ a travam com `FOR NO KEY UPDATE` porque o `save` grava a linha inteira, e uma edição que leu antes do arquivamento o desfaria;
+- a exclusão da _Conta_ (RN-0024) a trava com `FOR NO KEY UPDATE`, trava as _Faturas_ dela e só então passa a `FOR UPDATE`, antes de conferir os vínculos.
 
 A diferença entre as duas travas é a chave estrangeira. O registro que aponta para a _Conta_ pede `FOR KEY SHARE` na linha dela, que o `FOR UPDATE` bloqueia e o `FOR NO KEY UPDATE` não. O arquivamento e o **ajuste de saldo** precisam desse bloqueio, para que também o **pagamento** debitado na _Conta_ espere, e não travam mais nenhuma linha. A alteração dos dias da _Conta_ não pode tê-lo: ela espera pela _Fatura_ que o registro do **pagamento** travou, e o **pagamento** esperaria pela _Conta_, num impasse.
 
 As outras operações que mudam o saldo não esperam por essa trava: a edição que mantém a _Transação_ na _Conta_ ou a tira dela, a efetivação, a reversão e a exclusão de _Transações_, o registro de _Estorno_, a edição que mantém o **pagamento** de _Fatura_ na _Conta_ ou o tira dela, a exclusão do **pagamento**, e a alteração e a exclusão do próprio ajuste. Se uma delas confirma entre a leitura do saldo e a gravação do ajuste, a diferença gravada pode não a considerar, e o saldo final fica diferente do informado. Do mesmo modo, a que confirma entre as condições do arquivamento e a gravação dele deixa a _Conta_ arquivada sem que elas valham mais. O resultado é o da mesma operação feita logo depois do arquivamento, que é aceita de forma provisória (DA-0030).
+
+A exclusão precisa das duas travas. O `FOR UPDATE` faz esperar todo registro que aponte para a _Conta_, e a conferência seguinte vê os que confirmaram antes dele. Mas, se ele viesse primeiro numa _Conta_ de cartão, haveria impasse: o registro do **pagamento** já teria travado a _Fatura_ e esperaria pela _Conta_, e a exclusão esperaria pela _Fatura_. O `FOR NO KEY UPDATE` deixa esse **pagamento** terminar e ainda segura a alteração dos dias da _Conta_, que também mexe nas _Faturas_. O e2e prova as duas corridas com pedidos simultâneos.
+
+Quem espera pela exclusão encontra a _Conta_ apagada. A criação de _Transação_, a de _Transferência_, a edição que leva uma _Transação_ para a _Conta_, o **ajuste de saldo**, o arquivamento e a edição da _Conta_ a releem com trava e respondem `404`, assim como o **pagamento** de uma _Fatura_ apagada com ela. O cadastro e a edição de _Cartão de Débito_ e de _Meta_ e o **pagamento** debitado na _Conta_ a leram sem trava: a chave estrangeira impede a gravação, mas a resposta é 500, e não 404.
 
 ## O que ainda não existe
 

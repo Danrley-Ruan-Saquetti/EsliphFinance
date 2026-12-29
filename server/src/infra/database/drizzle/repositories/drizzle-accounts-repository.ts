@@ -22,6 +22,10 @@ export class DrizzleAccountsRepository extends AccountsRepository {
     await this.txHost.tx.update(accounts).set(DrizzleAccountMapper.toPersistence(account)).where(eq(accounts.id, account.id.toString()))
   }
 
+  async delete(account: Account): Promise<void> {
+    await this.txHost.tx.delete(accounts).where(eq(accounts.id, account.id.toString()))
+  }
+
   async findById(id: string): Promise<Account | null> {
     const [record] = await this.txHost.tx.select().from(accounts).where(eq(accounts.id, id))
 

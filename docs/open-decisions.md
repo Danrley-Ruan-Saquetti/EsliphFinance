@@ -541,3 +541,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. É o mesmo critério da RN-0084, e a seleção deixa de oferecer um item que sempre leva a uma recusa. A alternativa 3 perde a informação de quais cartões já estavam arquivados antes, necessária ao desarquivar a _Conta_.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 2, de forma provisória: a seleção omite só o cartão arquivado, como a RN-0104 diz.
+
+## DA-0034 — Exclusão da Conta cuja Repetição ainda é a de uma Transação de outra Conta
+
+- **status:** open
+
+**Contexto**: A _Repetição_ "Padrão" guarda a _Conta_ das suas _Ocorrências_, e a edição da _Transação_ marcada não a altera (ADR-0018). O _Usuário_ pode levar essa _Transação_ para outra _Conta_ e ficar com uma _Repetição_ que aponta para a primeira, sem nenhuma _Ocorrência_ quando a **data final** é anterior à segunda data. Nesse caso a primeira _Conta_ não tem nenhum dos vínculos que a RN-0024 lista, mas a _Transação_ que está na outra ainda é identificada como parte dessa _Repetição_ (RN-0059). Nenhuma regra diz se isso impede a exclusão da _Conta_, nem o que acontece com a _Repetição_.
+
+**Impacto**: RN-0024, RN-0059, RN-0063, RN-0066.
+
+**Alternativas**:
+
+1. Excluir a _Conta_ e a _Repetição_, e a _Transação_ da outra _Conta_ deixa de pertencer a uma _Repetição_.
+2. Recusar a exclusão enquanto a _Transação_ existir, indicando o arquivamento.
+3. Levar a _Repetição_ junto quando a _Transação_ marcada muda de _Conta_.
+
+**Recomendação do analista**: Alternativa 1. A _Conta_ não tem vínculo da RN-0024, e uma _Repetição_ sem _Ocorrências_ não informa mais nada ao _Usuário_. A alternativa 2 o impede de excluir uma _Conta_ que ele vê vazia. A 3 muda o alcance da edição de uma ocorrência, que é assunto da RN-0066.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 2, de forma provisória, porque ela não altera nenhum registro.

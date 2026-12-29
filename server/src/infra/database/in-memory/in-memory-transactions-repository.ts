@@ -64,6 +64,14 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve([...new Set(dates)].sort().map(text => LocalDate.parse(text)))
   }
 
+  existsByAccountId(accountId: string): Promise<boolean> {
+    return Promise.resolve(this.items.some(transaction => transaction.involvesAccount(accountId)))
+  }
+
+  existsByRecurrenceId(recurrenceId: string): Promise<boolean> {
+    return Promise.resolve(this.items.some(transaction => transaction.recurrenceId?.toString() === recurrenceId))
+  }
+
   existsByDebitCardId(debitCardId: string): Promise<boolean> {
     return Promise.resolve(this.items.some(transaction => transaction.debitCardId?.toString() === debitCardId))
   }

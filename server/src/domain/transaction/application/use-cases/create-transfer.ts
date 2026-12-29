@@ -65,10 +65,10 @@ export class CreateTransferUseCase implements UseCase<CreateTransferRequest, Cre
       return left(accountsError)
     }
 
-    const archivedAccountError = await lockActiveAccounts(this.accountsRepository, [accountId, destinationAccountId])
+    const lockError = await lockActiveAccounts(this.accountsRepository, [accountId, destinationAccountId])
 
-    if (archivedAccountError) {
-      return left(archivedAccountError)
+    if (lockError) {
+      return left(lockError)
     }
 
     const tagsError = await validateTags(this.tagsRepository, { ownerId, tagIds })

@@ -11,6 +11,7 @@ import { ArchiveDebitCardUseCase } from '@domain/account/application/use-cases/a
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
 import { CreateAccountGroupUseCase } from '@domain/account/application/use-cases/create-account-group'
 import { CreateDebitCardUseCase } from '@domain/account/application/use-cases/create-debit-card'
+import { DeleteAccountUseCase } from '@domain/account/application/use-cases/delete-account'
 import { DeleteAccountGroupUseCase } from '@domain/account/application/use-cases/delete-account-group'
 import { DeleteDebitCardUseCase } from '@domain/account/application/use-cases/delete-debit-card'
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
@@ -312,6 +313,42 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: UnarchiveAccountUseCase,
       useFactory: (accountsRepository: AccountsRepository, unitOfWork: UnitOfWork) => new UnarchiveAccountUseCase(accountsRepository, unitOfWork),
       inject: [AccountsRepository, UnitOfWork],
+    },
+    {
+      provide: DeleteAccountUseCase,
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        invoicePaymentsRepository: InvoicePaymentsRepository,
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+        debitCardsRepository: DebitCardsRepository,
+        goalsRepository: GoalsRepository,
+        invoicesRepository: InvoicesRepository,
+        unitOfWork: UnitOfWork,
+      ) =>
+        new DeleteAccountUseCase(
+          accountsRepository,
+          transactionsRepository,
+          recurrencesRepository,
+          invoicePaymentsRepository,
+          balanceAdjustmentsRepository,
+          debitCardsRepository,
+          goalsRepository,
+          invoicesRepository,
+          unitOfWork,
+        ),
+      inject: [
+        AccountsRepository,
+        TransactionsRepository,
+        RecurrencesRepository,
+        InvoicePaymentsRepository,
+        BalanceAdjustmentsRepository,
+        DebitCardsRepository,
+        GoalsRepository,
+        InvoicesRepository,
+        UnitOfWork,
+      ],
     },
     {
       provide: CreateDebitCardUseCase,

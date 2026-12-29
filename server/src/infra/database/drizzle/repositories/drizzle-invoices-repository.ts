@@ -69,6 +69,14 @@ export class DrizzleInvoicesRepository extends InvoicesRepository {
     return record ? DrizzleInvoiceMapper.toDomain(record) : null
   }
 
+  async lockManyByAccountId(accountId: string): Promise<void> {
+    await this.txHost.tx.select({ id: invoices.id }).from(invoices).where(eq(invoices.accountId, accountId)).for('update')
+  }
+
+  async deleteManyByAccountId(accountId: string): Promise<void> {
+    await this.txHost.tx.delete(invoices).where(eq(invoices.accountId, accountId))
+  }
+
   async deleteManyStartingAfter(accountId: string, date: LocalDate): Promise<void> {
     await this.txHost.tx.delete(invoices).where(and(eq(invoices.accountId, accountId), gt(invoices.periodStart, date.toString())))
   }
