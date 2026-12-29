@@ -300,6 +300,8 @@ As _Ocorrências_ não gravadas entram só no `projectedBalance`, por uma quinta
 
 O cálculo do que está gravado fica na função `calculateAccountBalance`, chamada pela consulta do saldo e pelo registro do **ajuste de saldo**. O ajuste é a diferença para o saldo que a consulta mostra, então os dois precisam do mesmo cálculo: uma parcela nova do saldo entra ali e vale para ambos. As _Ocorrências_ ficam fora dela porque não alteram o `balance`, que é a base do ajuste.
 
+O progresso da _Meta_ precisa só do `balance`, sem data nenhuma. `calculateSettledBalance`, no mesmo arquivo, o devolve a partir de `TransactionsRepository.sumSettledAmountsByAccountId(accountId)`. A composição com os _Estornos_, os ajustes e os **pagamentos** é a mesma função interna nas duas, então uma parcela nova do saldo vale também para as _Metas_. Ver [Metas](goal.md#progresso).
+
 ## Ajuste de saldo
 
 O **ajuste de saldo** corrige a _Conta_ "Padrão" cujo saldo calculado não bate com o real (RF-0017). `POST /balance-adjustments` recebe `accountId` e `actualBalance`, o saldo real em centavos, e responde `201 { balanceAdjustment }`. O valor gravado é `actualBalance` menos o `balance` calculado (RN-0132), então o `balance` seguinte é igual ao informado. As "Previstas" ficam fora da diferença, porque não estão no `balance` (RN-0050).

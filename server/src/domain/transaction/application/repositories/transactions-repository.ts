@@ -25,4 +25,5 @@ export abstract class TransactionsRepository {
   abstract existsByDebitCardId(debitCardId: string): Promise<boolean>
   abstract removeTagFromAll(tagId: string): Promise<void>
   abstract sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals>
+  abstract sumSettledAmountsByAccountId(accountId: string): Promise<Money>
 }
