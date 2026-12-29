@@ -243,6 +243,16 @@ describe('Recurrence', () => {
     expect(recurrence.hasOccurrences({ to: LocalDate.parse('2027-01-10') })).toBe(true)
   })
 
+  it('deve responder se resta alguma ocorrência não gravada na repetição inteira (RN-0063, RN-0204)', () => {
+    const startDate = LocalDate.parse('2026-12-10')
+    const endingOn = (endDate: string) => makeStandardRecurrence({ startDate, endDate: LocalDate.parse(endDate) })
+
+    expect(makeStandardRecurrence({ startDate }).hasUnsavedOccurrences()).toBe(true)
+    expect(endingOn('2027-01-10').hasUnsavedOccurrences()).toBe(true)
+    expect(endingOn('2027-01-09').hasUnsavedOccurrences()).toBe(false)
+    expect(createInstallments(2).hasUnsavedOccurrences()).toBe(false)
+  })
+
   it('não deve estar ativa nem ter ocorrências na repetição do tipo "Parcelas" (RN-0060)', () => {
     const recurrence = createInstallments(2)
 

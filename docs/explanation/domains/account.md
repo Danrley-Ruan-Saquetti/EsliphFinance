@@ -1,6 +1,6 @@
 # Grupos de Contas, Contas e Cartões de Débito
 
-> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RF-0005 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0025 · RN-0026 · RN-0027 · RN-0085 · RN-0103 · RN-0104 · RN-0105 · RN-0106 · RN-0107 · RN-0108 · RN-0109 · RN-0137 · RN-0138 · RN-0139 · RN-0180 · RN-0182 · RN-0183 · RN-0185 · RN-0186 · RN-0188 · RN-0204 · RN-0212 · RN-0213
+> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RF-0005 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0024 · RN-0025 · RN-0026 · RN-0027 · RN-0085 · RN-0103 · RN-0104 · RN-0105 · RN-0106 · RN-0107 · RN-0108 · RN-0109 · RN-0137 · RN-0138 · RN-0139 · RN-0180 · RN-0182 · RN-0183 · RN-0185 · RN-0186 · RN-0188 · RN-0204 · RN-0212 · RN-0213
 
 O _Grupo de Contas_ define a natureza operacional das _Contas_ que ficam nele: com saldo, no tipo "Padrão", ou com limite e _Faturas_, no tipo "Cartão de Crédito" (RN-0015). Este contexto guarda o grupo (nome, tipo e dono), as _Contas_ que ficam nele e os _Cartões de Débito_ vinculados a elas.
 
@@ -80,7 +80,7 @@ O `groupId` move a _Conta_ para outro grupo do mesmo usuário. A troca para um g
 
 O `AccountPresenter` não expõe o dono. `archivedAt` sai nulo na _Conta_ ativa. `initialBalance` sai no formato do `MoneyPresenter` na _Conta_ "Padrão" e `null` na de cartão; `creditCard` sai com `limit`, `closingDay` e `dueDay` na _Conta_ de cartão e `null` na "Padrão". A _Conta_ de cartão não expõe **saldo** (RN-0022). O **saldo** calculado da "Padrão" (RN-0021) não sai aqui: ele depende das _Transações_ e tem rota própria, `GET /accounts/:accountId/balance`, descrita em [Transações](transaction.md#saldo-da-conta). O **ajuste de saldo** da _Conta_ (RN-0132) também está [lá](transaction.md#ajuste-de-saldo). O **limite disponível** da _Conta_ de cartão (RN-0023) sai das _Faturas_ e também tem rota própria, `GET /accounts/:accountId/available-limit`, descrita em [Faturas](invoice.md#limite-disponível). O encerramento das repetições da _Conta_ (RN-0110) está em [Transações](transaction.md#encerramento-das-repetições-da-conta).
 
-A listagem traz também as _Contas_ arquivadas, porque é por ela que o _Usuário_ as encontra para desarquivar. A tela que seleciona a _Conta_ de um novo lançamento pede `GET /accounts?selectable=true`, que omite as arquivadas (RN-0025); a desarquivada volta a aparecer nela (RN-0106). A exclusão (RN-0024) ainda não existe.
+A listagem traz também as _Contas_ arquivadas, porque é por ela que o _Usuário_ as encontra para desarquivar. A tela que seleciona a _Conta_ de um novo lançamento pede `GET /accounts?selectable=true`, que omite as arquivadas (RN-0025); a desarquivada volta a aparecer nela (RN-0106).
 
 ### Arquivamento da Conta
 
@@ -104,13 +104,37 @@ O arquivamento preserva os lançamentos, que continuam na listagem e na consulta
 
 O arquivamento lê a _Conta_ com `findByIdForUpdate` e grava na mesma `UnitOfWork`, para que um lançamento simultâneo não passe entre as condições e a gravação. Ver [Persistência](../persistence.md#transação-entre-repositórios).
 
+### Exclusão da Conta
+
+`DELETE /accounts/:accountId` apaga a linha e responde `204`. A exclusão é física: nenhuma RN pede exclusão lógica da _Conta_. A arquivada sem vínculos também é excluída. A _Conta_ de outro usuário responde `404`, como a inexistente.
+
+A _Conta_ com vínculo não é excluída (RN-0024) e responde `409 ACCOUNT_HAS_LINKED_RECORDS`. O `code` é um só, porque a saída é a mesma para todos os vínculos, e a mensagem diz qual deles foi encontrado e que a _Conta_ pode ser arquivada. O `DeleteAccountUseCase` confere nesta ordem:
+
+| Vínculo | O que conta |
+| ------- | ----------- |
+| _Transações_ | as gravadas em qualquer situação, com a _Conta_ como **conta**, origem ou destino |
+| _Ocorrências_ não gravadas | a _Repetição_ "Padrão" que tenha alguma, também com a _Conta_ como destino: elas são _Transações_ em todas as regras (RN-0204) |
+| **Pagamentos** de _Fatura_ | os debitados na _Conta_ "Padrão" e os das _Faturas_ da _Conta_ de cartão |
+| **Ajustes de saldo** | todos, inclusive o de valor zero |
+| _Cartões de Débito_ | os ativos e os arquivados |
+| _Metas_ | a que tem a _Conta_ como **conta vinculada** |
+
+Duas tabelas apontam para `accounts` sem ser vínculo da RN-0024, e as linhas delas saem junto com a _Conta_:
+
+- as _Faturas_ sem lançamento nem **pagamento**, que ficam gravadas depois que a _Transação_ é excluída ou muda de data ou de _Conta_. Elas só guardam **período** e **data de vencimento**;
+- a _Repetição_ "Padrão" sem nenhuma _Ocorrência_ além da _Transação_ marcada, quando essa _Transação_ já foi excluída. É o caso da **data final** anterior à segunda data da série.
+
+Se a _Transação_ marcada dessa _Repetição_ foi levada para outra _Conta_, ela ainda guarda o `recurrenceId`, e a exclusão é recusada com o mesmo `409`, de forma provisória (DA-0034).
+
+A leitura com trava, as conferências e as exclusões ficam na mesma `UnitOfWork`, para que um registro simultâneo não passe entre elas. A ordem das travas está em [Persistência](../persistence.md#transação-entre-repositórios).
+
 ## Cartões de Débito
 
 O _Cartão de Débito_ é um meio de pagamento vinculado a uma _Conta_ de grupo "Padrão", e não uma _Conta_ (RN-0026): não tem saldo, ícone nem cor, só o **nome** e a **conta vinculada** (RN-0027). O uso do cartão numa _Transação_ afeta o saldo da conta vinculada (RN-0028): a "Despesa" com cartão é lançada na própria conta vinculada, descrita em [Transações](transaction.md#cartão-de-débito).
 
 ### Modelo
 
-A entidade `DebitCard` guarda o dono, o `accountId` da conta vinculada, o nome e o instante do arquivamento (`archivedAt`, ausente no cartão ativo), e lança `InvariantError` para o nome vazio. Ela fica no contexto de contas porque só existe pendurada numa _Conta_. A tabela `debit_cards` tem a chave estrangeira `account_id` para `accounts` e o índice `debit_cards_account_id_index`, que vai servir à checagem de vínculo na exclusão da _Conta_ (RN-0024, T46).
+A entidade `DebitCard` guarda o dono, o `accountId` da conta vinculada, o nome e o instante do arquivamento (`archivedAt`, ausente no cartão ativo), e lança `InvariantError` para o nome vazio. Ela fica no contexto de contas porque só existe pendurada numa _Conta_. A tabela `debit_cards` tem a chave estrangeira `account_id` para `accounts` e o índice `debit_cards_account_id_index`, que serve à checagem de vínculo na exclusão da _Conta_ (RN-0024).
 
 ### Cadastro e edição
 

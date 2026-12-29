@@ -49,6 +49,12 @@ export class InMemoryInvoicePaymentsRepository extends InvoicePaymentsRepository
     return Promise.resolve([...new Set(dates)].sort().map(text => LocalDate.parse(text)))
   }
 
+  existsInvolvingAccountId(accountId: string): Promise<boolean> {
+    return Promise.resolve(
+      this.items.some(payment => payment.accountId.toString() === accountId || payment.creditCardAccountId.toString() === accountId),
+    )
+  }
+
   sumAmountsByInvoiceIds(invoiceIds: string[]): Promise<Map<string, Money>> {
     const totals = new Map<string, Money>()
 

@@ -12,6 +12,14 @@ export class InMemoryRecurrencesRepository extends RecurrencesRepository {
     return Promise.resolve()
   }
 
+  delete(recurrence: Recurrence): Promise<void> {
+    const index = this.items.findIndex(item => item.equals(recurrence))
+
+    this.items.splice(index, 1)
+
+    return Promise.resolve()
+  }
+
   findManyStandard({ ownerId, from, to, accountId }: StandardRecurrencesFilter): Promise<Recurrence[]> {
     const matches = this.items.filter(recurrence => {
       const { series } = recurrence

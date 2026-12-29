@@ -6,5 +6,6 @@ export abstract class BalanceAdjustmentsRepository {
   abstract save(balanceAdjustment: BalanceAdjustment): Promise<void>
   abstract delete(balanceAdjustment: BalanceAdjustment): Promise<void>
   abstract findById(id: string): Promise<BalanceAdjustment | null>
+  abstract existsByAccountId(accountId: string): Promise<boolean>
   abstract sumAmountsByAccountIds(accountIds: string[]): Promise<Money>
 }

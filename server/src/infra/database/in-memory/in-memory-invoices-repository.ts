@@ -39,6 +39,18 @@ export class InMemoryInvoicesRepository extends InvoicesRepository {
     return Promise.resolve(next.sort((a, b) => (a.period.start.isBefore(b.period.start) ? -1 : 1))[0] ?? null)
   }
 
+  lockManyByAccountId(): Promise<void> {
+    return Promise.resolve()
+  }
+
+  deleteManyByAccountId(accountId: string): Promise<void> {
+    for (const invoice of this.itemsOf(accountId)) {
+      this.items.splice(this.items.indexOf(invoice), 1)
+    }
+
+    return Promise.resolve()
+  }
+
   deleteManyStartingAfter(accountId: string, date: LocalDate): Promise<void> {
     for (const invoice of this.itemsOf(accountId)) {
       if (invoice.period.start.isAfter(date)) {

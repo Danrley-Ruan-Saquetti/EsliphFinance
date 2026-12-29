@@ -41,6 +41,12 @@ export class DrizzleDebitCardsRepository extends DebitCardsRepository {
     return record ? DrizzleDebitCardMapper.toDomain(record) : null
   }
 
+  async existsByAccountId(accountId: string): Promise<boolean> {
+    const records = await this.txHost.tx.select({ id: debitCards.id }).from(debitCards).where(eq(debitCards.accountId, accountId)).limit(1)
+
+    return records.length > 0
+  }
+
   async findManyByOwnerId(ownerId: string): Promise<DebitCard[]> {
     const records = await this.txHost.tx
       .select()

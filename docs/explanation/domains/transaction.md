@@ -60,7 +60,7 @@ A exceção da RN-0042 para a _Transação_ importada "A classificar" não exist
 
 A _Transação_ não é criada numa _Conta_ arquivada, e a edição não a leva para uma (RN-0188). Na _Transferência_, a recusa vale para a origem e para o destino. A _Transação_ que já usa a _Conta_ arquivada continua editável: reenviar a mesma _Conta_ não é troca, nem inverter a origem e o destino de uma _Transferência_ que já usa as duas.
 
-A conferência lê a _Conta_ com trava, na mesma `UnitOfWork` da gravação, e o arquivamento simultâneo espera por ela ou é visto por ela. Quem confere mais de uma _Conta_ é `lockActiveAccounts`, que as trava em ordem de id: sem a ordem, duas _Transferências_ simultâneas em sentidos opostos esperariam uma pela outra.
+A conferência lê a _Conta_ com trava, na mesma `UnitOfWork` da gravação, e o arquivamento simultâneo espera por ela ou é visto por ela. Quem confere mais de uma _Conta_ é `lockActiveAccounts`, que as trava em ordem de id: sem a ordem, duas _Transferências_ simultâneas em sentidos opostos esperariam uma pela outra. A _Conta_ excluída enquanto o lançamento esperava pela trava responde `404`.
 
 ### Categoria arquivada
 
@@ -156,6 +156,7 @@ As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 | [Valor total e detalhe da _Fatura_](invoice.md#valor-total) | entra na _Fatura_ gravada cujo período contém a data (RN-0053); não abre _Fatura_ (DA-0020) |
 | [Receitas e despesas do mês](dashboard.md#receitas-e-despesas-do-mês) | soma ao previsto do mês da data (RN-0142); a de _Transferência_ não soma (RN-0047) |
 | Exclusão e troca da conta vinculada do _Cartão de Débito_ | bloqueia as duas (RN-0103, RN-0212) |
+| [Exclusão da _Conta_](account.md#exclusão-da-conta) | bloqueia (RN-0024) |
 | Exclusão da _Tag_ | a _Tag_ sai da série (RN-0115) |
 
 A recusa da DA-0014 mora em `validateRecurrenceStart`. O cálculo já funciona com a data fora da frequência, então aceitar essa data é remover a verificação.

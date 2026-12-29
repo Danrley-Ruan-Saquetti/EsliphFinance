@@ -7,7 +7,9 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { ArchiveAccountUseCase } from '@domain/account/application/use-cases/archive-account'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
+import { DeleteAccountUseCase } from '@domain/account/application/use-cases/delete-account'
 import { AccountBalanceNotZeroError } from '@domain/account/application/use-cases/errors/account-balance-not-zero-error'
+import { AccountHasLinkedRecordsError } from '@domain/account/application/use-cases/errors/account-has-linked-records-error'
 import { AccountNameAlreadyInUseError } from '@domain/account/application/use-cases/errors/account-name-already-in-use-error'
 import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
@@ -23,6 +25,8 @@ import { TransactionType } from '@domain/transaction/enterprise/entities/transac
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
+import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
+import { InMemoryGoalsRepository } from '@infra/database/in-memory/in-memory-goals-repository'
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoiceTotalsRepository } from '@infra/database/in-memory/in-memory-invoice-totals-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
@@ -113,6 +117,17 @@ describe('AccountController', () => {
         invoicePaymentsRepository,
       ),
       new UnarchiveAccountUseCase(accountsRepository, unitOfWork),
+      new DeleteAccountUseCase(
+        accountsRepository,
+        transactionsRepository,
+        recurrencesRepository,
+        invoicePaymentsRepository,
+        balanceAdjustmentsRepository,
+        new InMemoryDebitCardsRepository(),
+        new InMemoryGoalsRepository(),
+        invoicesRepository,
+        unitOfWork,
+      ),
       new EndAccountRecurrencesUseCase(recurrencesRepository, transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork),
     )
 
@@ -223,6 +238,24 @@ describe('AccountController', () => {
 
     it('deve lançar o erro do caso de uso quando a conta é de outro usuário (RN-0011)', async () => {
       await expect(sut.unarchive('account-1', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('delete', () => {
+    beforeEach(async () => {
+      await accountsRepository.create(makeAccount({ ownerId: ownerA }, new UniqueEntityID('account-1')))
+    })
+
+    it('deve remover a conta sem vínculos do usuário do token (RN-0024)', async () => {
+      await sut.delete('account-1', { id: 'owner-a' })
+
+      expect(accountsRepository.items).toHaveLength(0)
+    })
+
+    it('deve lançar o erro do caso de uso quando a conta possui transações (RN-0024)', async () => {
+      await transactionsRepository.create(makeTransaction({ ownerId: ownerA, accountId: new UniqueEntityID('account-1') }))
+
+      await expect(sut.delete('account-1', { id: 'owner-a' })).rejects.toBeInstanceOf(AccountHasLinkedRecordsError)
     })
   })
 

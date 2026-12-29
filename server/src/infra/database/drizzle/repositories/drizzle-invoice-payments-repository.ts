@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, getTableColumns, gt, gte, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gt, gte, inArray, lte, or, sql } from 'drizzle-orm'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
@@ -63,6 +63,16 @@ export class DrizzleInvoicePaymentsRepository extends InvoicePaymentsRepository 
       .orderBy(asc(invoicePayments.invoiceReferenceDate))
 
     return records.map(record => LocalDate.parse(record.date))
+  }
+
+  async existsInvolvingAccountId(accountId: string): Promise<boolean> {
+    const records = await this.txHost.tx
+      .select({ id: invoicePayments.id })
+      .from(invoicePayments)
+      .where(or(eq(invoicePayments.accountId, accountId), eq(invoicePayments.creditCardAccountId, accountId)))
+      .limit(1)
+
+    return records.length > 0
   }
 
   async sumAmountsByInvoiceIds(invoiceIds: string[]): Promise<Map<string, Money>> {
