@@ -48,6 +48,10 @@ export class Invoice extends Entity<InvoiceProps> {
     return this.props.ownerId.toString() === userId
   }
 
+  isFutureOn(today: LocalDate): boolean {
+    return today.isBefore(this.props.period.start)
+  }
+
   isOverdueOn(today: LocalDate): boolean {
     return today.isAfter(this.props.dueDate)
   }

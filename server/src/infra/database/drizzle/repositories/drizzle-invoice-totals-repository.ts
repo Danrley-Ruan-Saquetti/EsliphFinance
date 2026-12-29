@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 
 import { Money } from '@core/value-objects/money'
 import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
@@ -52,5 +52,23 @@ export class DrizzleInvoiceTotalsRepository extends InvoiceTotalsRepository {
     }
 
     return totals
+  }
+
+  async sumInstallmentsByInvoiceIds(invoiceIds: string[]): Promise<Map<string, Money>> {
+    if (invoiceIds.length === 0) {
+      return new Map()
+    }
+
+    const installments = await this.txHost.tx
+      .select({ invoiceId: invoices.id, amount: chargedAmount })
+      .from(invoices)
+      .innerJoin(
+        transactions,
+        and(eq(transactions.accountId, invoices.accountId), gte(transactions.date, invoices.periodStart), lte(transactions.date, invoices.closingDate)),
+      )
+      .where(and(inArray(invoices.id, invoiceIds), isNotNull(transactions.installmentNumber)))
+      .groupBy(invoices.id)
+
+    return new Map(installments.map(({ invoiceId, amount }) => [invoiceId, Money.fromCents(amount)]))
   }
 }

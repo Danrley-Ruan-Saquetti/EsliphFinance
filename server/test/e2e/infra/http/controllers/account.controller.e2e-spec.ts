@@ -331,4 +331,65 @@ describe('AccountController (e2e)', () => {
       expect(response.statusCode).toBe(404)
     })
   })
+
+  describe('Get available limit', () => {
+    let checkingId: string
+    let creditCardId: string
+
+    beforeAll(async () => {
+      await resetData()
+
+      const card = await postAccount({ groupId: creditCardGroupId, name: 'Visa', icon: 'card', color: '#000000', limit: 500000, closingDay: 3, dueDay: 10 })
+
+      checkingId = await createAccount('Nubank')
+      creditCardId = card.body.account.id
+    })
+
+    function post(path: string, body: object) {
+      return request(app.getHttpServer()).post(path).set('authorization', `Bearer ${accessToken}`).send(body)
+    }
+
+    function getAvailableLimit(accountId: string, token = accessToken) {
+      return request(app.getHttpServer()).get(`/accounts/${accountId}/available-limit`).set('authorization', `Bearer ${token}`)
+    }
+
+    it('GET /accounts/:accountId/available-limit desconta a compra parcelada inteira e devolve o pagamento', async () => {
+      const category = await post('/categories', { name: 'Compras', nature: 'expense', icon: 'cart', color: '#ff8800' })
+      const purchase = { accountId: creditCardId, categoryId: category.body.category.id, type: 'expense', date: '2099-01-28' }
+
+      await post('/transactions', { ...purchase, amount: 7700 })
+      await post('/transactions', { ...purchase, amount: 100000, recurrence: { type: 'installments', installmentCount: 10 } })
+
+      const afterPurchase = await getAvailableLimit(creditCardId)
+
+      const invoices = await request(app.getHttpServer()).get(`/invoices?accountId=${creditCardId}`).set('authorization', `Bearer ${accessToken}`)
+
+      await post(`/invoices/${invoices.body.invoices[0].id}/payments`, { accountId: checkingId, amount: 4000, date: '2026-12-01' })
+
+      const afterPayment = await getAvailableLimit(creditCardId)
+
+      expect(afterPurchase.statusCode).toBe(200)
+      expect(afterPurchase.body).toEqual({ availableLimit: { amountInCents: 400000, formatted: '4000.00' } })
+      expect(afterPayment.body).toEqual({ availableLimit: { amountInCents: 404000, formatted: '4040.00' } })
+    })
+
+    it('GET /accounts/:accountId/available-limit responde 422 para a conta de grupo "Padrão"', async () => {
+      const response = await getAvailableLimit(checkingId)
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('INCOMPATIBLE_ACCOUNT_GROUP_TYPE')
+    })
+
+    it('GET /accounts/:accountId/available-limit responde 404 para a conta de outro usuário', async () => {
+      const response = await getAvailableLimit(creditCardId, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('GET /accounts/:accountId/available-limit responde 422 para id que não é UUID', async () => {
+      const response = await getAvailableLimit('nao-e-uuid')
+
+      expect(response.statusCode).toBe(422)
+    })
+  })
 })

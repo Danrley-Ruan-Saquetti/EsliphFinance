@@ -400,3 +400,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 2, que é o que o banco faz: a dívida não paga chega na fatura do mês seguinte mesmo sem compras, e o _Usuário_ a paga ali. O custo é decidir quem abre essa _Fatura_, já que o vencimento passa sem nenhuma operação do _Usuário_ e a consulta não grava nada. A alternativa 1 não perde a dívida, mas a mostra na _Fatura_ errada, ou em nenhuma além da vencida.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a consulta de _Faturas_ segue a alternativa 1, de forma provisória. Nada é gravado, então a troca para a alternativa 2 não exige corrigir registros.
+
+## DA-0024 — Lançamentos e pagamentos da Fatura futura no limite disponível
+
+- **status:** open
+
+**Contexto**: A RN-0023 subtrai do **limite** o **saldo devedor** da _Fatura_ "Aberta" e das fechadas não vencidas, mas, das _Faturas_ futuras, só as parcelas. Uma _Fatura_ futura também pode ter uma despesa "Prevista" avulsa, uma ocorrência não persistida da repetição do **tipo** "Padrão" (RN-0204), o **saldo anterior** de uma vencida, quando não há _Fatura_ entre as duas (DA-0023), e **pagamento** antecipado (RN-0057). O texto não cita os três primeiros, e nenhuma regra diz como o **pagamento** afeta o **limite disponível** quando ele os cobre. Deixar o **saldo anterior** de fora faz a dívida sumir do cálculo: com uma vencida de R$ 1.000,00 cuja seguinte gravada é futura, o **limite disponível** ficaria igual ao **limite**, e pagar os R$ 1.000,00 o elevaria acima dele. Uma _Fatura_ futura com uma parcela de R$ 100,00 e uma despesa avulsa de R$ 50,00 reduz o **limite disponível** em R$ 100,00; paga antes por R$ 150,00, ela não reduz nada, e falta dizer se os R$ 50,00 restantes o aumentam.
+
+**Impacto**: RN-0023, RN-0057, RN-0091, RN-0094, RN-0108, RN-0204. A RN-0108 só permite arquivar a _Conta_ quando o **limite disponível** é igual ao **limite**, então uma sobra de **pagamento** impede o arquivamento.
+
+**Alternativas**:
+
+1. Subtrair as parcelas e o **saldo anterior**, e devolver o **pagamento** inteiro, mesmo acima deles, como crédito.
+2. Subtrair as parcelas e o **saldo anterior**, e devolver o **pagamento** até o valor deles; a sobra só conta quando a _Fatura_ ficar "Aberta".
+3. Subtrair o **saldo devedor** da _Fatura_ futura, com todos os seus lançamentos, como na "Aberta".
+
+**Recomendação do analista**: Alternativa 1. O dinheiro pago já saiu da _Conta_ pagadora e está no cartão, qualquer que seja o lançamento que ele cobre, e a "Aberta" já trata a sobra como crédito. A alternativa 2 esconde esse crédito até a _Fatura_ abrir. A 3 é a mais simples de explicar, mas muda a RN-0023 e reduz o limite por compras que ainda não foram feitas, o que o banco não faz.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória. Nada é gravado, então a troca não exige corrigir registros.

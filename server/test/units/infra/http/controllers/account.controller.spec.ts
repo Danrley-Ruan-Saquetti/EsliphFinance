@@ -2,19 +2,24 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
 import { AccountNameAlreadyInUseError } from '@domain/account/application/use-cases/errors/account-name-already-in-use-error'
 import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
+import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
+import { GetAvailableLimitUseCase } from '@domain/invoice/application/use-cases/get-available-limit'
+import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
+import { InMemoryInvoiceTotalsRepository } from '@infra/database/in-memory/in-memory-invoice-totals-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
@@ -24,6 +29,7 @@ import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-use
 import { AccountController } from '@infra/http/controllers/account.controller'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeAccountGroup } from '@tests/factories/make-account-group'
+import { makeInvoice } from '@tests/factories/make-invoice'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -33,6 +39,7 @@ const ownerA = new UniqueEntityID('owner-a')
 let accountsRepository: InMemoryAccountsRepository
 let accountGroupsRepository: InMemoryAccountGroupsRepository
 let transactionsRepository: InMemoryTransactionsRepository
+let invoicesRepository: InMemoryInvoicesRepository
 let usersRepository: InMemoryUsersRepository
 let sut: AccountController
 
@@ -41,11 +48,13 @@ describe('AccountController', () => {
     accountsRepository = new InMemoryAccountsRepository()
     accountGroupsRepository = new InMemoryAccountGroupsRepository()
     transactionsRepository = new InMemoryTransactionsRepository()
+    invoicesRepository = new InMemoryInvoicesRepository()
     usersRepository = new InMemoryUsersRepository()
 
     const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
-    const invoicesRepository = new InMemoryInvoicesRepository()
     const invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(invoicesRepository)
+    const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    const recurrencesRepository = new InMemoryRecurrencesRepository()
 
     sut = new AccountController(
       new CreateAccountUseCase(accountsRepository, accountGroupsRepository),
@@ -63,13 +72,22 @@ describe('AccountController', () => {
       ),
       new GetAccountBalanceUseCase(
         transactionsRepository,
-        new InMemoryRefundsRepository(transactionsRepository),
+        refundsRepository,
         new InMemoryBalanceAdjustmentsRepository(),
         invoicePaymentsRepository,
         accountsRepository,
         usersRepository,
         clock,
-        new InMemoryRecurrencesRepository(),
+        recurrencesRepository,
+      ),
+      new GetAvailableLimitUseCase(
+        invoicesRepository,
+        new InMemoryInvoiceTotalsRepository(invoicesRepository, transactionsRepository, refundsRepository),
+        accountsRepository,
+        usersRepository,
+        clock,
+        invoicePaymentsRepository,
+        recurrencesRepository,
       ),
     )
 
@@ -163,6 +181,37 @@ describe('AccountController', () => {
 
     it('deve lançar o erro do caso de uso quando a conta é de outro usuário (RN-0011)', async () => {
       await expect(sut.getBalance('account-1', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('getAvailableLimit', () => {
+    const creditCardId = new UniqueEntityID('credit-card')
+
+    beforeEach(async () => {
+      const period = InvoicePeriod.create({ start: LocalDate.parse('2026-12-04'), closingDate: LocalDate.parse('2027-01-03') })
+
+      await usersRepository.create(makeUser({}, ownerA))
+      await accountsRepository.create(makeCreditCardAccount({ ownerId: ownerA }, creditCardId))
+      await invoicesRepository.create(makeInvoice({ ownerId: ownerA, accountId: creditCardId, period, dueDate: LocalDate.parse('2027-01-10') }))
+      await transactionsRepository.create(makeTransaction({ ownerId: ownerA, accountId: creditCardId, amount: Money.fromCents(2550) }))
+    })
+
+    it('deve responder o limite disponível da conta de cartão do usuário do token (RN-0023)', async () => {
+      const response = await sut.getAvailableLimit('credit-card', { id: 'owner-a' })
+
+      expect(response).toEqual({ availableLimit: { amountInCents: 497450, formatted: '4974.50' } })
+    })
+
+    it('deve lançar o erro do caso de uso quando a conta é de grupo "Padrão" (RN-0022)', async () => {
+      await accountsRepository.create(makeAccount({ ownerId: ownerA }, new UniqueEntityID('account-1')))
+
+      await expect(sut.getAvailableLimit('account-1', { id: 'owner-a' })).rejects.toBeInstanceOf(IncompatibleAccountGroupTypeError)
+    })
+
+    it('deve lançar o erro do caso de uso quando a conta é de outro usuário (RN-0011)', async () => {
+      await usersRepository.create(makeUser({ email: 'bia@example.com' }, new UniqueEntityID('owner-b')))
+
+      await expect(sut.getAvailableLimit('credit-card', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 })

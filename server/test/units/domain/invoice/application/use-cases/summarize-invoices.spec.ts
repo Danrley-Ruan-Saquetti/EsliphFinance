@@ -24,6 +24,10 @@ class StubInvoiceTotalsRepository extends InvoiceTotalsRepository {
 
     return Promise.resolve(this.totals)
   }
+
+  sumInstallmentsByInvoiceIds(): Promise<Map<string, Money>> {
+    return Promise.resolve(new Map())
+  }
 }
 
 const ownerId = new UniqueEntityID('owner-a')
