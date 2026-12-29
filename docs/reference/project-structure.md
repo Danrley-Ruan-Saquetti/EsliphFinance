@@ -44,13 +44,13 @@ src/
         migrations/              #   SQL gerado pelo Drizzle Kit e meta/_journal.json
     env/                         # envSchema, validateEnv, EnvService, EnvModule
     http/
-      controllers/               # HealthController, UserController, SessionController, AccountGroupController, AccountController, DebitCardController, CategoryController, TagController, TransactionController, RefundController, BalanceAdjustmentController, InvoiceController, InvoicePaymentController, GoalController
+      controllers/               # HealthController, UserController, SessionController, AccountGroupController, AccountController, DebitCardController, CategoryController, TagController, TransactionController, RefundController, BalanceAdjustmentController, InvoiceController, InvoicePaymentController, GoalController, DashboardController
       errors/                    # corpo de erro, mapa code → status, ValidationError, InsecureTransportError
       filters/                   # AllExceptionsFilter
       middlewares/               # CORS, headers de segurança, x-request-id, redirecionamento HTTPS
       pipes/                     # ZodValidationPipe
-      presenters/                # MoneyPresenter, UserPresenter, AccountGroupPresenter, AccountPresenter, DebitCardPresenter, CategoryPresenter, TagPresenter, TransactionPresenter, RefundPresenter, BalanceAdjustmentPresenter, InvoicePresenter, InvoicePaymentPresenter, GoalPresenter
-      schemas/                   # moneySchema, localDateSchema, timeZoneSchema, accountGroupTypeSchema, creditCardLimitSchema, creditCardDaySchema, categoryNatureSchema, incomeOrExpenseTypeSchema, riskyActionBodySchema
+      presenters/                # MoneyPresenter, UserPresenter, AccountGroupPresenter, AccountPresenter, DebitCardPresenter, CategoryPresenter, TagPresenter, TransactionPresenter, RefundPresenter, BalanceAdjustmentPresenter, InvoicePresenter, InvoicePaymentPresenter, GoalPresenter, MonthlyTotalsPresenter
+      schemas/                   # moneySchema, localDateSchema, monthSchema, timeZoneSchema, accountGroupTypeSchema, creditCardLimitSchema, creditCardDaySchema, categoryNatureSchema, incomeOrExpenseTypeSchema, riskyActionBodySchema
       http.module.ts             # controllers, casos de uso, APP_FILTER, cadeia de middlewares
 ```
 
@@ -65,6 +65,7 @@ Contextos de domínio em `src/domain/`:
 | `transaction` | `Transaction`, `TransactionType`, `TransactionStatus`, `TransactionOrigin`, `Recurrence`, `RecurrenceType`, `RecurrenceFrequency`, `Installment`, `listOccurrenceDates`, `countOccurrenceDates`, `isOccurrenceDate`, `validateRecurrenceStart`, `createRecurrence`, `planEntries`, `findTransactionEntries`, `lockActiveAccounts`, `TransactionsRepository`, `RecurrencesRepository`, `CreateTransactionUseCase`, `CreateTransferUseCase`, `GetTransactionUseCase`, `ListTransactionsUseCase`, `EditTransactionUseCase`, `DeleteTransactionUseCase`, `SettleTransactionUseCase`, `RevertTransactionUseCase`, `Refund`, `RefundsRepository`, `RegisterRefundUseCase`, `GetAccountBalanceUseCase`, `calculateAccountBalance`, `calculateSettledBalance`, `BalanceAdjustment`, `BalanceAdjustmentsRepository`, `RegisterBalanceAdjustmentUseCase`, `EditBalanceAdjustmentUseCase`, `DeleteBalanceAdjustmentUseCase` | [Transações](../explanation/domains/transaction.md) |
 | `invoice` | `Invoice`, `InvoicePeriod`, `InvoiceStatus`, `InvoicePayment`, `InvoicesRepository`, `InvoiceTotalsRepository`, `InvoicePaymentsRepository`, `findOrOpenInvoice`, `openInvoiceForEntry`, `rescheduleInvoicesAfter`, `summarizeInvoices`, `findPayerAccount`, `calculateAvailableLimit`, `ListInvoicesUseCase`, `GetInvoiceUseCase`, `GetAvailableLimitUseCase`, `RegisterInvoicePaymentUseCase`, `EditInvoicePaymentUseCase`, `DeleteInvoicePaymentUseCase` | [Faturas](../explanation/domains/invoice.md) |
 | `goal` | `Goal`, `GoalProgress`, `GoalsRepository`, `GoalProgressCalculator`, `findAccountAvailableForGoal`, `AccountAlreadyHasGoalError`, `CreateGoalUseCase`, `ListGoalsUseCase`, `GetGoalUseCase`, `EditGoalUseCase`, `DeleteGoalUseCase` | [Metas](../explanation/domains/goal.md) |
+| `dashboard` | `GetMonthlyTotalsUseCase` | [Painel](../explanation/domains/dashboard.md) |
 
 ## `server/test`
 
