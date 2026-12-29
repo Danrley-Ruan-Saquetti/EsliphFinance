@@ -83,6 +83,33 @@ describe('DashboardController (e2e)', () => {
     await patch(`/balance-adjustments/${adjustmentId}`, { date: '2026-01-10' })
   }
 
+  async function createSpendingAroundJanuary(): Promise<void> {
+    const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Bancos', type: 'default' })
+    const accountId = await createResource('/accounts', 'account', { groupId, icon: 'bank', color: '#8a05be', name: 'Nubank' })
+    const category = { nature: 'both', icon: 'tag', color: '#ff8800' }
+    const foodId = await createResource('/categories', 'category', { ...category, name: 'Alimentação' })
+    const restaurantsId = await createResource('/categories', 'category', { ...category, name: 'Restaurantes', parentId: foodId })
+    const housingId = await createResource('/categories', 'category', { ...category, name: 'Moradia' })
+    const expense = { accountId, type: 'expense' }
+
+    const decemberPurchaseId = await createResource('/transactions', 'transaction', { ...expense, categoryId: restaurantsId, amount: 10000, date: '2025-12-31' })
+    const plannedId = await createResource('/transactions', 'transaction', { ...expense, categoryId: foodId, amount: 70, date: '2026-01-15' })
+
+    await createResource('/transactions', 'transaction', { ...expense, categoryId: foodId, amount: 8000, date: '2026-01-01' })
+    await createResource('/transactions', 'transaction', { ...expense, categoryId: foodId, amount: 99, date: '2026-02-01' })
+    await createResource('/transactions', 'transaction', { accountId, type: 'income', categoryId: foodId, amount: 5, date: '2026-01-10' })
+    await createResource('/transactions', 'transaction', {
+      ...expense,
+      categoryId: housingId,
+      amount: 1200,
+      date: '2025-12-20',
+      recurrence: { type: 'standard', frequency: 'monthly' },
+    })
+    await createResource(`/transactions/${decemberPurchaseId}/refunds`, 'refund', { amount: 500, date: '2025-12-31' })
+    await createResource(`/transactions/${decemberPurchaseId}/refunds`, 'refund', { amount: 3000, date: '2026-01-31' })
+    await patch(`/transactions/${plannedId}/revert`)
+  }
+
   async function createBalancesWithArchivedAccount(): Promise<void> {
     const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Bancos', type: 'default' })
     const cardGroupId = await createResource('/account-groups', 'accountGroup', { name: 'Cartões', type: 'credit_card' })
@@ -178,6 +205,61 @@ describe('DashboardController (e2e)', () => {
 
     it('GET /dashboard/monthly-totals responde 422 para o mês fora de AAAA-MM', async () => {
       const response = await get('/dashboard/monthly-totals?month=2026-13')
+
+      expect(response.statusCode).toBe(422)
+    })
+  })
+
+  describe('Get category spending', () => {
+    beforeAll(async () => {
+      await cleanDatabase(app)
+
+      accessToken = await authenticate('Ana', 'ana@example.com')
+      otherAccessToken = await authenticate('Bia', 'bia@example.com')
+
+      await createSpendingAroundJanuary()
+    })
+
+    it('GET /dashboard/category-spending responde os gastos do mês por categoria, detalhados por subcategoria', async () => {
+      const response = await get('/dashboard/category-spending?month=2026-01')
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toEqual({
+        categorySpending: {
+          month: '2026-01',
+          categories: [
+            {
+              category: expect.objectContaining({ name: 'Alimentação', parentId: null }),
+              settled: { amountInCents: 5000, formatted: '50.00' },
+              planned: { amountInCents: 70, formatted: '0.70' },
+              subcategories: [
+                {
+                  category: expect.objectContaining({ name: 'Restaurantes' }),
+                  settled: { amountInCents: -3000, formatted: '-30.00' },
+                  planned: { amountInCents: 0, formatted: '0.00' },
+                },
+              ],
+            },
+            {
+              category: expect.objectContaining({ name: 'Moradia', parentId: null }),
+              settled: { amountInCents: 0, formatted: '0.00' },
+              planned: { amountInCents: 1200, formatted: '12.00' },
+              subcategories: [],
+            },
+          ],
+        },
+      })
+    })
+
+    it('GET /dashboard/category-spending não traz os gastos de outro usuário', async () => {
+      const response = await get('/dashboard/category-spending?month=2026-01', otherAccessToken)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toEqual({ categorySpending: { month: '2026-01', categories: [] } })
+    })
+
+    it('GET /dashboard/category-spending responde 422 para o mês fora de AAAA-MM', async () => {
+      const response = await get('/dashboard/category-spending?month=2026-13')
 
       expect(response.statusCode).toBe(422)
     })
