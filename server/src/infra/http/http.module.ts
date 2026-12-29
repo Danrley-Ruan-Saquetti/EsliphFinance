@@ -26,6 +26,8 @@ import { UpdateAccountUseCase } from '@domain/account/application/use-cases/upda
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
 import { UpdateDebitCardUseCase } from '@domain/account/application/use-cases/update-debit-card'
 import { BudgetsRepository } from '@domain/budget/application/repositories/budgets-repository'
+import { ChangeBudgetLimitUseCase } from '@domain/budget/application/use-cases/change-budget-limit'
+import { ChangeBudgetMonthLimitUseCase } from '@domain/budget/application/use-cases/change-budget-month-limit'
 import { CreateBudgetUseCase } from '@domain/budget/application/use-cases/create-budget'
 import { DeleteBudgetUseCase } from '@domain/budget/application/use-cases/delete-budget'
 import { EditBudgetUseCase } from '@domain/budget/application/use-cases/edit-budget'
@@ -713,30 +715,45 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: CreateBudgetUseCase,
-      useFactory: (budgetsRepository: BudgetsRepository, categoriesRepository: CategoriesRepository) =>
-        new CreateBudgetUseCase(budgetsRepository, categoriesRepository),
-      inject: [BudgetsRepository, CategoriesRepository],
+      useFactory: (budgetsRepository: BudgetsRepository, categoriesRepository: CategoriesRepository, usersRepository: UsersRepository, clock: Clock) =>
+        new CreateBudgetUseCase(budgetsRepository, categoriesRepository, usersRepository, clock),
+      inject: [BudgetsRepository, CategoriesRepository, UsersRepository, Clock],
     },
     {
       provide: ListBudgetsUseCase,
-      useFactory: (budgetsRepository: BudgetsRepository) => new ListBudgetsUseCase(budgetsRepository),
-      inject: [BudgetsRepository],
+      useFactory: (budgetsRepository: BudgetsRepository, usersRepository: UsersRepository, clock: Clock) =>
+        new ListBudgetsUseCase(budgetsRepository, usersRepository, clock),
+      inject: [BudgetsRepository, UsersRepository, Clock],
     },
     {
       provide: GetBudgetUseCase,
-      useFactory: (budgetsRepository: BudgetsRepository) => new GetBudgetUseCase(budgetsRepository),
-      inject: [BudgetsRepository],
+      useFactory: (budgetsRepository: BudgetsRepository, usersRepository: UsersRepository, clock: Clock) =>
+        new GetBudgetUseCase(budgetsRepository, usersRepository, clock),
+      inject: [BudgetsRepository, UsersRepository, Clock],
     },
     {
       provide: EditBudgetUseCase,
-      useFactory: (budgetsRepository: BudgetsRepository, categoriesRepository: CategoriesRepository) =>
-        new EditBudgetUseCase(budgetsRepository, categoriesRepository),
-      inject: [BudgetsRepository, CategoriesRepository],
+      useFactory: (budgetsRepository: BudgetsRepository, categoriesRepository: CategoriesRepository, usersRepository: UsersRepository, clock: Clock, unitOfWork: UnitOfWork) =>
+        new EditBudgetUseCase(budgetsRepository, categoriesRepository, usersRepository, clock, unitOfWork),
+      inject: [BudgetsRepository, CategoriesRepository, UsersRepository, Clock, UnitOfWork],
+    },
+    {
+      provide: ChangeBudgetLimitUseCase,
+      useFactory: (budgetsRepository: BudgetsRepository, usersRepository: UsersRepository, clock: Clock, unitOfWork: UnitOfWork) =>
+        new ChangeBudgetLimitUseCase(budgetsRepository, usersRepository, clock, unitOfWork),
+      inject: [BudgetsRepository, UsersRepository, Clock, UnitOfWork],
+    },
+    {
+      provide: ChangeBudgetMonthLimitUseCase,
+      useFactory: (budgetsRepository: BudgetsRepository, unitOfWork: UnitOfWork) =>
+        new ChangeBudgetMonthLimitUseCase(budgetsRepository, unitOfWork),
+      inject: [BudgetsRepository, UnitOfWork],
     },
     {
       provide: DeleteBudgetUseCase,
-      useFactory: (budgetsRepository: BudgetsRepository) => new DeleteBudgetUseCase(budgetsRepository),
-      inject: [BudgetsRepository],
+      useFactory: (budgetsRepository: BudgetsRepository, unitOfWork: UnitOfWork) =>
+        new DeleteBudgetUseCase(budgetsRepository, unitOfWork),
+      inject: [BudgetsRepository, UnitOfWork],
     },
     {
       provide: RegisterRefundUseCase,

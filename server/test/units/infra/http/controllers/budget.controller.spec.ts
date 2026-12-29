@@ -4,6 +4,8 @@ import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
+import { ChangeBudgetLimitUseCase } from '@domain/budget/application/use-cases/change-budget-limit'
+import { ChangeBudgetMonthLimitUseCase } from '@domain/budget/application/use-cases/change-budget-month-limit'
 import { CreateBudgetUseCase } from '@domain/budget/application/use-cases/create-budget'
 import { DeleteBudgetUseCase } from '@domain/budget/application/use-cases/delete-budget'
 import { EditBudgetUseCase } from '@domain/budget/application/use-cases/edit-budget'
@@ -11,11 +13,16 @@ import { GetBudgetUseCase } from '@domain/budget/application/use-cases/get-budge
 import { ListBudgetsUseCase } from '@domain/budget/application/use-cases/list-budgets'
 import { InMemoryBudgetsRepository } from '@infra/database/in-memory/in-memory-budgets-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
+import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
+import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { BudgetController } from '@infra/http/controllers/budget.controller'
 import { makeBudget } from '@tests/factories/make-budget'
 import { makeCategory } from '@tests/factories/make-category'
+import { makeUser } from '@tests/factories/make-user'
+import { FakeClock } from '@tests/fakes/fake-clock'
 
 const ownerId = new UniqueEntityID('owner-a')
+const MID_JUNE = new Date('2026-06-15T15:00:00Z')
 
 let budgetsRepository: InMemoryBudgetsRepository
 let sut: BudgetController
@@ -23,16 +30,23 @@ let sut: BudgetController
 describe('BudgetController', () => {
   beforeEach(async () => {
     const categoriesRepository = new InMemoryCategoriesRepository()
+    const usersRepository = new InMemoryUsersRepository()
+    const clock = new FakeClock(MID_JUNE)
+    const unitOfWork = new InMemoryUnitOfWork()
 
     budgetsRepository = new InMemoryBudgetsRepository()
     sut = new BudgetController(
-      new CreateBudgetUseCase(budgetsRepository, categoriesRepository),
-      new ListBudgetsUseCase(budgetsRepository),
-      new GetBudgetUseCase(budgetsRepository),
-      new EditBudgetUseCase(budgetsRepository, categoriesRepository),
-      new DeleteBudgetUseCase(budgetsRepository),
+      new CreateBudgetUseCase(budgetsRepository, categoriesRepository, usersRepository, clock),
+      new ListBudgetsUseCase(budgetsRepository, usersRepository, clock),
+      new GetBudgetUseCase(budgetsRepository, usersRepository, clock),
+      new EditBudgetUseCase(budgetsRepository, categoriesRepository, usersRepository, clock, unitOfWork),
+      new ChangeBudgetLimitUseCase(budgetsRepository, usersRepository, clock, unitOfWork),
+      new ChangeBudgetMonthLimitUseCase(budgetsRepository, unitOfWork),
+      new DeleteBudgetUseCase(budgetsRepository, unitOfWork),
     )
 
+    await usersRepository.create(makeUser({}, new UniqueEntityID('owner-a')))
+    await usersRepository.create(makeUser({}, new UniqueEntityID('owner-b')))
     await categoriesRepository.create(makeCategory({ ownerId }, new UniqueEntityID('category-1')))
     await categoriesRepository.create(makeCategory({ ownerId, name: 'Lazer' }, new UniqueEntityID('category-2')))
     await budgetsRepository.create(
@@ -71,6 +85,10 @@ describe('BudgetController', () => {
 
       expect(response.budgets).toEqual([])
     })
+
+    it('deve lançar o erro do caso de uso quando o usuário do token não existe', async () => {
+      await expect(sut.list({}, { id: 'usuario-inexistente' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
   })
 
   describe('get', () => {
@@ -94,6 +112,35 @@ describe('BudgetController', () => {
 
     it('deve lançar o erro do caso de uso quando o orçamento é de outro usuário (RN-0011)', async () => {
       await expect(sut.edit('budget-1', {}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('changeLimit', () => {
+    const body = { limitAmount: Money.fromCents(50000) }
+
+    it('deve responder o orçamento com o valor limite do mês corrente (RN-0121)', async () => {
+      const response = await sut.changeLimit('budget-1', body, { id: 'owner-a' })
+
+      expect(response.budget).toMatchObject({ id: 'budget-1', limitMonth: '2026-06', limitAmount: { amountInCents: 50000 }, hasSpecificLimit: false })
+    })
+
+    it('deve lançar o erro do caso de uso quando o orçamento é de outro usuário (RN-0011)', async () => {
+      await expect(sut.changeLimit('budget-1', body, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('changeMonthLimit', () => {
+    const december = LocalDate.parse('2026-12-01')
+    const body = { limitAmount: Money.fromCents(120000) }
+
+    it('deve responder o orçamento com o valor limite do mês alterado (RN-0122)', async () => {
+      const response = await sut.changeMonthLimit('budget-1', december, body, { id: 'owner-a' })
+
+      expect(response.budget).toMatchObject({ id: 'budget-1', limitMonth: '2026-12', limitAmount: { amountInCents: 120000 }, hasSpecificLimit: true })
+    })
+
+    it('deve lançar o erro do caso de uso quando o orçamento é de outro usuário (RN-0011)', async () => {
+      await expect(sut.changeMonthLimit('budget-1', december, body, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 

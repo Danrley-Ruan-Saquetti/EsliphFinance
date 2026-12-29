@@ -57,6 +57,7 @@ Há um segundo motivo para usar a porta: **manter uma trava até o fim da grava�
 - o `EndAccountRecurrencesUseCase` também a usa pelos dois motivos: trava a _Conta_ e grava `recurrences` e `transactions`;
 - o `DeleteTransactionUseCase` também: trava a _Transação_ e apaga linhas de `refunds`, `transaction_tags` e `transactions`;
 - o `ArchiveAccountUseCase` e o `UnarchiveAccountUseCase` gravam só `accounts`, e a usam apenas pela trava;
+- o `EditBudgetUseCase`, o `ChangeBudgetLimitUseCase`, o `ChangeBudgetMonthLimitUseCase` e o `DeleteBudgetUseCase` também: travam o _Orçamento_ e gravam `budgets` e `budget_limits`;
 - o `CreateTransactionUseCase`, o `CreateTransferUseCase`, o `EditTransactionUseCase`, o `UpdateAccountUseCase` e o `DeleteAccountUseCase` a usam pelos dois motivos.
 
 O caso de uso com uma gravação só, numa tabela só, e sem trava não precisa da porta.
@@ -76,6 +77,7 @@ Atomicidade não é isolamento: o `run` sozinho não impede que duas operações
 - a alteração e o desarquivamento da _Conta_ a travam com `FOR NO KEY UPDATE` porque o `save` grava a linha inteira, e uma edição que leu antes do arquivamento o desfaria;
 - o encerramento das repetições trava a _Conta_ com `FOR NO KEY UPDATE`, e a criação simultânea de uma repetição nela confirma antes, e é encerrada, ou espera e fica depois da operação (RN-0110);
 - a exclusão da _Transação_ a trava antes de apagar o que depende dela. O encerramento das repetições trava as parcelas e só depois apaga os vínculos com _Tags_; na ordem inversa, os dois esperariam um pelo outro na mesma parcela;
+- a edição, a alteração do **valor limite** e a exclusão do _Orçamento_ o travam, porque o `save` regrava todos os **valores limite**, e a alteração que leu antes apagaria a outra (RN-0121, RN-0122);
 - a exclusão da _Conta_ (RN-0024) a trava com `FOR NO KEY UPDATE`, trava as _Faturas_ dela e só então passa a `FOR UPDATE`, antes de conferir os vínculos.
 
 A diferença entre as duas travas é a chave estrangeira. O registro que aponta para a _Conta_ pede `FOR KEY SHARE` na linha dela, que o `FOR UPDATE` bloqueia e o `FOR NO KEY UPDATE` não. O arquivamento e o **ajuste de saldo** precisam desse bloqueio, para que também o **pagamento** debitado na _Conta_ espere, e não travam mais nenhuma linha. A alteração dos dias da _Conta_ não pode tê-lo: ela espera pela _Fatura_ que o registro do **pagamento** travou, e o **pagamento** esperaria pela _Conta_, num impasse. O encerramento das repetições também não pode: depois da _Conta_ ele trava as parcelas, e a edição que inverte a origem e o destino de uma _Transferência_ parcelada grava a parcela primeiro e só então pede `FOR KEY SHARE` na _Conta_. O e2e prova os dois casos do encerramento, este e o da exclusão, com os pedidos postos em ordem por uma trava do próprio teste.

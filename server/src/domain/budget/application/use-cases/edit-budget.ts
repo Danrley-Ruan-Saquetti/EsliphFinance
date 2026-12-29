@@ -1,12 +1,17 @@
+import { Clock } from '@core/clock'
 import { Either, left, right } from '@core/either'
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { UnitOfWork } from '@core/unit-of-work'
 import { UseCase } from '@core/use-case'
 import { LocalDate } from '@core/value-objects/local-date'
 import { BudgetsRepository } from '@domain/budget/application/repositories/budgets-repository'
 import { CategoryUnavailableForBudgetError, findCategoryAvailableForBudget } from '@domain/budget/application/use-cases/find-category-available-for-budget'
+import { findToday } from '@domain/budget/application/use-cases/find-today'
+import { MonthlyBudget } from '@domain/budget/application/use-cases/monthly-budget'
 import { Budget } from '@domain/budget/enterprise/entities/budget'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
+import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 
 export interface EditBudgetRequest {
   budgetId: string
@@ -15,33 +20,44 @@ export interface EditBudgetRequest {
   startMonth?: LocalDate
 }
 
-export type EditBudgetResponse = Either<CategoryUnavailableForBudgetError, { budget: Budget }>
+export type EditBudgetResponse = Either<CategoryUnavailableForBudgetError, MonthlyBudget>
 
 export class EditBudgetUseCase implements UseCase<EditBudgetRequest, EditBudgetResponse> {
   constructor(
     private readonly budgetsRepository: BudgetsRepository,
     private readonly categoriesRepository: CategoriesRepository,
+    private readonly usersRepository: UsersRepository,
+    private readonly clock: Clock,
+    private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  async execute({ budgetId, ownerId, categoryId, startMonth }: EditBudgetRequest): Promise<EditBudgetResponse> {
-    const budget = await this.budgetsRepository.findById(budgetId)
+  execute({ budgetId, ownerId, categoryId, startMonth }: EditBudgetRequest): Promise<EditBudgetResponse> {
+    return this.unitOfWork.run(async () => {
+      const todayResult = await findToday(this.usersRepository, this.clock, ownerId)
 
-    if (!budget || !budget.isOwnedBy(ownerId)) {
-      return left(new ResourceNotFoundError('Orçamento não encontrado'))
-    }
+      if (todayResult.isLeft()) {
+        return left(todayResult.value)
+      }
 
-    const targetCategoryResult = await this.resolveTargetCategoryId(budget, categoryId)
+      const budget = await this.budgetsRepository.findByIdForUpdate(budgetId)
 
-    if (targetCategoryResult.isLeft()) {
-      return left(targetCategoryResult.value)
-    }
+      if (!budget || !budget.isOwnedBy(ownerId)) {
+        return left(new ResourceNotFoundError('Orçamento não encontrado'))
+      }
 
-    budget.assignTo(targetCategoryResult.value)
-    budget.changeStartMonth(startMonth ?? budget.startMonth)
+      const targetCategoryResult = await this.resolveTargetCategoryId(budget, categoryId)
 
-    await this.budgetsRepository.save(budget)
+      if (targetCategoryResult.isLeft()) {
+        return left(targetCategoryResult.value)
+      }
 
-    return right({ budget })
+      budget.assignTo(targetCategoryResult.value)
+      budget.changeStartMonth(startMonth ?? budget.startMonth)
+
+      await this.budgetsRepository.save(budget)
+
+      return right({ budget, month: budget.firstMonthInEffectFrom(todayResult.value) })
+    })
   }
 
   private async resolveTargetCategoryId(

@@ -630,3 +630,38 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. Ela recusa o uso novo e preserva o existente, como a RN-0035 faz com os lançamentos, e o desarquivamento (RN-0083) devolve a _Categoria_ sem perda. A _Categoria_ arquivada ainda pode ter _Despesas_ "Previstas" no mês, que consomem o _Orçamento_ (RN-0070).
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o cadastro e a alteração do _Orçamento_ não consultam o arquivamento da _Categoria_, como na alternativa 3, de forma provisória.
+
+## DA-0038 — Valores limite já gravados quando o Orçamento muda de mês de início ou de categoria
+
+- **status:** open
+
+**Contexto**: O **valor limite** do _Orçamento_ passou a variar por mês: a alteração geral preserva os meses anteriores (RN-0121), e um mês pode ter um valor específico (RN-0122). O _Usuário_ também pode alterar o **mês de início** e a **categoria**, e nenhuma regra diz o que acontece com os valores presos a meses. Adiar o **mês de início** tira o _Orçamento_ de meses que já passaram, com os valores que tinham. Antecipá-lo o faz aparecer em meses passados que nunca tiveram **valor limite**. Trocar a **categoria** leva o histórico para a _Categoria_ nova e o tira da antiga.
+
+**Impacto**: RF-0010, RN-0069, RN-0120, RN-0121, RN-0122, RN-0219.
+
+**Alternativas**:
+
+1. Manter os valores nos seus meses. O que fica antes do **mês de início** não aparece, e os meses acrescentados usam o **valor limite** do cadastro.
+2. Apagar os valores dos meses que ficam antes do novo **mês de início**, e todos eles quando a **categoria** muda.
+3. Recusar a alteração do **mês de início** e da **categoria** depois que o _Orçamento_ começou. Para mudar, o _Usuário_ exclui o _Orçamento_ e cadastra outro.
+
+**Recomendação do analista**: Alternativa 1. Ela não apaga nada, e o _Usuário_ que erra o **mês de início** o corrige sem perder os valores. A alternativa 2 perde o histórico por causa de uma edição que não fala dele. A 3 protege os meses passados, mas obriga a refazer o _Orçamento_ para corrigir um engano de cadastro.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque ela não apaga nenhum registro.
+
+## DA-0039 — Remoção do valor limite específico de um mês
+
+- **status:** open
+
+**Contexto**: O **valor limite** pode ser alterado para um mês específico (RN-0122), e a alteração geral não o sobrescreve (RN-0219). Nenhuma regra diz se o _Usuário_ pode desfazer essa escolha e devolver o mês ao **valor limite** geral. Informar no mês o mesmo valor do geral não é equivalente: o mês continua específico e não acompanha a próxima alteração geral.
+
+**Impacto**: RF-0010, RN-0121, RN-0122, RN-0219.
+
+**Alternativas**:
+
+1. O _Usuário_ pode remover o **valor limite** específico, e o mês volta a seguir o geral.
+2. O **valor limite** específico não pode ser removido, só alterado para outro valor.
+
+**Recomendação do analista**: Alternativa 1. Sem ela, um engano num mês futuro só se corrige com o cuidado de repetir naquele mês cada alteração geral.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema não oferece a remoção, como na alternativa 2, de forma provisória.
