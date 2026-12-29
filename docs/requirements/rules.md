@@ -448,6 +448,12 @@ Decidida em 2026-12-17 na pergunta Q06 (LIPH-23). A alteração dos demais dados
 
 Decidida em 2026-12-17 na pergunta Q06 (LIPH-23). Mesmo critério da RN-0084.
 
+### RN-0216 — A ocorrência da repetição que já usava a _Categoria_ ou o _Cartão de Débito_ antes do arquivamento pode ser editada e efetivada com ele.
+
+- **status:** active
+
+Decidida em 2026-12-29, fechando a DA-0008 (LIPH-137). Mesmo critério da RN-0188, que preserva o uso existente do item arquivado. Vale também para a subcategoria de uma _Categoria_ arquivada (RN-0189).
+
 ### RN-0155 — A **origem** da _Transação_ pode ser "Manual", "Assistente" ou "Open Finance".
 
 - **status:** active
@@ -694,6 +700,12 @@ Decidida em 2026-12-17 na pergunta Q15 (LIPH-32).
 
 - **status:** active
 
+### RN-0217 — O _Orçamento_ não pode ser criado em _Categoria_ de **natureza** "Receita".
+
+- **status:** active
+
+Decidida em 2026-12-29 na pergunta Q16 (LIPH-33). Só as _Despesas_ consomem o _Orçamento_ (RN-0070), que ficaria sempre em zero.
+
 ### RN-0070 — O consumo do _Orçamento_ corresponde às _Transações_ do **tipo** "Despesa", "Efetivadas" e "Previstas", da **categoria** e de suas subcategorias dentro do mês, incluindo as ocorrências das repetições.
 
 - **status:** active
@@ -714,9 +726,21 @@ Decidida em 2026-12-17 na pergunta Q15 (LIPH-32).
 
 - **status:** active
 
+### RN-0219 — A alteração geral do **valor limite** do _Orçamento_ não altera o mês que possui **valor limite** específico.
+
+- **status:** active
+
+Decidida em 2026-12-29 na pergunta Q17 (LIPH-34). Mesmo critério da RN-0067: o que foi ajustado para um mês não é sobrescrito.
+
 ### RN-0123 — Uma _Categoria_ pode possuir no máximo um _Orçamento_.
 
 - **status:** active
+
+### RN-0218 — A subcategoria pode possuir _Orçamento_ próprio, ainda que a sua **categoria** também possua um.
+
+- **status:** active
+
+Decidida em 2026-12-29 na pergunta Q16 (LIPH-33). A mesma _Despesa_ consome os dois _Orçamentos_ (RN-0070), que por isso não devem ser somados.
 
 ### RN-0124 — O valor não consumido ou excedido em um mês do _Orçamento_ não é transferido para o mês seguinte.
 
