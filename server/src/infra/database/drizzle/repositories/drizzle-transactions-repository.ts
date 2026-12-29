@@ -4,7 +4,12 @@ import { and, asc, eq, getTableColumns, gt, gte, inArray, lte, or, SQL, sql } fr
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
-import { AccountTransactionTotals, TransactionsListFilter, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import {
+  AccountTransactionTotals,
+  IncomeAndExpenseTotals,
+  TransactionsListFilter,
+  TransactionsRepository,
+} from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleTransactionMapper, TransactionRecord } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
@@ -16,6 +21,10 @@ function involvesAccount(accountId: string): SQL | undefined {
 
 function signedAmountFor(accountId: string): SQL {
   return sql`case when ${transactions.type} = 'income' or ${transactions.destinationAccountId} = ${accountId} then ${transactions.amount} else -${transactions.amount} end`
+}
+
+function sumAmountsWhere(type: TransactionRecord['type'], status: TransactionRecord['status']): SQL<number> {
+  return sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.type} = ${type} and ${transactions.status} = ${status}), 0)::bigint`.mapWith(Number)
 }
 
 @Injectable()
@@ -103,6 +112,23 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
       .where(involvesAccount(accountId))
 
     return { settled: Money.fromCents(totals.settled), plannedUntil: Money.fromCents(totals.plannedUntil) }
+  }
+
+  async sumIncomeAndExpensesByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<IncomeAndExpenseTotals> {
+    const [totals] = await this.txHost.tx
+      .select({
+        settledIncome: sumAmountsWhere('income', 'settled'),
+        plannedIncome: sumAmountsWhere('income', 'planned'),
+        settledExpenses: sumAmountsWhere('expense', 'settled'),
+        plannedExpenses: sumAmountsWhere('expense', 'planned'),
+      })
+      .from(transactions)
+      .where(and(eq(transactions.ownerId, ownerId), gte(transactions.date, from.toString()), lte(transactions.date, to.toString())))
+
+    return {
+      income: { settled: Money.fromCents(totals.settledIncome), planned: Money.fromCents(totals.plannedIncome) },
+      expenses: { settled: Money.fromCents(totals.settledExpenses), planned: Money.fromCents(totals.plannedExpenses) },
+    }
   }
 
   private selectRecords() {

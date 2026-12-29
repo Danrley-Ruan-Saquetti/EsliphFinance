@@ -136,6 +136,11 @@ describe('LocalDate', () => {
     expect(() => LocalDate.parse('0001-01-01').addMonths(-1)).toThrow(InvariantError)
   })
 
+  it('deve devolver o primeiro dia do mês da data', () => {
+    expect(LocalDate.parse('2026-12-17').startOfMonth().toString()).toBe('2026-12-01')
+    expect(LocalDate.parse('2026-01-01').startOfMonth().toString()).toBe('2026-01-01')
+  })
+
   it('deve devolver o último dia do mês da data', () => {
     expect(LocalDate.parse('2026-12-17').endOfMonth().toString()).toBe('2026-12-31')
     expect(LocalDate.parse('2026-04-01').endOfMonth().toString()).toBe('2026-04-30')

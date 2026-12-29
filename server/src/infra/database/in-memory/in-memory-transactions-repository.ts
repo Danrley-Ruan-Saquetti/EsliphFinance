@@ -1,9 +1,15 @@
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
-import { AccountTransactionTotals, TransactionsListFilter, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import {
+  AccountTransactionTotals,
+  IncomeAndExpenseTotals,
+  TransactionsListFilter,
+  TransactionsRepository,
+} from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 
 export class InMemoryTransactionsRepository extends TransactionsRepository {
   readonly items: Transaction[] = []
@@ -92,6 +98,27 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
 
     return Promise.resolve(totals)
   }
+
+  async sumIncomeAndExpensesByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<IncomeAndExpenseTotals> {
+    const transactions = await this.findMany({ ownerId, from, to })
+
+    return {
+      income: {
+        settled: sumAmountsWhere(transactions, TransactionType.Income, TransactionStatus.Settled),
+        planned: sumAmountsWhere(transactions, TransactionType.Income, TransactionStatus.Planned),
+      },
+      expenses: {
+        settled: sumAmountsWhere(transactions, TransactionType.Expense, TransactionStatus.Settled),
+        planned: sumAmountsWhere(transactions, TransactionType.Expense, TransactionStatus.Planned),
+      },
+    }
+  }
+}
+
+function sumAmountsWhere(transactions: Transaction[], type: TransactionType, status: TransactionStatus): Money {
+  return transactions
+    .filter(transaction => transaction.type === type && transaction.status === status)
+    .reduce((sum, { amount }) => sum.add(amount), Money.zero())
 }
 
 function involvesAccount(transaction: Transaction, accountId: string): boolean {

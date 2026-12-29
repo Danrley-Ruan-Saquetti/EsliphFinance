@@ -56,6 +56,7 @@
 | `POST /invoices/:invoiceId/payments` | `InvoicePaymentController.register` | `201 { payment }`; `404` para fatura ou conta inexistente ou de outro usuário; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` para conta pagadora de cartão de crédito; `422 INVOICE_PAYMENT_WITH_FUTURE_DATE`; `422 INVARIANT_VIOLATION` para valor zero ou negativo; `422` para corpo inválido ou id que não é UUID | não |
 | `PATCH /invoice-payments/:paymentId` | `InvoicePaymentController.edit` | `200 { payment }`; `404` para pagamento ou conta inexistente ou de outro usuário; os mesmos `422` do registro | não |
 | `DELETE /invoice-payments/:paymentId` | `InvoicePaymentController.delete` | `204`; `404` para pagamento inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `GET /dashboard/monthly-totals?month` | `DashboardController.monthlyTotals` | `200 { monthlyTotals }`, com as receitas e as despesas do mês `AAAA-MM` do usuário do token, cada uma separada em `settled` e `planned`; sem `month`, o mês corrente no fuso do usuário; `422` para mês fora de `AAAA-MM` ou inexistente | não |
 | `POST /balance-adjustments` | `BalanceAdjustmentController.register` | `201 { balanceAdjustment }`, com a diferença entre o `actualBalance` do corpo e o saldo calculado; `404` para conta inexistente ou de outro usuário; `422 ACCOUNT_WITHOUT_BALANCE` para conta de cartão; `422` para corpo inválido | não |
 | `PATCH /balance-adjustments/:balanceAdjustmentId` | `BalanceAdjustmentController.edit` | `200 { balanceAdjustment }`, com `amount` e `date` opcionais; `404` para ajuste inexistente ou de outro usuário; `422` para corpo inválido, data fora de `AAAA-MM-DD` ou inexistente ou id que não é UUID | não |
 | `DELETE /balance-adjustments/:balanceAdjustmentId` | `BalanceAdjustmentController.delete` | `204`; `404` para ajuste inexistente ou de outro usuário; `422` para id que não é UUID | não |
@@ -133,6 +134,7 @@ Aplicados pelo helmet em toda resposta. As linhas marcadas **configurado** vêm 
 | -------------------- | ------- | ------ | ------- |
 | `moneySchema` | `infra/http/schemas/money-schema.ts` | inteiro (centavos) | `Money` |
 | `localDateSchema` | `infra/http/schemas/local-date-schema.ts` | texto `AAAA-MM-DD` | `LocalDate` |
+| `monthSchema` | `infra/http/schemas/month-schema.ts` | texto `AAAA-MM` | `LocalDate` do primeiro dia do mês |
 | `timeZoneSchema` | `infra/http/schemas/time-zone-schema.ts` | identificador IANA | `TimeZone` |
 | `accountGroupTypeSchema` | `infra/http/schemas/account-group-type-schema.ts` | `default` ou `credit_card` | `AccountGroupType` |
 | `creditCardLimitSchema` | `infra/http/schemas/credit-card-terms-schema.ts` | inteiro (centavos) maior que zero | `Money` |

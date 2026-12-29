@@ -29,6 +29,7 @@ import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-c
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
+import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
@@ -82,6 +83,7 @@ import { AccountGroupController } from '@infra/http/controllers/account-group.co
 import { AccountController } from '@infra/http/controllers/account.controller'
 import { BalanceAdjustmentController } from '@infra/http/controllers/balance-adjustment.controller'
 import { CategoryController } from '@infra/http/controllers/category.controller'
+import { DashboardController } from '@infra/http/controllers/dashboard.controller'
 import { DebitCardController } from '@infra/http/controllers/debit-card.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { InvoicePaymentController } from '@infra/http/controllers/invoice-payment.controller'
@@ -113,6 +115,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     BalanceAdjustmentController,
     InvoiceController,
     InvoicePaymentController,
+    DashboardController,
   ],
   providers: [
     {
@@ -677,6 +680,17 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: DeleteInvoicePaymentUseCase,
       useFactory: (invoicePaymentsRepository: InvoicePaymentsRepository) => new DeleteInvoicePaymentUseCase(invoicePaymentsRepository),
       inject: [InvoicePaymentsRepository],
+    },
+    {
+      provide: GetMonthlyTotalsUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+      ) => new GetMonthlyTotalsUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
+      inject: [TransactionsRepository, RefundsRepository, RecurrencesRepository, UsersRepository, Clock],
     },
   ],
 })

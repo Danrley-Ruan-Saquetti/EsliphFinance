@@ -7,6 +7,16 @@ export interface AccountTransactionTotals {
   plannedUntil: Money
 }
 
+export interface StatusTotals {
+  settled: Money
+  planned: Money
+}
+
+export interface IncomeAndExpenseTotals {
+  income: StatusTotals
+  expenses: StatusTotals
+}
+
 export interface TransactionsListFilter {
   ownerId: string
   from: LocalDate
@@ -25,4 +35,5 @@ export abstract class TransactionsRepository {
   abstract existsByDebitCardId(debitCardId: string): Promise<boolean>
   abstract removeTagFromAll(tagId: string): Promise<void>
   abstract sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals>
+  abstract sumIncomeAndExpensesByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<IncomeAndExpenseTotals>
 }
