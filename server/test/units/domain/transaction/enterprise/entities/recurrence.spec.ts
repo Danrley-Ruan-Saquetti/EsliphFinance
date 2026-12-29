@@ -162,13 +162,14 @@ describe('Recurrence', () => {
 
     it('deve deixar sem ocorrências a repetição encerrada antes da sua data inicial (RN-0111)', () => {
       const to = LocalDate.parse('2028-12-31')
-      const recurrence = makeStandardRecurrence({ startDate: LocalDate.parse('2027-01-10'), accountId: new UniqueEntityID('account-1') })
+      const accountId = new UniqueEntityID('account-1')
+      const recurrence = makeStandardRecurrence({ startDate: LocalDate.parse('2027-01-10'), type: TransactionType.Income, accountId })
 
       recurrence.endOn(today)
 
       expect(recurrence.series?.endDate).toEqual(today)
       expect(recurrence.listOccurrences({ to })).toEqual([])
-      expect(recurrence.sumOccurrencesFor(new UniqueEntityID('account-1'), { to }).amountInCents).toBe(0)
+      expect(recurrence.sumOccurrencesFor(accountId, { to }).amountInCents).toBe(0)
     })
 
     it('deve manter sem data final a repetição do tipo "Parcelas" (RN-0060)', () => {

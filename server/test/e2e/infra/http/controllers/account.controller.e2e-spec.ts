@@ -451,8 +451,10 @@ describe('AccountController (e2e)', () => {
 
     it('PATCH /accounts/:accountId/end-recurrences grava a data final das séries das duas pontas e apaga as parcelas futuras', async () => {
       const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+      const endedRecurrence = { type: 'standard', frequency: 'monthly', endDate: '2020-06-30' }
 
       await createSeries()
+      await post('/transactions', { accountId, categoryId, type: 'expense', amount: 500, date: '2020-01-15', recurrence: endedRecurrence })
       await purchaseInInstallments('2020-01-10')
       await purchaseInInstallments('2099-01-10')
 
@@ -465,11 +467,12 @@ describe('AccountController (e2e)', () => {
 
       expect(response.statusCode).toBe(204)
       expect(await findEndDates()).toEqual([
+        { amount: 500, endDate: '2020-06-30' },
         { amount: 1000, endDate: today },
         { amount: 2000, endDate: today },
         { amount: 3000, endDate: null },
       ])
-      expect(await countTransactions()).toBe(6)
+      expect(await countTransactions()).toBe(7)
 
       expect(list.statusCode).toBe(200)
       expect(futureEntries).toMatchObject([{ date: '2035-01-15', type: 'transfer', isCalculatedOccurrence: false }])
