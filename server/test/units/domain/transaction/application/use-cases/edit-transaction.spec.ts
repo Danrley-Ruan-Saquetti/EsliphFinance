@@ -12,6 +12,8 @@ import { IncompatibleAccountGroupTypeError } from '@domain/account/application/u
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
+import { SeriesEditor } from '@domain/transaction/application/services/series-editor'
+import { TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
 import { EditTransactionRequest, EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { IncompatibleDebitCardError } from '@domain/transaction/application/use-cases/errors/incompatible-debit-card-error'
 import { IncompatibleTransactionFieldError } from '@domain/transaction/application/use-cases/errors/incompatible-transaction-field-error'
@@ -19,6 +21,7 @@ import { RefundsExceedTransactionAmountError } from '@domain/transaction/applica
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
 import { TransferSameAccountError } from '@domain/transaction/application/use-cases/errors/transfer-same-account-error'
+import { RecurrenceEditScope } from '@domain/transaction/enterprise/entities/recurrence-edit-scope'
 import { TransactionOrigin } from '@domain/transaction/enterprise/entities/transaction-origin'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
@@ -26,6 +29,7 @@ import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTagsRepository } from '@infra/database/in-memory/in-memory-tags-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
@@ -36,6 +40,7 @@ import { makeCategory } from '@tests/factories/make-category'
 import { makeDebitCard } from '@tests/factories/make-debit-card'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTag } from '@tests/factories/make-tag'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeTransaction, makeTransfer } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -47,6 +52,7 @@ const SAO_PAULO_NOON = new Date('2026-12-17T15:00:00Z')
 const ARCHIVED_AT = new Date('2026-12-01T12:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let accountsRepository: InMemoryAccountsRepository
 let categoriesRepository: InMemoryCategoriesRepository
 let debitCardsRepository: InMemoryDebitCardsRepository
@@ -60,6 +66,7 @@ let sut: EditTransactionUseCase
 describe('Editar transação', () => {
   beforeEach(async () => {
     transactionsRepository = new InMemoryTransactionsRepository()
+    recurrencesRepository = new InMemoryRecurrencesRepository()
     accountsRepository = new InMemoryAccountsRepository()
     categoriesRepository = new InMemoryCategoriesRepository()
     debitCardsRepository = new InMemoryDebitCardsRepository()
@@ -68,18 +75,20 @@ describe('Editar transação', () => {
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
     tagsRepository = new InMemoryTagsRepository()
     clock = new FakeClock(SAO_PAULO_NOON)
-    sut = new EditTransactionUseCase(
-      transactionsRepository,
+
+    const transactionEditor = new TransactionEditor(
       accountsRepository,
       categoriesRepository,
       debitCardsRepository,
       usersRepository,
       clock,
       invoicesRepository,
-      new InMemoryUnitOfWork(),
       refundsRepository,
       tagsRepository,
     )
+    const seriesEditor = new SeriesEditor(transactionsRepository, recurrencesRepository, accountsRepository, transactionEditor)
+
+    sut = new EditTransactionUseCase(transactionsRepository, transactionEditor, seriesEditor, new InMemoryUnitOfWork())
 
     await usersRepository.create(makeUser({ timeZone: TimeZone.create('America/Sao_Paulo') }, ownerId))
     await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('account-1')))
@@ -852,5 +861,49 @@ describe('Editar transação', () => {
     expect(result.isLeft()).toBe(true)
     expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     expect(storedTransaction().tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
+  })
+
+  it('deve gravar como exceção a transação de uma repetição editada sem escopo (RN-0066, RN-0067)', async () => {
+    const recurring = makeTransaction({ ownerId, recurrenceId: new UniqueEntityID('recurrence-1') }, new UniqueEntityID('marked'))
+
+    await transactionsRepository.create(recurring)
+
+    const result = await sut.execute(request({ transactionId: 'marked', amount: Money.fromCents(100) }))
+
+    expect(result.isRight()).toBe(true)
+    expect(recurring.isException).toBe(true)
+  })
+
+  it('não deve marcar como exceção a transação que não se repete (RN-0067)', async () => {
+    await sut.execute(request({ amount: Money.fromCents(100) }))
+
+    expect(storedTransaction().isException).toBe(false)
+  })
+
+  it('deve recusar o escopo da série na transação que não se repete (RN-0066)', async () => {
+    const result = await sut.execute(request({ amount: Money.fromCents(100), scope: RecurrenceEditScope.All }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(IncompatibleTransactionFieldError)
+    }
+    expect(storedTransaction().amount.amountInCents).toBe(4590)
+  })
+
+  it('deve alterar a série da transação marcada quando o escopo é "Todas" (RN-0066)', async () => {
+    const recurrence = makeStandardRecurrence({ ownerId, amount: Money.fromCents(4590) }, new UniqueEntityID('recurrence-1'))
+    const marked = makeTransaction({ ownerId, recurrenceId: recurrence.id }, new UniqueEntityID('marked'))
+
+    await recurrencesRepository.create(recurrence)
+    await transactionsRepository.create(marked)
+
+    const result = await sut.execute(request({ transactionId: 'marked', amount: Money.fromCents(100), scope: RecurrenceEditScope.All }))
+
+    expect(result.isRight()).toBe(true)
+    if (result.isRight()) {
+      expect(result.value.transaction).toBe(marked)
+    }
+    expect(marked.isException).toBe(false)
+    expect(recurrence.series?.template.amount.amountInCents).toBe(100)
   })
 })

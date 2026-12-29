@@ -60,11 +60,14 @@ import { BalanceAdjustmentsRepository } from '@domain/transaction/application/re
 import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { SeriesEditor } from '@domain/transaction/application/services/series-editor'
+import { TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { DeleteBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/delete-balance-adjustment'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/edit-balance-adjustment'
+import { EditOccurrenceUseCase } from '@domain/transaction/application/use-cases/edit-occurrence'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { EndAccountRecurrencesUseCase } from '@domain/transaction/application/use-cases/end-account-recurrences'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
@@ -101,6 +104,7 @@ import { GoalController } from '@infra/http/controllers/goal.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { InvoicePaymentController } from '@infra/http/controllers/invoice-payment.controller'
 import { InvoiceController } from '@infra/http/controllers/invoice.controller'
+import { RecurrenceController } from '@infra/http/controllers/recurrence.controller'
 import { RefundController } from '@infra/http/controllers/refund.controller'
 import { SessionController } from '@infra/http/controllers/session.controller'
 import { TagController } from '@infra/http/controllers/tag.controller'
@@ -124,6 +128,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     CategoryController,
     TagController,
     TransactionController,
+    RecurrenceController,
     RefundController,
     BalanceAdjustmentController,
     GoalController,
@@ -507,42 +512,83 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       inject: [TransactionsRepository, AccountsRepository, RecurrencesRepository],
     },
     {
-      provide: EditTransactionUseCase,
+      provide: TransactionEditor,
       useFactory: (
-        transactionsRepository: TransactionsRepository,
         accountsRepository: AccountsRepository,
         categoriesRepository: CategoriesRepository,
         debitCardsRepository: DebitCardsRepository,
         usersRepository: UsersRepository,
         clock: Clock,
         invoicesRepository: InvoicesRepository,
-        unitOfWork: UnitOfWork,
         refundsRepository: RefundsRepository,
         tagsRepository: TagsRepository,
       ) =>
-        new EditTransactionUseCase(
-          transactionsRepository,
+        new TransactionEditor(
           accountsRepository,
           categoriesRepository,
           debitCardsRepository,
           usersRepository,
           clock,
           invoicesRepository,
-          unitOfWork,
           refundsRepository,
           tagsRepository,
         ),
       inject: [
-        TransactionsRepository,
         AccountsRepository,
         CategoriesRepository,
         DebitCardsRepository,
         UsersRepository,
         Clock,
         InvoicesRepository,
-        UnitOfWork,
         RefundsRepository,
         TagsRepository,
+      ],
+    },
+    {
+      provide: SeriesEditor,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        accountsRepository: AccountsRepository,
+        transactionEditor: TransactionEditor,
+      ) => new SeriesEditor(transactionsRepository, recurrencesRepository, accountsRepository, transactionEditor),
+      inject: [TransactionsRepository, RecurrencesRepository, AccountsRepository, TransactionEditor],
+    },
+    {
+      provide: EditTransactionUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        transactionEditor: TransactionEditor,
+        seriesEditor: SeriesEditor,
+        unitOfWork: UnitOfWork,
+      ) => new EditTransactionUseCase(transactionsRepository, transactionEditor, seriesEditor, unitOfWork),
+      inject: [TransactionsRepository, TransactionEditor, SeriesEditor, UnitOfWork],
+    },
+    {
+      provide: EditOccurrenceUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        accountsRepository: AccountsRepository,
+        invoicesRepository: InvoicesRepository,
+        transactionEditor: TransactionEditor,
+        seriesEditor: SeriesEditor,
+        unitOfWork: UnitOfWork,
+      ) =>
+        new EditOccurrenceUseCase(
+          { transactionsRepository, recurrencesRepository, accountsRepository, invoicesRepository },
+          transactionEditor,
+          seriesEditor,
+          unitOfWork,
+        ),
+      inject: [
+        TransactionsRepository,
+        RecurrencesRepository,
+        AccountsRepository,
+        InvoicesRepository,
+        TransactionEditor,
+        SeriesEditor,
+        UnitOfWork,
       ],
     },
     {

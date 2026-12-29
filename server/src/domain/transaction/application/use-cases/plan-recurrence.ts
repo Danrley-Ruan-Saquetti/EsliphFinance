@@ -40,7 +40,7 @@ export function createRecurrence(request: RecurrenceRequest, { ownerId, date, te
     throw new InvariantError('A data final da repetição não pode ser anterior à data da transação')
   }
 
-  return Recurrence.create({ ownerId, type, installmentCount: null, series: { startDate: date, frequency, endDate, template } })
+  return Recurrence.create({ ownerId, type, installmentCount: null, series: { startDate: date, frequency, endDate, effectiveFrom: null, savedDates: [], template } })
 }
 
 export function planEntries(recurrence: Recurrence | null, amount: Money, date: LocalDate): PlannedEntry[] {

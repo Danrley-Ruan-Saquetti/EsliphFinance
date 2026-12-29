@@ -122,7 +122,7 @@ A _Conta_ com vínculo não é excluída (RN-0024) e responde `409 ACCOUNT_HAS_L
 Duas tabelas apontam para `accounts` sem ser vínculo da RN-0024, e as linhas delas saem junto com a _Conta_:
 
 - as _Faturas_ sem lançamento nem **pagamento**, que ficam gravadas depois que a _Transação_ é excluída ou muda de data ou de _Conta_. Elas só guardam **período** e **data de vencimento**;
-- a _Repetição_ "Padrão" sem nenhuma _Ocorrência_ além da _Transação_ marcada, quando essa _Transação_ já foi excluída. É o caso da **data final** anterior à segunda data da série.
+- a _Repetição_ "Padrão" sem nenhuma _Ocorrência_ além da _Transação_ marcada, quando essa _Transação_ já foi excluída. É o caso da **data final** anterior à segunda data da série, e o da série cujas _Ocorrências_ foram todas gravadas e depois excluídas.
 
 Se a _Transação_ marcada dessa _Repetição_ foi levada para outra _Conta_, ela ainda guarda o `recurrenceId`, e a exclusão é recusada com o mesmo `409`, de forma provisória (DA-0034).
 

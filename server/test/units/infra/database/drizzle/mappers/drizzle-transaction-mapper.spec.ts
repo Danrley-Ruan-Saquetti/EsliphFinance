@@ -38,6 +38,8 @@ describe('DrizzleTransactionMapper', () => {
       origin: 'manual' as const,
       recurrenceId: null,
       installmentNumber: null,
+      occurrenceDate: null,
+      isException: false,
       installmentCount: null,
       createdAt: CREATED_AT,
     }
@@ -75,6 +77,8 @@ describe('DrizzleTransactionMapper', () => {
       origin: 'manual' as const,
       recurrenceId: null,
       installmentNumber: null,
+      occurrenceDate: null,
+      isException: false,
       installmentCount: null,
       createdAt: CREATED_AT,
     }
@@ -100,6 +104,8 @@ describe('DrizzleTransactionMapper', () => {
       origin: 'manual' as const,
       recurrenceId: null,
       installmentNumber: null,
+      occurrenceDate: null,
+      isException: false,
       installmentCount: null,
       createdAt: CREATED_AT,
     }
@@ -153,6 +159,8 @@ describe('DrizzleTransactionMapper', () => {
       origin: 'manual',
       recurrenceId: null,
       installmentNumber: null,
+      occurrenceDate: null,
+      isException: false,
       createdAt: CREATED_AT,
     })
   })
@@ -203,5 +211,17 @@ describe('DrizzleTransactionMapper', () => {
 
     expect(persisted).toMatchObject({ recurrenceId: RECURRENCE_ID, installmentNumber: 2 })
     expect(restored.installment).toEqual(installment)
+  })
+
+  it('deve manter nos dois sentidos a data original e a marca de exceção da ocorrência gravada (RN-0063, RN-0067)', () => {
+    const occurrenceDate = LocalDate.parse('2027-01-10')
+    const occurrence = makeTransaction({ recurrenceId: new UniqueEntityID(RECURRENCE_ID), occurrenceDate, isException: true })
+
+    const persisted = DrizzleTransactionMapper.toPersistence(occurrence)
+    const restored = DrizzleTransactionMapper.toDomain({ ...persisted, installmentCount: null } as TransactionRecord)
+
+    expect(persisted).toMatchObject({ occurrenceDate: '2027-01-10', isException: true })
+    expect(restored.occurrenceDate).toEqual(occurrenceDate)
+    expect(restored.isException).toBe(true)
   })
 })

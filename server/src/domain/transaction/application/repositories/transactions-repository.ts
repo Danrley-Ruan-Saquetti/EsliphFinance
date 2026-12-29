@@ -31,6 +31,7 @@ export abstract class TransactionsRepository {
   abstract deletePlannedInstallmentsByAccountIdAfter(accountId: string, date: LocalDate): Promise<void>
   abstract findById(id: string): Promise<Transaction | null>
   abstract findByIdForUpdate(id: string): Promise<Transaction | null>
+  abstract findManyByRecurrenceIdsForUpdate(recurrenceIds: string[]): Promise<Transaction[]>
   abstract findMany(filter: TransactionsListFilter): Promise<Transaction[]>
   abstract findDatesByAccountIdAfter(accountId: string, date: LocalDate): Promise<LocalDate[]>
   abstract existsByAccountId(accountId: string): Promise<boolean>

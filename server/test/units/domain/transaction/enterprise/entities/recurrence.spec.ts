@@ -11,6 +11,7 @@ import { TransactionOrigin } from '@domain/transaction/enterprise/entities/trans
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
+import { makeTransaction } from '@tests/factories/make-transaction'
 
 const JANUARY_31 = LocalDate.parse('2027-01-31')
 
@@ -258,5 +259,108 @@ describe('Recurrence', () => {
 
     expect(recurrence.isActiveOn(JANUARY_31)).toBe(false)
     expect(recurrence.hasOccurrences({ to: JANUARY_31 })).toBe(false)
+  })
+
+  describe('ocorrências gravadas', () => {
+    const startDate = LocalDate.parse('2026-12-10')
+    const february = LocalDate.parse('2027-02-10')
+    const until = LocalDate.parse('2027-03-31')
+
+    function saveOccurrence(recurrence: Recurrence, date: LocalDate): void {
+      const occurrence = recurrence.findOccurrence(date)
+
+      if (occurrence) {
+        recurrence.markAsSaved(occurrence)
+      }
+    }
+
+    it('deve deixar de calcular e de somar a ocorrência gravada (RN-0063)', () => {
+      const accountId = new UniqueEntityID('account-1')
+      const recurrence = makeStandardRecurrence({ startDate, accountId, amount: Money.fromCents(1000) })
+
+      saveOccurrence(recurrence, february)
+
+      expect(recurrence.listOccurrences({ to: until }).map(({ date }) => date.toString())).toEqual(['2027-01-10', '2027-03-10'])
+      expect(recurrence.sumOccurrencesFor(accountId, { to: until }).amountInCents).toBe(-2000)
+      expect(recurrence.hasOccurrences({ from: february, to: february })).toBe(false)
+      expect(recurrence.findOccurrence(february)).toBeNull()
+    })
+
+    it('não deve descontar da soma a ocorrência gravada depois da data final (RN-0063, RN-0111)', () => {
+      const accountId = new UniqueEntityID('account-1')
+      const recurrence = makeStandardRecurrence({ startDate, accountId, amount: Money.fromCents(1000) })
+
+      saveOccurrence(recurrence, february)
+      recurrence.endOn(LocalDate.parse('2027-01-10'))
+
+      expect(recurrence.sumOccurrencesFor(accountId, { to: until }).amountInCents).toBe(-1000)
+    })
+
+    it('deve recusar a gravação da mesma ocorrência duas vezes e a da transação marcada (RN-0063)', () => {
+      const recurrence = makeStandardRecurrence({ startDate })
+      const occurrence = recurrence.findOccurrence(february)!
+      const marked = makeTransaction({ recurrenceId: recurrence.id })
+
+      recurrence.markAsSaved(occurrence)
+
+      expect(() => recurrence.markAsSaved(occurrence)).toThrow(InvariantError)
+      expect(() => recurrence.markAsSaved(marked)).toThrow(InvariantError)
+      expect(() => createInstallments(2).markAsSaved(occurrence)).toThrow(InvariantError)
+    })
+  })
+
+  describe('splitAt', () => {
+    const february28 = LocalDate.parse('2027-02-28')
+    const until = LocalDate.parse('2027-04-30')
+
+    it('deve dividir a série sem perder ocorrência e mantendo o dia original nas seguintes (RN-0066, RN-0200)', () => {
+      const recurrence = makeStandardRecurrence({ startDate: JANUARY_31, endDate: until })
+
+      const next = recurrence.splitAt(february28)
+
+      expect(recurrence.listOccurrences({ to: until })).toEqual([])
+      expect(recurrence.series?.endDate?.toString()).toBe('2027-02-27')
+      expect(next.listOccurrences({ to: until }).map(({ date }) => date.toString())).toEqual(['2027-02-28', '2027-03-31', '2027-04-30'])
+      expect(next.sumOccurrencesFor(next.series!.template.accountId, { to: until })).toEqual(Money.fromCents(-4590 * 3))
+      expect(next.series?.endDate).toEqual(until)
+    })
+
+    it('deve manter a mesma origem nas divisões seguintes (RN-0066)', () => {
+      const recurrence = makeStandardRecurrence({ startDate: JANUARY_31 }, new UniqueEntityID('recurrence-1'))
+
+      const next = recurrence.splitAt(february28)
+      const last = next.splitAt(LocalDate.parse('2027-03-31'))
+
+      expect([recurrence, next, last].map(({ originId }) => originId.toString())).toEqual(['recurrence-1', 'recurrence-1', 'recurrence-1'])
+      expect(next.id.equals(recurrence.id)).toBe(false)
+    })
+
+    it('deve separar as datas gravadas entre os dois trechos (RN-0067)', () => {
+      const savedDates = [february28, LocalDate.parse('2027-03-31')]
+      const recurrence = makeStandardRecurrence({ startDate: JANUARY_31, savedDates })
+
+      const next = recurrence.splitAt(LocalDate.parse('2027-03-31'))
+
+      expect(recurrence.series?.savedDates).toEqual([february28])
+      expect(next.series?.savedDates).toEqual([LocalDate.parse('2027-03-31')])
+    })
+
+    it.each([
+      ['na data inicial', '2027-01-31'],
+      ['depois da data final', '2027-05-01'],
+    ])('deve recusar a divisão %s (RN-0066)', (_, date) => {
+      const recurrence = makeStandardRecurrence({ startDate: JANUARY_31, endDate: until })
+
+      expect(() => recurrence.splitAt(LocalDate.parse(date))).toThrow(InvariantError)
+    })
+  })
+
+  it('não deve ter dados de ocorrência para editar na repetição do tipo "Parcelas" (RN-0060)', () => {
+    const recurrence = createInstallments(2)
+
+    expect(recurrence.accountIds()).toEqual([])
+    expect(recurrence.modelOccurrence()).toBeNull()
+    expect(recurrence.reaches(JANUARY_31)).toBe(false)
+    expect(() => recurrence.replaceTemplate(makeTransaction())).toThrow(InvariantError)
   })
 })

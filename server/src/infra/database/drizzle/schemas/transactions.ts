@@ -1,4 +1,4 @@
-import { date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 import { accounts } from './accounts'
 import { categories } from './categories'
@@ -29,6 +29,8 @@ export const transactions = pgTable(
     origin: transactionOrigin('origin').notNull(),
     recurrenceId: uuid('recurrence_id').references(() => recurrences.id),
     installmentNumber: integer('installment_number'),
+    occurrenceDate: date('occurrence_date', { mode: 'string' }),
+    isException: boolean('is_exception').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
   table => [

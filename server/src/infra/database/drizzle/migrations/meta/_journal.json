@@ -162,6 +162,13 @@
       "when": 1798561142751,
       "tag": "0022_add_archived_at_to_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798585003342,
+      "tag": "0023_add_recurrence_segments",
+      "breakpoints": true
     }
   ]
 }
