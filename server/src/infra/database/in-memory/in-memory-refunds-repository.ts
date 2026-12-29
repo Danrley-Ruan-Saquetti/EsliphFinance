@@ -41,6 +41,12 @@ export class InMemoryRefundsRepository extends RefundsRepository {
     return Promise.resolve(sumAmounts(this.itemsOf(accountId)))
   }
 
+  sumAmountsByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<Money> {
+    const matches = this.items.filter(refund => refund.ownerId.toString() === ownerId && !refund.date.isBefore(from) && !refund.date.isAfter(to))
+
+    return Promise.resolve(sumAmounts(matches))
+  }
+
   private itemsOf(accountId: string): Refund[] {
     const accountTransactionIds = new Set(
       this.transactionsRepository.items.filter(transaction => transaction.accountId.toString() === accountId).map(transaction => transaction.id.toString()),

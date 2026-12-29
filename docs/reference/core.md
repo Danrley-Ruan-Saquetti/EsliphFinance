@@ -135,6 +135,7 @@ Estende `ValueObject<{ year: number; month: number; day: number }>`. Imutável. 
 | `year`, `month`, `day` | Os componentes; `month` e `day` começam em 1 |
 | `addDays(n)` | Nova data `n` dias depois (antes, se negativo); lança `InvariantError` se `n` não for inteiro |
 | `addMonths(n)` | Nova data `n` meses depois (antes, se negativo), com o dia ajustado para o último dia do mês de destino quando ele não existir (`2026-01-31 + 1 → 2026-02-28`); lança `InvariantError` se `n` não for inteiro |
+| `startOfMonth()` | O primeiro dia do mês da data (`2026-12-17 → 2026-12-01`) |
 | `endOfMonth()` | O último dia do mês da data (`2026-02-10 → 2026-02-28`, `2028-02-10 → 2028-02-29`) |
 | `daysUntil(other)` | Dias desta data até `other`; negativo se `other` for anterior |
 | `calendarMonthsUntil(other)` | Diferença entre os meses do calendário, sem olhar o dia (`2026-12-31 → 2027-01-01` dá 1); negativa se `other` for de um mês anterior |
@@ -174,6 +175,7 @@ Classe abstrata, porta do relógio. Nenhuma regra lê `new Date()` direto.
 | Peça | Arquivo | Comportamento |
 | ---- | ------- | ------------- |
 | `localDateSchema` | `src/infra/http/schemas/local-date-schema.ts` | Schema Zod: aceita texto `AAAA-MM-DD` e devolve `LocalDate`; o resto falha com `A data deve existir no calendário e estar no formato AAAA-MM-DD, sem horário` |
+| `monthSchema` | `src/infra/http/schemas/month-schema.ts` | Schema Zod: aceita texto `AAAA-MM` e devolve a `LocalDate` do primeiro dia do mês; o resto falha com `O mês deve existir no calendário e estar no formato AAAA-MM` |
 | `timeZoneSchema` | `src/infra/http/schemas/time-zone-schema.ts` | Schema Zod: aceita identificador IANA e devolve `TimeZone`; o resto falha com `O fuso horário deve ser um identificador IANA válido` |
 
 ## Utilitários

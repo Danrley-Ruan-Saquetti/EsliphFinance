@@ -107,7 +107,7 @@ A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo perí
 
 A _Transferência_ é **uma linha** em `transactions`, e a parcelada, uma linha por parcela: `account_id` é a origem e `destination_account_id` é o destino. Por isso a efetivação, a reversão e a exclusão valem para ela sem código a mais. O débito e o crédito de cada linha são atômicos pelo próprio `INSERT`, e a gravação de todas as parcelas é atômica pela `UnitOfWork` (RNF-0008). O porquê, as alternativas descartadas e o custo aceito estão no ADR-0014.
 
-A _Transferência_ não tem categoria (RN-0043) e não entra nos totais de receita e despesa (RN-0047), que ainda não existem: os relatórios são de outro épico.
+A _Transferência_ não tem categoria (RN-0043) e não entra nos totais de receita e despesa do [painel](dashboard.md) (RN-0047).
 
 ## Parcelamento
 
@@ -154,6 +154,7 @@ As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 | [Listagem](#listagem) | aparece no intervalo, marcada como calculada |
 | [Saldo projetado](#saldo-da-conta) | soma até o fim do mês corrente (RN-0205); o saldo não muda (RN-0050) |
 | [Valor total e detalhe da _Fatura_](invoice.md#valor-total) | entra na _Fatura_ gravada cujo período contém a data (RN-0053); não abre _Fatura_ (DA-0020) |
+| [Receitas e despesas do mês](dashboard.md#receitas-e-despesas-do-mês) | soma ao previsto do mês da data (RN-0142) |
 | Exclusão e troca da conta vinculada do _Cartão de Débito_ | bloqueia as duas (RN-0103, RN-0212) |
 | Exclusão da _Tag_ | a _Tag_ sai da série (RN-0115) |
 
@@ -380,5 +381,5 @@ A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` 
 - O **ajuste de saldo** da primeira importação (RN-0162, T75).
 - A remoção dos **anexos** na exclusão (RN-0101), que entra com eles na T54.
 - A edição e a exclusão do _Estorno_ (RN-0193), e a listagem dos _Estornos_ de uma _Transação_.
-- O abatimento do _Estorno_ na despesa da categoria e no orçamento (RN-0099, RN-0100): os relatórios e os orçamentos são de outros épicos.
+- O abatimento do _Estorno_ no gasto por _Categoria_ (RN-0099, RN-0143) e no orçamento (RN-0100). No total de despesas do mês ele já abate: ver [Painel](dashboard.md).
 - A exceção da RN-0101 para a origem "Open Finance": a _Transação_ importada excluída fica ignorada (RN-0167), e a importação é de outro épico. Hoje toda _Transação_ nasce "Manual", e a exclusão é sempre definitiva.

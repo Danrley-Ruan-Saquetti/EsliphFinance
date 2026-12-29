@@ -53,6 +53,15 @@ export class DrizzleRefundsRepository extends RefundsRepository {
     return Money.fromCents(totals.refunded)
   }
 
+  async sumAmountsByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<Money> {
+    const [totals] = await this.txHost.tx
+      .select({ refunded: refundedAmount })
+      .from(refunds)
+      .where(and(eq(refunds.ownerId, ownerId), gte(refunds.date, from.toString()), lte(refunds.date, to.toString())))
+
+    return Money.fromCents(totals.refunded)
+  }
+
   async sumAmountsByAccountId(accountId: string): Promise<Money> {
     const [totals] = await this.txHost.tx
       .select({ refunded: refundedAmount })
