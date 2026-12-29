@@ -4,12 +4,18 @@ import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
+import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
+import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
+import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
+import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
+import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { DashboardController } from '@infra/http/controllers/dashboard.controller'
+import { makeAccount } from '@tests/factories/make-account'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -21,19 +27,28 @@ let sut: DashboardController
 describe('DashboardController', () => {
   beforeEach(async () => {
     const transactionsRepository = new InMemoryTransactionsRepository()
+    const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    const accountsRepository = new InMemoryAccountsRepository()
     const usersRepository = new InMemoryUsersRepository()
 
     sut = new DashboardController(
       new GetMonthlyTotalsUseCase(
         transactionsRepository,
-        new InMemoryRefundsRepository(transactionsRepository),
+        refundsRepository,
         new InMemoryRecurrencesRepository(),
         usersRepository,
         new FakeClock(new Date('2026-12-17T15:00:00Z')),
       ),
+      new GetConsolidatedBalanceUseCase(accountsRepository, {
+        transactionsRepository,
+        refundsRepository,
+        balanceAdjustmentsRepository: new InMemoryBalanceAdjustmentsRepository(),
+        invoicePaymentsRepository: new InMemoryInvoicePaymentsRepository(new InMemoryInvoicesRepository()),
+      }),
     )
 
     await usersRepository.create(makeUser({}, ownerId))
+    await accountsRepository.create(makeAccount({ ownerId, initialBalance: Money.fromCents(123456) }))
     await transactionsRepository.create(makeTransaction({ ownerId, amount: Money.fromCents(4590), date: LocalDate.parse('2026-11-10') }))
   })
 
@@ -46,6 +61,14 @@ describe('DashboardController', () => {
 
     it('deve lançar o erro do caso de uso quando o usuário não existe', async () => {
       await expect(sut.monthlyTotals({}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('consolidatedBalance', () => {
+    it('deve responder em centavos o saldo consolidado do usuário do token (RN-0010, RN-0078, RNF-0004)', async () => {
+      const response = await sut.consolidatedBalance({ id: 'owner-a' })
+
+      expect(response).toEqual({ consolidatedBalance: { amountInCents: 123456, formatted: '1234.56' } })
     })
   })
 })

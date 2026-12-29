@@ -35,7 +35,7 @@ describe('Editar ajuste de saldo', () => {
   it('deve alterar o valor e recalcular a soma que compõe o saldo, mantendo a data (RN-0194, RN-0021)', async () => {
     const result = await sut.execute({ balanceAdjustmentId: ADJUSTMENT_ID, ownerId: OWNER_ID, amount: Money.fromCents(-800) })
 
-    const adjusted = await balanceAdjustmentsRepository.sumAmountsByAccountId('account-1')
+    const adjusted = await balanceAdjustmentsRepository.sumAmountsByAccountIds(['account-1'])
 
     expect(result.isRight()).toBe(true)
     expect(adjusted.amountInCents).toBe(-800)

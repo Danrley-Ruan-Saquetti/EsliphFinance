@@ -31,8 +31,8 @@ export class InMemoryBalanceAdjustmentsRepository extends BalanceAdjustmentsRepo
     return Promise.resolve(this.items.find(balanceAdjustment => balanceAdjustment.id.toString() === id) ?? null)
   }
 
-  sumAmountsByAccountId(accountId: string): Promise<Money> {
-    const accountAdjustments = this.items.filter(balanceAdjustment => balanceAdjustment.accountId.toString() === accountId)
+  sumAmountsByAccountIds(accountIds: string[]): Promise<Money> {
+    const accountAdjustments = this.items.filter(balanceAdjustment => accountIds.includes(balanceAdjustment.accountId.toString()))
 
     return Promise.resolve(accountAdjustments.reduce((total, balanceAdjustment) => total.add(balanceAdjustment.amount), Money.zero()))
   }

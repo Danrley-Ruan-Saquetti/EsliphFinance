@@ -31,6 +31,7 @@ import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-c
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
+import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import { GoalsRepository } from '@domain/goal/application/repositories/goals-repository'
 import { GoalProgressCalculator } from '@domain/goal/application/services/goal-progress-calculator'
@@ -795,6 +796,23 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         clock: Clock,
       ) => new GetMonthlyTotalsUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
       inject: [TransactionsRepository, RefundsRepository, RecurrencesRepository, UsersRepository, Clock],
+    },
+    {
+      provide: GetConsolidatedBalanceUseCase,
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+        invoicePaymentsRepository: InvoicePaymentsRepository,
+      ) =>
+        new GetConsolidatedBalanceUseCase(accountsRepository, {
+          transactionsRepository,
+          refundsRepository,
+          balanceAdjustmentsRepository,
+          invoicePaymentsRepository,
+        }),
+      inject: [AccountsRepository, TransactionsRepository, RefundsRepository, BalanceAdjustmentsRepository, InvoicePaymentsRepository],
     },
   ],
 })

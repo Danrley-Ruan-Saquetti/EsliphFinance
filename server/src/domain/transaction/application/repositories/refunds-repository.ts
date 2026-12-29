@@ -8,6 +8,6 @@ export abstract class RefundsRepository {
   abstract findManyByTransactionId(transactionId: string): Promise<Refund[]>
   abstract findManyByAccountIdAndDateRange(accountId: string, from: LocalDate, to: LocalDate): Promise<Refund[]>
   abstract sumAmountsByTransactionId(transactionId: string): Promise<Money>
-  abstract sumAmountsByAccountId(accountId: string): Promise<Money>
+  abstract sumAmountsByAccountIds(accountIds: string[]): Promise<Money>
   abstract sumAmountsByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<Money>
 }
