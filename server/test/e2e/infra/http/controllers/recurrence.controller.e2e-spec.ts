@@ -1,11 +1,14 @@
 import { INestApplication } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
+import { eq, sql } from 'drizzle-orm'
 import request from 'supertest'
 import { App } from 'supertest/types'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppModule } from '@app.module'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
+import { transactions } from '@infra/database/drizzle/schemas'
 import { cleanDatabase } from '@tests/database/clean-database'
 
 interface ListedTransaction {
@@ -63,6 +66,18 @@ describe('RecurrenceController (e2e)', () => {
       .set('authorization', `Bearer ${accessToken}`)
 
     return response.body.transactions.map(({ date, amount }: ListedTransaction) => [date, amount.amountInCents])
+  }
+
+  async function waitForBlockedSessions(count: number): Promise<void> {
+    const { db } = app.get(DrizzleService)
+
+    const hasBlockedSessions = async () => {
+      const blocked = await db.execute(sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)
+
+      return blocked.rows.length === count
+    }
+
+    await vi.waitUntil(hasBlockedSessions, { timeout: 2_000 })
   }
 
   describe('Edit occurrence', () => {
@@ -164,6 +179,33 @@ describe('RecurrenceController (e2e)', () => {
 
       expect(responses.map(({ statusCode }) => statusCode).sort()).toEqual([200, 404, 404, 404, 404])
       expect(await listedAmounts()).toHaveLength(4)
+    })
+
+    it('PATCH /transactions/:transactionId simultâneo à divisão da série mantém a transação no trecho novo', async () => {
+      const { db } = app.get(DrizzleService)
+      const saved = await patchOccurrence('2026-03-31', { amount: 9900 })
+      const savedId = saved.body.transaction.id
+
+      const pending = await db.transaction(async tx => {
+        await tx.execute(sql`select id from ${transactions} where id = ${savedId} for update`)
+
+        const split = patchOccurrence('2026-02-28', { amount: 2500, scope: 'this_and_future' }).then(({ statusCode }) => statusCode)
+
+        await waitForBlockedSessions(1)
+
+        const editAlone = patch(`/transactions/${savedId}`, { amount: 7700 }).then(({ statusCode }) => statusCode)
+
+        await waitForBlockedSessions(2)
+
+        return [split, editAlone]
+      })
+
+      const statusCodes = await Promise.all(pending)
+      const [stored] = await db.select().from(transactions).where(eq(transactions.id, savedId))
+
+      expect(statusCodes).toEqual([200, 200])
+      expect(stored.amount).toBe(7700)
+      expect(stored.recurrenceId).not.toBe(recurrenceId)
     })
 
     it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate responde 404 para a repetição de outro usuário', async () => {

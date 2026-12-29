@@ -158,10 +158,10 @@ export class Recurrence extends Entity<RecurrenceProps> {
     return series !== null && this.countOccurrences(series, interval) > 0
   }
 
-  hasUnsavedOccurrences(): boolean {
+  hasUnsavedOccurrences(from?: LocalDate): boolean {
     const { series } = this.props
 
-    return series !== null && (series.endDate === null || this.countOccurrences(series, { to: series.endDate }) > 0)
+    return series !== null && (series.endDate === null || this.countOccurrences(series, { from, to: series.endDate }) > 0)
   }
 
   endOn(date: LocalDate): void {
@@ -189,9 +189,10 @@ export class Recurrence extends Entity<RecurrenceProps> {
       throw new InvariantError('A repetição só pode ser dividida em uma data depois do seu início e até a sua data final')
     }
 
+    const lastOccurrenceDate = this.occurrenceDates(series, { to: date.addDays(-1) }).at(-1)
     const isBeforeSplit = (savedDate: LocalDate) => savedDate.isBefore(date)
 
-    this.props = { ...this.props, series: { ...series, endDate: date.addDays(-1), savedDates: series.savedDates.filter(isBeforeSplit) } }
+    this.props = { ...this.props, series: { ...series, endDate: lastOccurrenceDate ?? series.startDate, savedDates: series.savedDates.filter(isBeforeSplit) } }
 
     return new Recurrence({
       ...this.props,

@@ -7,6 +7,7 @@ import { Money } from '@core/value-objects/money'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { EditSeriesRequest, SeriesEditor } from '@domain/transaction/application/services/series-editor'
 import { TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
+import { IncompatibleDebitCardError } from '@domain/transaction/application/use-cases/errors/incompatible-debit-card-error'
 import { RefundsExceedTransactionAmountError } from '@domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error'
 import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 import { RecurrenceEditScope } from '@domain/transaction/enterprise/entities/recurrence-edit-scope'
@@ -25,6 +26,7 @@ import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-mem
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeCategory } from '@tests/factories/make-category'
+import { makeDebitCard } from '@tests/factories/make-debit-card'
 import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeRefund } from '@tests/factories/make-refund'
 import { makeTransaction } from '@tests/factories/make-transaction'
@@ -39,6 +41,7 @@ let transactionsRepository: InMemoryTransactionsRepository
 let recurrencesRepository: InMemoryRecurrencesRepository
 let invoicesRepository: InMemoryInvoicesRepository
 let refundsRepository: InMemoryRefundsRepository
+let debitCardsRepository: InMemoryDebitCardsRepository
 let sut: SeriesEditor
 
 describe('SeriesEditor', () => {
@@ -50,11 +53,12 @@ describe('SeriesEditor', () => {
     recurrencesRepository = new InMemoryRecurrencesRepository()
     invoicesRepository = new InMemoryInvoicesRepository()
     refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    debitCardsRepository = new InMemoryDebitCardsRepository()
 
     const transactionEditor = new TransactionEditor(
       accountsRepository,
       categoriesRepository,
-      new InMemoryDebitCardsRepository(),
+      debitCardsRepository,
       new InMemoryUsersRepository(),
       new FakeClock(new Date('2026-12-17T15:00:00Z')),
       invoicesRepository,
@@ -65,6 +69,7 @@ describe('SeriesEditor', () => {
     sut = new SeriesEditor(transactionsRepository, recurrencesRepository, accountsRepository, transactionEditor)
 
     await accountsRepository.create(makeAccount({ ownerId }, accountId))
+    await accountsRepository.create(makeAccount({ ownerId }, new UniqueEntityID('account-2')))
     await accountsRepository.create(makeCreditCardAccount({ ownerId }, new UniqueEntityID('credit-card')))
     await categoriesRepository.create(makeCategory({ ownerId, nature: CategoryNature.Expense }, categoryId))
   })
@@ -308,6 +313,31 @@ describe('SeriesEditor', () => {
       expect(saved.amount.amountInCents).toBe(2500)
       expect(recurrencesRepository.items).toHaveLength(1)
       expect(calculated()).toEqual([['2027-01-10', 1000]])
+    })
+
+    it('não deve recusar a edição por causa do trecho que não tem mais ocorrências (RN-0066, RN-0102)', async () => {
+      await debitCardsRepository.create(makeDebitCard({ ownerId, accountId: new UniqueEntityID('account-2') }, new UniqueEntityID('debit-card-2')))
+      await transactionsRepository.delete(transactionsRepository.items[0])
+      await sut.edit(request('2027-01-10', RecurrenceEditScope.ThisAndFuture, { accountId: 'account-2' }))
+
+      const result = await sut.edit(request('2027-02-10', RecurrenceEditScope.All, { debitCardId: 'debit-card-2' }))
+
+      expect(result.isRight()).toBe(true)
+      expect(recurrencesRepository.items.map(({ series }) => series?.template.debitCardId?.toString())).toEqual([undefined, 'debit-card-2'])
+    })
+
+    it('deve recusar a edição incompatível com um trecho que ainda tem ocorrências, sem alterar nenhum (RN-0066, RN-0102, RNF-0008)', async () => {
+      await debitCardsRepository.create(makeDebitCard({ ownerId, accountId: new UniqueEntityID('account-2') }, new UniqueEntityID('debit-card-2')))
+      await transactionsRepository.delete(transactionsRepository.items[0])
+      await sut.edit(request('2027-02-10', RecurrenceEditScope.ThisAndFuture, { accountId: 'account-2' }))
+
+      const result = await sut.edit(request('2027-02-10', RecurrenceEditScope.All, { debitCardId: 'debit-card-2' }))
+
+      expect(result.isLeft()).toBe(true)
+      if (result.isLeft()) {
+        expect(result.value).toBeInstanceOf(IncompatibleDebitCardError)
+      }
+      expect(recurrencesRepository.items.map(({ series }) => series?.template.debitCardId)).toEqual([null, null])
     })
 
     it('deve encerrar só o trecho da conta quando as futuras foram levadas para outra (RN-0110, RN-0111)', async () => {

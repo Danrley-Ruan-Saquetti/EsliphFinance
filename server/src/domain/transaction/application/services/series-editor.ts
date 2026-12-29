@@ -55,13 +55,26 @@ export class SeriesEditor {
     const splitDate = scope === RecurrenceEditScope.All ? null : start.occurrenceDate
     const inScope = scope === RecurrenceEditScope.All ? saved : saved.filter(transaction => transaction.isInSeriesFrom(start))
     const transactions = inScope.filter(transaction => !transaction.isException || transaction.equals(start))
-    const segmentEdits = segments.filter(segment => splitDate === null || segment.reaches(splitDate)).flatMap(toSegmentEdit)
+    const reachedSegments = segments.filter(segment => splitDate === null || segment.reaches(splitDate)).flatMap(toSegmentEdit)
 
-    for (const transaction of [...transactions, ...segmentEdits.map(({ model }) => model)]) {
+    const segmentEdits: SegmentEdit[] = []
+
+    for (const transaction of transactions) {
       const error = await this.transactionEditor.validate(transaction, changes)
 
       if (error) {
         return left(error)
+      }
+    }
+
+    for (const segmentEdit of reachedSegments) {
+      const error = await this.transactionEditor.validate(segmentEdit.model, changes)
+
+      if (error && segmentEdit.segment.hasUnsavedOccurrences(splitDate ?? undefined)) {
+        return left(error)
+      }
+      if (!error) {
+        segmentEdits.push(segmentEdit)
       }
     }
 

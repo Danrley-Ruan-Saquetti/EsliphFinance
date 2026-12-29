@@ -1,5 +1,6 @@
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
+import { lockOwnedAccounts } from '@domain/transaction/application/use-cases/lock-owned-accounts'
 import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 
 export interface LockRecurrenceSeriesRepositories {
@@ -25,16 +26,10 @@ export async function lockRecurrenceSeries(
 
   const originId = recurrence.originId.toString()
   const segments = await recurrencesRepository.findManyByOriginId(originId)
-  const accountIds = new Set([...segments.flatMap(segment => segment.accountIds()), ...newAccountIds])
+  const accountIds = [...segments.flatMap(segment => segment.accountIds()), ...newAccountIds]
 
   // As Contas vêm antes da série, na ordem do encerramento das repetições; a inversa daria impasse.
-  for (const accountId of [...accountIds].sort()) {
-    const account = await accountsRepository.findById(accountId)
-
-    if (account?.isOwnedBy(ownerId)) {
-      await accountsRepository.findByIdForNoKeyUpdate(accountId)
-    }
-  }
+  await lockOwnedAccounts(accountsRepository, ownerId, accountIds)
 
   return recurrencesRepository.findManyByOriginIdForUpdate(originId)
 }

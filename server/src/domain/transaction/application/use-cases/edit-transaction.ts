@@ -37,7 +37,7 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     }
 
     if (scope === RecurrenceEditScope.OnlyThis) {
-      return this.editAlone(transaction, changes)
+      return this.editAlone(transaction, ownerId, changes)
     }
 
     if (transaction.recurrenceId === null) {
@@ -47,7 +47,16 @@ export class EditTransactionUseCase implements UseCase<EditTransactionRequest, E
     return this.seriesEditor.edit({ recurrenceId: transaction.recurrenceId.toString(), ownerId, target: { transactionId }, scope, changes })
   }
 
-  private async editAlone(transaction: Transaction, changes: TransactionChanges): Promise<EditTransactionResponse> {
+  private async editAlone(unlocked: Transaction, ownerId: string, changes: TransactionChanges): Promise<EditTransactionResponse> {
+    // As Contas vêm antes da Transação, na ordem do encerramento das repetições; a inversa daria impasse.
+    await this.transactionEditor.lockNewAccounts(unlocked, changes)
+
+    const transaction = await this.transactionsRepository.findByIdForUpdate(unlocked.id.toString())
+
+    if (!transaction || !transaction.isOwnedBy(ownerId)) {
+      return left(new ResourceNotFoundError('Transação não encontrada'))
+    }
+
     const error = await this.transactionEditor.validate(transaction, changes)
 
     if (error) {

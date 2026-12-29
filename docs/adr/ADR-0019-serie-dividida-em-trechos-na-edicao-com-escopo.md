@@ -4,7 +4,7 @@ date: 2026-12-29
 scope: [server/src/domain/transaction, server/src/infra/database, server/src/infra/http]
 supersedes:
 superseded-by:
-related: [RN-0059, RN-0063, RN-0066, RN-0067, RN-0101, RN-0110, RN-0200, RN-0201, RN-0204, RNF-0008, DA-0035, ADR-0011, ADR-0015, ADR-0018]
+related: [RN-0059, RN-0063, RN-0066, RN-0067, RN-0101, RN-0110, RN-0200, RN-0201, RN-0204, RNF-0008, DA-0035, DA-0036, ADR-0011, ADR-0015, ADR-0018]
 revisit-when: A edição de uma série com muitos trechos ou com centenas de parcelas aparecer como lenta em uma medição, ou uma consulta precisar mostrar a série inteira como um registro só.
 ---
 
@@ -24,7 +24,7 @@ Para tirar do cálculo a ocorrência gravada, a alternativa era procurar a data 
 
 ## Decisão
 
-"Esta e as futuras" encerra o trecho atual na véspera da data pedida e cria outro com os dados novos. O trecho novo guarda a mesma data inicial, que ancora a frequência, a data em que passa a valer (`effective_from`) e o id do primeiro trecho (`origin_id`). As _Transações_ gravadas a partir da data passam para ele. "Todas" altera os trechos de mesma origem.
+"Esta e as futuras" encerra o trecho atual na última _Ocorrência_ anterior à data pedida que ainda não foi gravada, e cria outro com os dados novos. O trecho novo guarda a mesma data inicial, que ancora a frequência, a data em que passa a valer (`effective_from`) e o id do primeiro trecho (`origin_id`). As _Transações_ gravadas a partir da data passam para ele. "Todas" altera os trechos de mesma origem.
 
 `recurrence_saved_dates` guarda as datas que a série não calcula mais. `transactions` guarda a data original da ocorrência (`occurrence_date`) e a marca de exceção (`is_exception`).
 

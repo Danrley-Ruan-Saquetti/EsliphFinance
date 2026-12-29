@@ -96,7 +96,7 @@ Ao contrário da _Categoria_ e do _Cartão de Débito_, a _Conta_ só é arquiva
 | _Repetição_ "Padrão" sem **data final** ou com **data final** depois de hoje, no fuso do _Usuário_ | `409 ACCOUNT_HAS_ACTIVE_RECURRENCES` (RN-0109, RN-0129) |
 | _Repetição_ encerrada que tem _Ocorrência_ não gravada | `409 ACCOUNT_HAS_PLANNED_TRANSACTIONS` (RN-0109, RN-0204) |
 
-A _Conta_ já arquivada responde `200` com o instante original, sem passar pelas condições: o estado pedido já vale. A última linha da tabela vem da RN-0204, que considera a _Ocorrência_ não gravada uma _Transação_ "Prevista" em todas as regras. Enquanto a efetivação da _Ocorrência_ não existe, a _Conta_ com uma dessas não tem como ser arquivada, nem depois do [encerramento das repetições](transaction.md#encerramento-das-repetições-da-conta).
+A _Conta_ já arquivada responde `200` com o instante original, sem passar pelas condições: o estado pedido já vale. A última linha da tabela vem da RN-0204, que considera a _Ocorrência_ não gravada uma _Transação_ "Prevista" em todas as regras. O [encerramento das repetições](transaction.md#encerramento-das-repetições-da-conta) não a remove. Para arquivar a _Conta_, o _Usuário_ grava cada uma delas com a edição ["Somente esta"](transaction.md#escopo-na-série) e depois a efetiva ou a exclui.
 
 O **saldo** e o **limite disponível** saem de `calculateAccountBalance` e `calculateAvailableLimit`, os mesmos das consultas, com o que eles têm de provisório (DA-0023, DA-0024): a dívida da _Fatura_ vencida que não tem outra depois não reduz o **limite disponível**, e por isso não impede o arquivamento.
 

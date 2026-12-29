@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { InvariantError } from '@core/errors/invariant-error'
@@ -905,5 +905,31 @@ describe('Editar transação', () => {
     }
     expect(marked.isException).toBe(false)
     expect(recurrence.series?.template.amount.amountInCents).toBe(100)
+  })
+
+  it('deve alterar a transação lida com a trava, e não a leitura anterior (RN-0066)', async () => {
+    const stale = makeTransaction({ ownerId, recurrenceId: new UniqueEntityID('recurrence-1') }, new UniqueEntityID('marked'))
+    const current = makeTransaction({ ownerId, recurrenceId: new UniqueEntityID('recurrence-2') }, new UniqueEntityID('marked'))
+
+    await transactionsRepository.create(current)
+    vi.spyOn(transactionsRepository, 'findById').mockResolvedValueOnce(stale)
+
+    const result = await sut.execute(request({ transactionId: 'marked', amount: Money.fromCents(100) }))
+
+    expect(result.isRight()).toBe(true)
+    if (result.isRight()) {
+      expect(result.value.transaction.recurrenceId?.toString()).toBe('recurrence-2')
+    }
+  })
+
+  it('deve devolver ResourceNotFoundError quando a transação foi excluída antes da trava', async () => {
+    vi.spyOn(transactionsRepository, 'findByIdForUpdate').mockResolvedValueOnce(null)
+
+    const result = await sut.execute(request({ amount: Money.fromCents(100) }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+    }
   })
 })

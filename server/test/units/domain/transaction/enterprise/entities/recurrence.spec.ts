@@ -251,6 +251,7 @@ describe('Recurrence', () => {
     expect(makeStandardRecurrence({ startDate }).hasUnsavedOccurrences()).toBe(true)
     expect(endingOn('2027-01-10').hasUnsavedOccurrences()).toBe(true)
     expect(endingOn('2027-01-09').hasUnsavedOccurrences()).toBe(false)
+    expect(endingOn('2027-01-10').hasUnsavedOccurrences(LocalDate.parse('2027-01-11'))).toBe(false)
     expect(createInstallments(2).hasUnsavedOccurrences()).toBe(false)
   })
 
@@ -319,10 +320,27 @@ describe('Recurrence', () => {
       const next = recurrence.splitAt(february28)
 
       expect(recurrence.listOccurrences({ to: until })).toEqual([])
-      expect(recurrence.series?.endDate?.toString()).toBe('2027-02-27')
+      expect(recurrence.series?.endDate).toEqual(JANUARY_31)
       expect(next.listOccurrences({ to: until }).map(({ date }) => date.toString())).toEqual(['2027-02-28', '2027-03-31', '2027-04-30'])
       expect(next.sumOccurrencesFor(next.series!.template.accountId, { to: until })).toEqual(Money.fromCents(-4590 * 3))
       expect(next.series?.endDate).toEqual(until)
+    })
+
+    it('deve terminar o primeiro trecho na última ocorrência dele, e não na véspera da divisão (RN-0066, RN-0109)', () => {
+      const recurrence = makeStandardRecurrence({ startDate: JANUARY_31 })
+
+      recurrence.splitAt(LocalDate.parse('2027-04-30'))
+
+      expect(recurrence.series?.endDate?.toString()).toBe('2027-03-31')
+    })
+
+    it('não deve deixar ativo o primeiro trecho que ficou sem ocorrências (RN-0066, RN-0109)', () => {
+      const recurrence = makeStandardRecurrence({ startDate: JANUARY_31, savedDates: [february28] })
+
+      recurrence.splitAt(LocalDate.parse('2027-03-31'))
+
+      expect(recurrence.isActiveOn(JANUARY_31)).toBe(false)
+      expect(recurrence.hasUnsavedOccurrences()).toBe(false)
     })
 
     it('deve manter a mesma origem nas divisões seguintes (RN-0066)', () => {

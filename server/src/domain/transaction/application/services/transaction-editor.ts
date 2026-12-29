@@ -19,6 +19,7 @@ import { RefundsExceedTransactionAmountError } from '@domain/transaction/applica
 import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionTypeChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error'
 import { lockActiveAccounts } from '@domain/transaction/application/use-cases/lock-active-accounts'
+import { lockOwnedAccounts } from '@domain/transaction/application/use-cases/lock-owned-accounts'
 import { validateDebitCard, ValidateDebitCardError } from '@domain/transaction/application/use-cases/validate-debit-card'
 import { validateTags } from '@domain/transaction/application/use-cases/validate-tags'
 import { validateTransferAccounts, ValidateTransferAccountsError } from '@domain/transaction/application/use-cases/validate-transfer-accounts'
@@ -63,6 +64,10 @@ export class TransactionEditor {
     private readonly tagsRepository: TagsRepository,
   ) {}
 
+  lockNewAccounts(transaction: Transaction, changes: TransactionChanges): Promise<void> {
+    return lockOwnedAccounts(this.accountsRepository, transaction.ownerId.toString(), newAccountIdsOf(transaction, changes))
+  }
+
   async validate(transaction: Transaction, changes: TransactionChanges): Promise<TransactionChangesError | null> {
     const { accountId, destinationAccountId, categoryId, debitCardId, type, amount, date, tagIds } = changes
     const ownerId = transaction.ownerId.toString()
@@ -83,7 +88,7 @@ export class TransactionEditor {
       (await this.validateRefunds(transaction, targetType, amount)) ??
       (await this.validateAccount(ownerId, accountId)) ??
       (await this.validateTransferAccounts(ownerId, targetAccountId, targetDestinationAccountId, transferAccountsChanged)) ??
-      (await this.validateNewAccounts(transaction, accountId, destinationAccountId)) ??
+      (await lockActiveAccounts(this.accountsRepository, newAccountIdsOf(transaction, changes))) ??
       (await this.validateCategory(ownerId, targetType, targetCategoryId, categorizationChanged, categoryReplaced)) ??
       (await this.validateDate(transaction, date)) ??
       (await this.validateDebitCard(ownerId, targetType, targetAccountId, targetDebitCardId, debitCardUsageChanged, debitCardReplaced)) ??
@@ -192,16 +197,6 @@ export class TransactionEditor {
     return !account || !account.isOwnedBy(ownerId) ? new ResourceNotFoundError('Conta não encontrada') : null
   }
 
-  private validateNewAccounts(
-    transaction: Transaction,
-    accountId: string | undefined,
-    destinationAccountId: string | undefined,
-  ): Promise<ResourceNotFoundError | ArchivedAccountError | null> {
-    const newAccountIds = [accountId, destinationAccountId].filter(id => id !== undefined).filter(id => !transaction.involvesAccount(id))
-
-    return lockActiveAccounts(this.accountsRepository, newAccountIds)
-  }
-
   private async validateCategory(
     ownerId: string,
     targetType: TransactionType,
@@ -273,4 +268,8 @@ export class TransactionEditor {
 
 function toNullableId(id: string | null): UniqueEntityID | null {
   return id === null ? null : new UniqueEntityID(id)
+}
+
+function newAccountIdsOf(transaction: Transaction, { accountId, destinationAccountId }: TransactionChanges): string[] {
+  return [accountId, destinationAccountId].filter(id => id !== undefined).filter(id => !transaction.involvesAccount(id))
 }
