@@ -72,6 +72,7 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
           gt(transactions.date, date.toString()),
         ),
       )
+      .orderBy(asc(transactions.id))
       .for('update')
 
     if (records.length === 0) {
