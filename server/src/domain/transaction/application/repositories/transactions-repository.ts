@@ -28,6 +28,7 @@ export abstract class TransactionsRepository {
   abstract create(transaction: Transaction): Promise<void>
   abstract save(transaction: Transaction): Promise<void>
   abstract delete(transaction: Transaction): Promise<void>
+  abstract deletePlannedInstallmentsByAccountIdAfter(accountId: string, date: LocalDate): Promise<void>
   abstract findById(id: string): Promise<Transaction | null>
   abstract findByIdForUpdate(id: string): Promise<Transaction | null>
   abstract findMany(filter: TransactionsListFilter): Promise<Transaction[]>

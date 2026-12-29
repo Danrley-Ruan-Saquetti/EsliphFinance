@@ -36,6 +36,16 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve()
   }
 
+  async deletePlannedInstallmentsByAccountIdAfter(accountId: string, date: LocalDate): Promise<void> {
+    const plannedInstallments = this.items.filter(
+      transaction => transaction.installment !== null && transaction.status === TransactionStatus.Planned && transaction.involvesAccount(accountId),
+    )
+
+    for (const installment of plannedInstallments.filter(transaction => transaction.date.isAfter(date))) {
+      await this.delete(installment)
+    }
+  }
+
   findById(id: string): Promise<Transaction | null> {
     return Promise.resolve(this.items.find(transaction => transaction.id.toString() === id) ?? null)
   }

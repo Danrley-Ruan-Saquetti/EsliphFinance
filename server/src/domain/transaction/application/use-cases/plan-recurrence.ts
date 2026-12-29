@@ -1,4 +1,5 @@
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { InvariantError } from '@core/errors/invariant-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { RecurrenceStartOutsideFrequencyError } from '@domain/transaction/application/use-cases/errors/recurrence-start-outside-frequency-error'
@@ -34,6 +35,10 @@ export function createRecurrence(request: RecurrenceRequest, { ownerId, date, te
   }
 
   const { type, frequency, endDate = null } = request
+
+  if (endDate?.isBefore(date)) {
+    throw new InvariantError('A data final da repetição não pode ser anterior à data da transação')
+  }
 
   return Recurrence.create({ ownerId, type, installmentCount: null, series: { startDate: date, frequency, endDate, template } })
 }

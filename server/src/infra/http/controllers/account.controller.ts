@@ -8,6 +8,7 @@ import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-
 import { UnarchiveAccountUseCase } from '@domain/account/application/use-cases/unarchive-account'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { GetAvailableLimitUseCase } from '@domain/invoice/application/use-cases/get-available-limit'
+import { EndAccountRecurrencesUseCase } from '@domain/transaction/application/use-cases/end-account-recurrences'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
@@ -17,6 +18,7 @@ import { MoneyPresenter } from '@infra/http/presenters/money-presenter'
 import { creditCardDaySchema, creditCardLimitSchema } from '@infra/http/schemas/credit-card-terms-schema'
 import { listSelectionQuerySchema, type ListSelectionQuery } from '@infra/http/schemas/list-selection-query-schema'
 import { moneySchema } from '@infra/http/schemas/money-schema'
+import { type RiskyActionBody, riskyActionBodySchema } from '@infra/http/schemas/risky-action-body-schema'
 
 const accountIdParamSchema = z.uuid('A conta deve ser um identificador válido')
 const groupIdSchema = z.uuid('O grupo deve ser um identificador válido')
@@ -48,6 +50,7 @@ export class AccountController {
     private readonly getAccountAvailableLimit: GetAvailableLimitUseCase,
     private readonly archiveAccount: ArchiveAccountUseCase,
     private readonly unarchiveAccount: UnarchiveAccountUseCase,
+    private readonly endAccountRecurrences: EndAccountRecurrencesUseCase,
   ) {}
 
   @Post()
@@ -143,5 +146,19 @@ export class AccountController {
     }
 
     return { availableLimit: MoneyPresenter.toHTTP(result.value.availableLimit) }
+  }
+
+  @Patch('/:accountId/end-recurrences')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async endRecurrences(
+    @Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string,
+    @Body(new ZodValidationPipe(riskyActionBodySchema)) body: RiskyActionBody,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<void> {
+    const result = await this.endAccountRecurrences.execute({ ...body, accountId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
   }
 }

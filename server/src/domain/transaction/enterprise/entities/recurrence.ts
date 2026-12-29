@@ -59,9 +59,6 @@ export class Recurrence extends Entity<RecurrenceProps> {
     if ((series === null) === (props.type === RecurrenceType.Standard)) {
       throw new InvariantError('Somente a repetição do tipo "Padrão" deve ter a frequência e os dados das ocorrências')
     }
-    if (series?.endDate?.isBefore(series.startDate)) {
-      throw new InvariantError('A data final da repetição não pode ser anterior à data da transação')
-    }
 
     return new Recurrence({ ...props, series, createdAt: props.createdAt ?? new Date() }, id)
   }
@@ -122,6 +119,14 @@ export class Recurrence extends Entity<RecurrenceProps> {
     return series !== null && this.countOccurrences(series, interval) > 0
   }
 
+  endOn(date: LocalDate): void {
+    const { series } = this.props
+
+    if (series !== null && this.isActiveOn(date)) {
+      this.props = { ...this.props, series: { ...series, endDate: date } }
+    }
+  }
+
   removeTag(tagId: UniqueEntityID): void {
     const { series } = this.props
 
@@ -139,6 +144,12 @@ export class Recurrence extends Entity<RecurrenceProps> {
   }
 
   private countOccurrences({ startDate, frequency, endDate }: RecurrenceSeries, { from = startDate, to }: OccurrencesInterval): number {
+    const endedBeforeStart = endDate?.isBefore(startDate) === true
+
+    if (endedBeforeStart) {
+      return 0
+    }
+
     const isStartInInterval = !startDate.isBefore(from) && !startDate.isAfter(to)
     const markedDates = isStartInInterval && isOccurrenceDate(startDate, frequency) ? 1 : 0
 

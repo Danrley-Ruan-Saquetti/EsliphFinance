@@ -20,6 +20,15 @@ describe('RiskyAction', () => {
     expect(sut.executedRecordIds).toEqual([])
   })
 
+  it.each(['false', 'true', 1, {}])('deve recusar a confirmação que não é o booleano verdadeiro: %j (RN-0114)', async confirmed => {
+    const result = await sut.execute({ recordId: 'record-1', confirmed: confirmed as unknown as boolean })
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(RiskyActionNotConfirmedError)
+
+    expect(sut.executedRecordIds).toEqual([])
+  })
+
   it('deve executar e devolver o resultado da operação quando a confirmação é dada (RN-0114)', async () => {
     const result = await sut.execute({ recordId: 'record-1', confirmed: true })
 

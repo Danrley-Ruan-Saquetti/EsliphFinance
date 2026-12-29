@@ -49,9 +49,9 @@ if (!account || !account.isOwnedBy(ownerId)) {
 
 ## O que exige confirmação: ação de risco
 
-A **ação de risco** só é executada depois da confirmação explícita do _Usuário_ (RN-0114). Quais operações são de risco, os requisitos dizem; a primeira é o encerramento das repetições de uma _Conta_ (RN-0113), ainda não construído.
+A **ação de risco** só é executada depois da confirmação explícita do _Usuário_ (RN-0114). Quais operações são de risco, os requisitos dizem; a primeira é o [encerramento das repetições de uma _Conta_](domains/transaction.md#encerramento-das-repetições-da-conta) (RN-0113).
 
-A marca é o tipo do caso de uso: ele estende `RiskyAction`, em `core/`, e escreve a operação em `executeConfirmed`. Quem chama só alcança o `execute`, que confere o campo `confirmed` e, sem ele verdadeiro, devolve `RiskyActionNotConfirmedError` antes de ler ou gravar qualquer coisa. Por vir antes da busca, a recusa é a mesma para o registro do _Usuário_, o alheio e o inexistente, e não revela qual é o caso (ADR-0007).
+A marca é o tipo do caso de uso: ele estende `RiskyAction`, em `core/`, e escreve a operação em `executeConfirmed`. Quem chama só alcança o `execute`, que confere se o campo `confirmed` é exatamente `true` e, com qualquer outro valor, devolve `RiskyActionNotConfirmedError` antes de ler ou gravar qualquer coisa. Por vir antes da busca, a recusa é a mesma para o registro do _Usuário_, o alheio e o inexistente, e não revela qual é o caso (ADR-0007).
 
 A conferência fica no caso de uso, e não num guard ou decorator da rota, porque a rota não vai ser o único caminho: o assistente vai chamar os mesmos casos de uso (RN-0150), e uma trava no HTTP não o alcançaria. O assistente também não pode executar ações de risco (RN-0152). A classe não impõe essa segunda regra, já que ele poderia enviar `confirmed: true`, mas a marca no tipo permite reconhecer a ação de risco com `instanceof RiskyAction` e deixá-la fora das ferramentas dele.
 

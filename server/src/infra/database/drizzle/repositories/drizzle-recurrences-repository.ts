@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, gte, inArray, isNull, lte, or, SQL } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, isNull, lte, or, SQL } from 'drizzle-orm'
 
+import { LocalDate } from '@core/value-objects/local-date'
 import { RecurrencesRepository, StandardRecurrencesFilter } from '@domain/transaction/application/repositories/recurrences-repository'
 import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
@@ -58,6 +59,15 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
     const records = await this.txHost.tx.select({ id: recurrences.id }).from(recurrences).where(eq(recurrences.debitCardId, debitCardId)).limit(1)
 
     return records.length > 0
+  }
+
+  async endAllStandardByAccountId(accountId: string, date: LocalDate): Promise<void> {
+    const isStillActive = or(isNull(recurrences.endDate), gt(recurrences.endDate, date.toString()))
+
+    await this.txHost.tx
+      .update(recurrences)
+      .set({ endDate: date.toString() })
+      .where(and(eq(recurrences.type, 'standard'), involvesAccount(accountId), isStillActive))
   }
 
   async removeTagFromAll(tagId: string): Promise<void> {

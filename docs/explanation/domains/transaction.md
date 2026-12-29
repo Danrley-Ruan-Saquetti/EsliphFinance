@@ -1,6 +1,6 @@
 # Transações
 
-> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RF-0017 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0059 · RN-0060 · RN-0061 · RN-0062 · RN-0063 · RN-0064 · RN-0065 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0132 · RN-0133 · RN-0134 · RN-0135 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0194 · RN-0197 · RN-0198 · RN-0199 · RN-0200 · RN-0204 · RN-0205 · RN-0215
+> **Cobre** `server/src/domain/transaction` · **Requisitos** RF-0004 · RF-0008 · RF-0016 · RF-0017 · RNF-0004 · RNF-0008 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0028 · RN-0037 · RN-0038 · RN-0039 · RN-0040 · RN-0041 · RN-0042 · RN-0043 · RN-0044 · RN-0045 · RN-0046 · RN-0048 · RN-0049 · RN-0050 · RN-0052 · RN-0053 · RN-0059 · RN-0060 · RN-0061 · RN-0062 · RN-0063 · RN-0064 · RN-0065 · RN-0086 · RN-0087 · RN-0088 · RN-0089 · RN-0095 · RN-0096 · RN-0097 · RN-0098 · RN-0101 · RN-0102 · RN-0104 · RN-0110 · RN-0111 · RN-0112 · RN-0113 · RN-0114 · RN-0115 · RN-0128 · RN-0129 · RN-0130 · RN-0131 · RN-0132 · RN-0133 · RN-0134 · RN-0135 · RN-0136 · RN-0155 · RN-0156 · RN-0188 · RN-0189 · RN-0190 · RN-0191 · RN-0192 · RN-0194 · RN-0197 · RN-0198 · RN-0199 · RN-0200 · RN-0204 · RN-0205 · RN-0215
 
 A _Transação_ é o lançamento que move o dinheiro de uma _Conta_. Este contexto cobre a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", o parcelamento, a _Repetição_ "Padrão" com as suas _Ocorrências_, o registro de _Estornos_ da "Despesa", o **ajuste de saldo** da _Conta_, e o **saldo** e o **saldo projetado** que saem deles.
 
@@ -160,6 +160,38 @@ As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 
 A recusa da DA-0014 mora em `validateRecurrenceStart`. O cálculo já funciona com a data fora da frequência, então aceitar essa data é remover a verificação.
 
+## Encerramento das repetições da Conta
+
+`PATCH /accounts/:accountId/end-recurrences` encerra de uma vez todas as repetições vinculadas à _Conta_ (RN-0110) e responde `204`. É uma **ação de risco** (RN-0113): o corpo precisa trazer `{ "confirmed": true }`, ou nada é lido nem gravado (RN-0114). Ver [Segurança](../security.md#o-que-exige-confirmação-ação-de-risco).
+
+O `EndAccountRecurrencesUseCase` usa a data atual do fuso do _Usuário_ (RN-0129) e faz as duas gravações na mesma `UnitOfWork` (RNF-0008):
+
+| O que | Efeito |
+| ----- | ------ |
+| Repetição "Padrão" sem **data final** ou com **data final** futura | a **data final** passa a ser a data atual (RN-0111) |
+| Repetição "Padrão" que já terminou | nada: trazer a **data final** para hoje criaria _Ocorrências_ novas |
+| Repetição "Padrão" que ainda não começou | a **data final** passa a ser a data atual, anterior à inicial, e a série fica sem _Ocorrências_ (RN-0111) |
+| Parcela "Prevista" com **data** posterior à atual | é excluída, com os vínculos com _Tags_ (RN-0112) |
+| Parcela "Efetivada", ou "Prevista" com **data** de hoje ou passada | permanece (RN-0112) |
+| Transação futura que não é parcela, inclusive a marcada com a repetição "Padrão" | permanece, de forma provisória (DA-0032) |
+
+A repetição "Padrão" está vinculada às _Contas_ que a série guarda, e a parcela, às dela mesma. Na _Transferência_ valem as duas pontas: encerrar as repetições da conta de destino encerra também a série que sai de outra _Conta_. Se uma parcela foi movida para outra _Conta_, encerrar as repetições da original não a alcança.
+
+As parcelas que ficam mantêm o número e o total. Na _Conta_ de cartão, a _Fatura_ das parcelas excluídas continua gravada, sem elas no **valor total**, como na [exclusão](#exclusão) de uma _Transação_.
+
+O encerramento retira impedimentos do [arquivamento da _Conta_](account.md#arquivamento-da-conta), que são a repetição ainda ativa e as parcelas futuras (RN-0109), mas nem sempre basta para arquivá-la. A série encerrada continua com as _Ocorrências_ não gravadas até a data atual, que contam como "Previstas" (RN-0204), e as "Previstas" que permanecem também impedem.
+
+A _Conta_ é lida com `FOR NO KEY UPDATE`, a mesma trava da criação e da _Transferência_: uma repetição criada ao mesmo tempo ou confirma antes, e é encerrada, ou espera e fica depois da operação. Ver [Persistência](../persistence.md#transação-entre-repositórios).
+
+Como a série pode terminar antes de começar, a recusa da **data final** anterior à da _Transação_ vale só na criação, em `createRecurrence`, e não em `Recurrence.create`, que também reconstrói a série lida do banco.
+
+| Situação | Resposta |
+| -------- | -------- |
+| `confirmed` ausente ou `false` | `422 RISKY_ACTION_NOT_CONFIRMED` (RN-0114) |
+| `confirmed` que não é booleano, ou `accountId` que não é UUID | `422 VALIDATION_FAILED` |
+| _Conta_ inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| _Conta_ sem repetições, ou já encerradas | `204`, sem alterar nada |
+
 ## Tags
 
 A _Transação_ tem nenhuma, uma ou várias _Tags_ (RN-0037), guardadas em `Transaction.tagIds`. As três rotas que gravam a _Transação_ aceitam `tagIds`, uma lista de identificadores de _Tags_ do _Usuário_: a criação, a _Transferência_ e a edição. Na criação, a lista ausente grava a _Transação_ sem _Tags_. Na edição, a lista ausente mantém as _Tags_, e a lista informada substitui todas elas. A resposta traz `tagIds` em toda rota que devolve a _Transação_.
@@ -262,6 +294,8 @@ As restrições de quem tem _Estornos_ só leem a soma deles quando a requisiç�
 ## Exclusão
 
 `DELETE /transactions/:transactionId` apaga a linha da tabela, junto com os _Estornos_ dela, e responde `204` (RN-0101). A de outro usuário responde `404`, como a inexistente. As duas remoções são gravadas na mesma `UnitOfWork`, e a chave estrangeira de `refunds` não tem `ON DELETE CASCADE`: a remoção é do caso de uso, não do banco, para que a regra fique visível no domínio e testada no unitário.
+
+A primeira leitura é `TransactionsRepository.findByIdForUpdate`, dentro da `UnitOfWork`. A exclusão trava a _Transação_ antes de apagar os _Estornos_ e os vínculos com _Tags_, na mesma ordem do [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta): se os dois alcançam a mesma parcela, um espera o outro, e a exclusão que chega depois responde `404`.
 
 ## Estornos
 
@@ -374,9 +408,9 @@ A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` 
 
 ## O que ainda não existe
 
-- A edição, a exclusão (RN-0066, RN-0067) e a efetivação de uma _Ocorrência_ da repetição "Padrão", que a gravam (RN-0063). Por enquanto a série criada não pode ser alterada nem encerrada: excluir a _Transação_ marcada não encerra as _Ocorrências_, e o _Cartão de Débito_ que a série usa não pode ser excluído, só arquivado.
+- A edição, a exclusão (RN-0066, RN-0067) e a efetivação de uma _Ocorrência_ da repetição "Padrão", que a gravam (RN-0063). Por enquanto a série criada não pode ser alterada, e só termina antes da **data final** pelo [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta): excluir a _Transação_ marcada não encerra as _Ocorrências_, e o _Cartão de Débito_ que a série usa não pode ser excluído, só arquivado.
 - Os **anexos** (RN-0051).
-- A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067), a antecipação (RN-0068) e o encerramento das repetições da _Conta_ (RN-0110).
+- A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067) e a antecipação (RN-0068).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
 - A consulta e a listagem dos **ajustes de saldo**: o `id` só sai na resposta do registro e da edição.

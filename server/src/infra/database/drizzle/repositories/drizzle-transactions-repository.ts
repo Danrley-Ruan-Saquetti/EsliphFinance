@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, getTableColumns, gt, gte, inArray, lte, or, SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, gt, gte, inArray, isNotNull, lte, or, SQL, sql } from 'drizzle-orm'
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
@@ -58,6 +58,30 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
   async delete(transaction: Transaction): Promise<void> {
     await this.txHost.tx.delete(transactionTags).where(eq(transactionTags.transactionId, transaction.id.toString()))
     await this.txHost.tx.delete(transactions).where(eq(transactions.id, transaction.id.toString()))
+  }
+
+  async deletePlannedInstallmentsByAccountIdAfter(accountId: string, date: LocalDate): Promise<void> {
+    const records = await this.txHost.tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(
+        and(
+          involvesAccount(accountId),
+          isNotNull(transactions.installmentNumber),
+          eq(transactions.status, TransactionStatus.Planned),
+          gt(transactions.date, date.toString()),
+        ),
+      )
+      .for('update')
+
+    if (records.length === 0) {
+      return
+    }
+
+    const ids = records.map(record => record.id)
+
+    await this.txHost.tx.delete(transactionTags).where(inArray(transactionTags.transactionId, ids))
+    await this.txHost.tx.delete(transactions).where(inArray(transactions.id, ids))
   }
 
   async findById(id: string): Promise<Transaction | null> {
