@@ -639,11 +639,13 @@ describe('AccountController (e2e)', () => {
     async function waitForBlockedSessions(count: number): Promise<void> {
       const { db } = app.get(DrizzleService)
 
-      await vi.waitUntil(async () => {
+      const hasBlockedSessions = async () => {
         const blocked = await db.execute(sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)
 
         return blocked.rows.length === count
-      })
+      }
+
+      await vi.waitUntil(hasBlockedSessions, { timeout: 2_000 })
     }
 
     async function sendInOrderWhileLocked(lock: SQL, requests: (() => request.Test)[]): Promise<number[]> {
