@@ -137,6 +137,7 @@ Aplicados pelo helmet em toda resposta. As linhas marcadas **configurado** vêm 
 | `accountGroupTypeSchema` | `infra/http/schemas/account-group-type-schema.ts` | `default` ou `credit_card` | `AccountGroupType` |
 | `creditCardLimitSchema` | `infra/http/schemas/credit-card-terms-schema.ts` | inteiro (centavos) maior que zero | `Money` |
 | `creditCardDaySchema` | `infra/http/schemas/credit-card-terms-schema.ts` | inteiro de 1 a 31 | `number` |
+| `riskyActionBodySchema` | `infra/http/schemas/risky-action-body-schema.ts` | corpo `{ "confirmed": boolean }`; o corpo ou o campo ausente vale `false` | `{ confirmed: boolean }` (`RiskyActionBody`) |
 
 ## Autenticação
 

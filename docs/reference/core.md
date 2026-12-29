@@ -1,6 +1,6 @@
 # Blocos de `core/`
 
-> **Cobre** `server/src/core` · **Requisitos** RNF-0004 · RNF-0008 · RN-0065 · RN-0001 · RN-0128 · RN-0129
+> **Cobre** `server/src/core` · **Requisitos** RNF-0004 · RNF-0008 · RN-0065 · RN-0001 · RN-0128 · RN-0129 · RN-0114
 
 Importados por `@core/<caminho>`. Nada em `core/` importa NestJS, Drizzle ou Zod.
 
@@ -60,6 +60,22 @@ Interface: `occurredAt: Date` e `getAggregateId(): UniqueEntityID`.
 ### `UseCase<Request, Response>` — `use-case.ts`
 
 Interface com um método: `execute(request: Request): Promise<Response>`.
+
+### `RiskyAction<Request, L, R>` — `risky-action.ts`
+
+Classe abstrata que implementa `UseCase`. O caso de uso que a estende é uma **ação de risco** (RN-0114).
+
+| Membro | Comportamento |
+| ------ | ------------- |
+| `execute(request)` | Recebe `RiskyActionRequest<Request>`, que é `Request & { confirmed: boolean }`. Com `confirmed: false`, devolve `left(RiskyActionNotConfirmedError)` sem chamar a operação; com `true`, devolve o que `executeConfirmed` devolver |
+| `protected executeConfirmed(request)` | Abstrato: a operação, que devolve `Promise<Either<L, R>>` |
+
+| Tipo | Definição |
+| ---- | --------- |
+| `RiskyActionRequest<Request>` | `Request & { confirmed: boolean }` |
+| `RiskyActionResponse<L, R>` | `Either<L \| RiskyActionNotConfirmedError, R>` |
+
+O corpo HTTP que traz a confirmação é o `riskyActionBodySchema`, em [Pipeline HTTP](http-pipeline.md#validação-de-entrada).
 
 ### `UnitOfWork` — `unit-of-work.ts`
 
