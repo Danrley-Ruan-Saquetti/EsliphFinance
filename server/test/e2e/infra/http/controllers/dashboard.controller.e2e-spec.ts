@@ -83,6 +83,59 @@ describe('DashboardController (e2e)', () => {
     await patch(`/balance-adjustments/${adjustmentId}`, { date: '2026-01-10' })
   }
 
+  async function createBalancesWithArchivedAccount(): Promise<void> {
+    const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Bancos', type: 'default' })
+    const cardGroupId = await createResource('/account-groups', 'accountGroup', { name: 'Cartões', type: 'credit_card' })
+    const account = { groupId, icon: 'bank', color: '#8a05be' }
+    const checkingId = await createResource('/accounts', 'account', { ...account, name: 'Nubank', initialBalance: 100000 })
+    const savingsId = await createResource('/accounts', 'account', { ...account, name: 'Poupança', initialBalance: -2000 })
+    const closedId = await createResource('/accounts', 'account', { ...account, name: 'Conta antiga' })
+    const cardId = await createResource('/accounts', 'account', {
+      ...account,
+      groupId: cardGroupId,
+      name: 'Cartão',
+      limit: 500000,
+      closingDay: 3,
+      dueDay: 10,
+    })
+    const categoryId = await createResource('/categories', 'category', { name: 'Diversos', nature: 'both', icon: 'tag', color: '#ff8800' })
+    const expense = { categoryId, type: 'expense' }
+    const income = { categoryId, type: 'income' }
+
+    const purchaseId = await createResource('/transactions', 'transaction', { ...expense, accountId: checkingId, amount: 10000, date: '2026-01-10' })
+    const plannedId = await createResource('/transactions', 'transaction', { ...expense, accountId: checkingId, amount: 77, date: '2026-01-10' })
+
+    await createResource(`/transactions/${purchaseId}/refunds`, 'refund', { amount: 3000, date: '2026-01-12' })
+    await patch(`/transactions/${plannedId}/revert`)
+    await createResource('/transactions', 'transaction', { ...income, accountId: savingsId, amount: 500, date: '2026-01-10' })
+    await createResource('/transactions', 'transaction', { ...expense, accountId: cardId, amount: 9999, date: '2026-01-10' })
+    await createResource('/transactions/transfers', 'transaction', {
+      accountId: checkingId,
+      destinationAccountId: savingsId,
+      amount: 4000,
+      date: '2026-01-10',
+    })
+    await createResource('/balance-adjustments', 'balanceAdjustment', { accountId: savingsId, actualBalance: 2600 })
+
+    await createResource('/transactions', 'transaction', { ...income, accountId: closedId, amount: 800, date: '2026-02-10' })
+    await createResource('/transactions/transfers', 'transaction', {
+      accountId: closedId,
+      destinationAccountId: checkingId,
+      amount: 800,
+      date: '2026-02-10',
+    })
+    await patch(`/accounts/${closedId}/archive`)
+  }
+
+  async function sumActiveAccountBalances(): Promise<number> {
+    const response = await get('/accounts')
+    const activeAccounts = response.body.accounts.filter(({ archivedAt, initialBalance }) => archivedAt === null && initialBalance !== null)
+
+    const balances = await Promise.all(activeAccounts.map(({ id }) => get(`/accounts/${id}/balance`)))
+
+    return balances.reduce((sum, { body }) => sum + body.balance.amountInCents, 0)
+  }
+
   describe('Get monthly totals', () => {
     beforeAll(async () => {
       await cleanDatabase(app)
@@ -127,6 +180,39 @@ describe('DashboardController (e2e)', () => {
       const response = await get('/dashboard/monthly-totals?month=2026-13')
 
       expect(response.statusCode).toBe(422)
+    })
+  })
+
+  describe('Get consolidated balance', () => {
+    beforeAll(async () => {
+      await cleanDatabase(app)
+
+      accessToken = await authenticate('Ana', 'ana@example.com')
+      otherAccessToken = await authenticate('Bia', 'bia@example.com')
+
+      await createBalancesWithArchivedAccount()
+    })
+
+    it('GET /dashboard/consolidated-balance responde a soma dos saldos das contas "Padrão" não arquivadas', async () => {
+      const response = await get('/dashboard/consolidated-balance')
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toEqual({ consolidatedBalance: { amountInCents: 92400, formatted: '924.00' } })
+      expect(response.body.consolidatedBalance.amountInCents).toBe(await sumActiveAccountBalances())
+    })
+
+    it('GET /dashboard/consolidated-balance responde zero para o usuário sem contas, sem somar as de outro', async () => {
+      const response = await get('/dashboard/consolidated-balance', otherAccessToken)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toEqual({ consolidatedBalance: { amountInCents: 0, formatted: '0.00' } })
+    })
+
+    it('GET /dashboard/monthly-totals mantém os lançamentos da conta arquivada', async () => {
+      const response = await get('/dashboard/monthly-totals?month=2026-02')
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.monthlyTotals.income.settled.amountInCents).toBe(800)
     })
   })
 })

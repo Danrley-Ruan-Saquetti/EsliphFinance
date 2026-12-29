@@ -63,8 +63,8 @@ export class InMemoryInvoicePaymentsRepository extends InvoicePaymentsRepository
     return Promise.resolve(totals)
   }
 
-  sumAmountsByAccountId(accountId: string): Promise<Money> {
-    return Promise.resolve(sumAmounts(this.items.filter(payment => payment.accountId.toString() === accountId)))
+  sumAmountsByAccountIds(accountIds: string[]): Promise<Money> {
+    return Promise.resolve(sumAmounts(this.items.filter(payment => accountIds.includes(payment.accountId.toString()))))
   }
 
   private itemsOf(invoiceId: string): InvoicePayment[] {

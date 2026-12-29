@@ -28,7 +28,7 @@ export class InMemoryRefundsRepository extends RefundsRepository {
   }
 
   findManyByAccountIdAndDateRange(accountId: string, from: LocalDate, to: LocalDate): Promise<Refund[]> {
-    const matches = this.itemsOf(accountId).filter(refund => !refund.date.isBefore(from) && !refund.date.isAfter(to))
+    const matches = this.itemsOf([accountId]).filter(refund => !refund.date.isBefore(from) && !refund.date.isAfter(to))
 
     return Promise.resolve(matches.sort(compareByDateThenCreationThenId))
   }
@@ -37,8 +37,8 @@ export class InMemoryRefundsRepository extends RefundsRepository {
     return Promise.resolve(sumAmounts(this.items.filter(refund => refund.transactionId.toString() === transactionId)))
   }
 
-  sumAmountsByAccountId(accountId: string): Promise<Money> {
-    return Promise.resolve(sumAmounts(this.itemsOf(accountId)))
+  sumAmountsByAccountIds(accountIds: string[]): Promise<Money> {
+    return Promise.resolve(sumAmounts(this.itemsOf(accountIds)))
   }
 
   sumAmountsByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<Money> {
@@ -47,9 +47,9 @@ export class InMemoryRefundsRepository extends RefundsRepository {
     return Promise.resolve(sumAmounts(matches))
   }
 
-  private itemsOf(accountId: string): Refund[] {
+  private itemsOf(accountIds: string[]): Refund[] {
     const accountTransactionIds = new Set(
-      this.transactionsRepository.items.filter(transaction => transaction.accountId.toString() === accountId).map(transaction => transaction.id.toString()),
+      this.transactionsRepository.items.filter(transaction => accountIds.includes(transaction.accountId.toString())).map(transaction => transaction.id.toString()),
     )
 
     return this.items.filter(refund => accountTransactionIds.has(refund.transactionId.toString()))

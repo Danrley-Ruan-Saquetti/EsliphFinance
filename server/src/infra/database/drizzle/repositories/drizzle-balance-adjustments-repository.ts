@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { eq, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 
 import { Money } from '@core/value-objects/money'
 import { BalanceAdjustmentsRepository } from '@domain/transaction/application/repositories/balance-adjustments-repository'
@@ -36,11 +36,11 @@ export class DrizzleBalanceAdjustmentsRepository extends BalanceAdjustmentsRepos
     return record ? DrizzleBalanceAdjustmentMapper.toDomain(record) : null
   }
 
-  async sumAmountsByAccountId(accountId: string): Promise<Money> {
+  async sumAmountsByAccountIds(accountIds: string[]): Promise<Money> {
     const [totals] = await this.txHost.tx
       .select({ adjusted: sql<number>`coalesce(sum(${balanceAdjustments.amount}), 0)::bigint`.mapWith(Number) })
       .from(balanceAdjustments)
-      .where(eq(balanceAdjustments.accountId, accountId))
+      .where(inArray(balanceAdjustments.accountId, accountIds))
 
     return Money.fromCents(totals.adjusted)
   }

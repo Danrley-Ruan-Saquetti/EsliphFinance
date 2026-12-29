@@ -13,11 +13,13 @@ export interface BalanceRepositories {
 }
 
 export interface SettledBalanceInput {
-  accountId: string
+  accountIds: string[]
   initialBalance: Money
 }
 
-export interface AccountBalanceInput extends SettledBalanceInput {
+export interface AccountBalanceInput {
+  accountId: string
+  initialBalance: Money
   plannedUntil: LocalDate
 }
 
@@ -31,25 +33,25 @@ export async function calculateAccountBalance(
   { accountId, initialBalance, plannedUntil }: AccountBalanceInput,
 ): Promise<AccountBalance> {
   const totals = await repositories.transactionsRepository.sumSignedAmountsByAccountId(accountId, plannedUntil)
-  const balance = await composeBalance(repositories, { accountId, initialBalance }, totals.settled)
+  const balance = await composeBalance(repositories, { accountIds: [accountId], initialBalance }, totals.settled)
 
   return { balance, projectedBalance: balance.add(totals.plannedUntil) }
 }
 
 export async function calculateSettledBalance(repositories: BalanceRepositories, input: SettledBalanceInput): Promise<Money> {
-  const settled = await repositories.transactionsRepository.sumSettledAmountsByAccountId(input.accountId)
+  const settled = await repositories.transactionsRepository.sumSettledAmountsByAccountIds(input.accountIds)
 
   return composeBalance(repositories, input, settled)
 }
 
 async function composeBalance(
   { refundsRepository, balanceAdjustmentsRepository, invoicePaymentsRepository }: BalanceRepositories,
-  { accountId, initialBalance }: SettledBalanceInput,
+  { accountIds, initialBalance }: SettledBalanceInput,
   settled: Money,
 ): Promise<Money> {
-  const refunded = await refundsRepository.sumAmountsByAccountId(accountId)
-  const adjusted = await balanceAdjustmentsRepository.sumAmountsByAccountId(accountId)
-  const paidInvoices = await invoicePaymentsRepository.sumAmountsByAccountId(accountId)
+  const refunded = await refundsRepository.sumAmountsByAccountIds(accountIds)
+  const adjusted = await balanceAdjustmentsRepository.sumAmountsByAccountIds(accountIds)
+  const paidInvoices = await invoicePaymentsRepository.sumAmountsByAccountIds(accountIds)
 
   return initialBalance.add(settled).add(refunded).add(adjusted).subtract(paidInvoices)
 }

@@ -6,6 +6,7 @@ import { Category } from '@domain/category/enterprise/entities/category'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 
 const ownerId = new UniqueEntityID('owner-1')
+const ARCHIVED_AT = new Date('2026-12-01T12:00:00Z')
 const validProps = { ownerId, name: 'Alimentação', nature: CategoryNature.Expense, icon: 'utensils', color: '#ff8800' }
 
 describe('Category', () => {
@@ -162,5 +163,18 @@ describe('Category', () => {
     category.unarchive()
 
     expect(category.isArchived()).toBe(false)
+  })
+
+  it.each([
+    { scenario: 'a raiz não arquivada', archivedAt: undefined, parentArchivedAt: null, expected: true },
+    { scenario: 'a raiz arquivada', archivedAt: ARCHIVED_AT, parentArchivedAt: null, expected: false },
+    { scenario: 'a subcategoria de uma categoria ativa', archivedAt: undefined, parentArchivedAt: undefined, expected: true },
+    { scenario: 'a subcategoria arquivada de uma categoria ativa', archivedAt: ARCHIVED_AT, parentArchivedAt: undefined, expected: false },
+    { scenario: 'a subcategoria não arquivada de uma arquivada', archivedAt: undefined, parentArchivedAt: ARCHIVED_AT, expected: false },
+  ])('deve responder $expected para a seleção quando é $scenario (RN-0035, RN-0084)', ({ archivedAt, parentArchivedAt, expected }) => {
+    const parent = parentArchivedAt === null ? null : Category.create({ ...validProps, archivedAt: parentArchivedAt })
+    const category = Category.create({ ...validProps, parentId: parent?.id, archivedAt })
+
+    expect(category.isSelectable(parent)).toBe(expected)
   })
 })

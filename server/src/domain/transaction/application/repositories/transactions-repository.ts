@@ -38,5 +38,5 @@ export abstract class TransactionsRepository {
   abstract removeTagFromAll(tagId: string): Promise<void>
   abstract sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals>
   abstract sumIncomeAndExpensesByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<IncomeAndExpenseTotals>
-  abstract sumSettledAmountsByAccountId(accountId: string): Promise<Money>
+  abstract sumSettledAmountsByAccountIds(accountIds: string[]): Promise<Money>
 }

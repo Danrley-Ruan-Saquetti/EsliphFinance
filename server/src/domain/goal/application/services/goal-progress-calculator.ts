@@ -19,7 +19,7 @@ export class GoalProgressCalculator {
       throw new InvariantError('A conta vinculada da meta deve existir e pertencer a um grupo "Padrão"')
     }
 
-    const balance = await calculateSettledBalance(this.balanceRepositories, { accountId, initialBalance })
+    const balance = await calculateSettledBalance(this.balanceRepositories, { accountIds: [accountId], initialBalance })
 
     return goal.progressFor(balance)
   }
