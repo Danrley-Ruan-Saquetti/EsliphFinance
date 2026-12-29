@@ -73,7 +73,9 @@ describe('DashboardController (e2e)', () => {
       recurrence: { type: 'standard', frequency: 'monthly' },
     })
     await createResource('/transactions/transfers', 'transaction', { accountId, destinationAccountId: savingsId, amount: 5000, date: '2026-01-10' })
+    await createResource(`/transactions/${decemberPurchaseId}/refunds`, 'refund', { amount: 500, date: '2025-12-31' })
     await createResource(`/transactions/${decemberPurchaseId}/refunds`, 'refund', { amount: 3000, date: '2026-01-05' })
+    await createResource(`/transactions/${decemberPurchaseId}/refunds`, 'refund', { amount: 100, date: '2026-02-01' })
     await patch(`/transactions/${plannedIncomeId}/revert`)
 
     const adjustmentId = await createResource('/balance-adjustments', 'balanceAdjustment', { accountId, actualBalance: 1 })
