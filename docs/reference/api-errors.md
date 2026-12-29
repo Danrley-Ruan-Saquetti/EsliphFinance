@@ -77,7 +77,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` e no `RegisterBalanceAdjustmentUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
-| `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase`, no `UpdateCategoryUseCase`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
+| `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase`, no `UpdateCategoryUseCase`, no `CreateTransactionUseCase`, no `EditTransactionUseCase`, no `CreateBudgetUseCase` e no `EditBudgetUseCase` |
 | `ARCHIVED_CATEGORY` | 422 | `ArchivedCategoryError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
 | `TAG_NAME_ALREADY_IN_USE` | 409 | `TagNameAlreadyInUseError`, no `CreateTagUseCase` e no `EditTagUseCase` |
 | `TRANSACTION_STATUS_CONFLICT` | 409 | `TransactionStatusConflictError`, no `SettleTransactionUseCase`, no `RevertTransactionUseCase` (inclusive para a transação que tem estornos) e no `RegisterRefundUseCase`, para a despesa prevista |
@@ -92,6 +92,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `INCOMPATIBLE_TRANSACTION_FIELD` | 422 | `IncompatibleTransactionFieldError`, no `EditTransactionUseCase`, pela categoria numa transferência ou pela conta de destino numa receita ou despesa |
 | `TRANSFER_SAME_ACCOUNT` | 422 | `TransferSameAccountError`, no `CreateTransferUseCase` e no `EditTransactionUseCase`, pela conta de origem igual à de destino |
 | `ACCOUNT_ALREADY_HAS_GOAL` | 409 | `AccountAlreadyHasGoalError`, no `CreateGoalUseCase` e no `EditGoalUseCase`, pela conta que já é a conta vinculada de outra meta |
+| `CATEGORY_ALREADY_HAS_BUDGET` | 409 | `CategoryAlreadyHasBudgetError`, no `CreateBudgetUseCase` e no `EditBudgetUseCase`, pela categoria que já possui um orçamento |
 
 ## Classes de erro
 
@@ -124,7 +125,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `AccountWithoutBalanceError` | `src/domain/account/application/use-cases/errors/account-without-balance-error.ts` | `ACCOUNT_WITHOUT_BALANCE` | `A conta de cartão de crédito não possui saldo, e sim limite e faturas` |
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |
-| `IncompatibleCategoryNatureError` | `src/domain/category/application/use-cases/errors/incompatible-category-nature-error.ts` | `INCOMPATIBLE_CATEGORY_NATURE` | `A natureza da subcategoria deve ser igual à da categoria à qual está vinculada` |
+| `IncompatibleCategoryNatureError` | `src/domain/category/application/use-cases/errors/incompatible-category-nature-error.ts` | `INCOMPATIBLE_CATEGORY_NATURE` | `A natureza da subcategoria deve ser igual à da categoria à qual está vinculada`; o orçamento informa `O orçamento não aceita categoria de natureza "Receita"` |
 | `ArchivedCategoryError` | `src/domain/category/application/use-cases/errors/archived-category-error.ts` | `ARCHIVED_CATEGORY` | `A categoria arquivada não pode ser usada na transação` |
 | `TagNameAlreadyInUseError` | `src/domain/tag/application/use-cases/errors/tag-name-already-in-use-error.ts` | `TAG_NAME_ALREADY_IN_USE` | `Já existe uma tag com este nome` |
 | `TransactionTypeChangeNotAllowedError` | `src/domain/transaction/application/use-cases/errors/transaction-type-change-not-allowed-error.ts` | `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | `O tipo da transação não pode ser alterado de ou para transferência; exclua a transação e crie um novo lançamento` |
@@ -139,4 +140,5 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `IncompatibleTransactionFieldError` | `src/domain/transaction/application/use-cases/errors/incompatible-transaction-field-error.ts` | `INCOMPATIBLE_TRANSACTION_FIELD` | `O dado informado não é compatível com o tipo da transação` |
 | `TransferSameAccountError` | `src/domain/transaction/application/use-cases/errors/transfer-same-account-error.ts` | `TRANSFER_SAME_ACCOUNT` | `A conta de origem e a conta de destino da transferência não podem ser a mesma` |
 | `AccountAlreadyHasGoalError` | `src/domain/goal/application/use-cases/errors/account-already-has-goal-error.ts` | `ACCOUNT_ALREADY_HAS_GOAL` | `A conta já está vinculada a outra meta` |
+| `CategoryAlreadyHasBudgetError` | `src/domain/budget/application/use-cases/errors/category-already-has-budget-error.ts` | `CATEGORY_ALREADY_HAS_BUDGET` | `A categoria já possui um orçamento` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |

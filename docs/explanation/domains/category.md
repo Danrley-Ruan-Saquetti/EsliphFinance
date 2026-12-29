@@ -1,6 +1,6 @@
 # Categorias
 
-> **Cobre** `server/src/domain/category` · **Requisitos** RF-0006 · RN-0010 · RN-0011 · RN-0029–RN-0033 · RN-0035 · RN-0083 · RN-0141 · RN-0184
+> **Cobre** `server/src/domain/category` · **Requisitos** RF-0006 · RN-0010 · RN-0011 · RN-0029–RN-0033 · RN-0035 · RN-0083 · RN-0141 · RN-0184 · **Em aberto** DA-0035
 
 A _Categoria_ classifica os lançamentos de Receita e Despesa e é a espinha dos relatórios. Ela tem nome, natureza, ícone e cor (RN-0029), e pode estar vinculada a outra _Categoria_, como subcategoria (RN-0031). Toda _Categoria_ pertence a um _Usuário_ (RN-0010).
 
@@ -35,6 +35,8 @@ A regra é checada nos três momentos em que a combinação pode mudar:
 | Trocar a natureza de uma _Categoria_ com subcategorias | Toda subcategoria é compatível com a nova natureza (RN-0184) |
 
 A RN-0184 também bloqueia a troca quando há _Transações_ incompatíveis (RN-0042). A consulta das _Transações_ da _Categoria_ ainda não existe, então hoje só as subcategorias são conferidas.
+
+A _Categoria_ que possui _Orçamento_ pode mudar para "Receita", embora o _Orçamento_ não possa ser criado nela (RN-0217). É uma resposta provisória (DA-0035). Ver [Orçamentos](budget.md).
 
 ## Nome
 
