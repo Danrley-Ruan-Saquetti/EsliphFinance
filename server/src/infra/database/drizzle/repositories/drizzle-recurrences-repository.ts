@@ -42,9 +42,17 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
           accountId === undefined ? undefined : involvesAccount(accountId),
         ),
       )
-    const tagIdsByRecurrenceId = await this.findTagIdsByRecurrenceIds(records.map(record => record.id))
 
-    return records.map(record => DrizzleRecurrenceMapper.toDomain(record, tagIdsByRecurrenceId.get(record.id)))
+    return this.toDomainWithTags(records)
+  }
+
+  async findManyStandardByAccountId(accountId: string): Promise<Recurrence[]> {
+    const records = await this.txHost.tx
+      .select()
+      .from(recurrences)
+      .where(and(eq(recurrences.type, 'standard'), involvesAccount(accountId)))
+
+    return this.toDomainWithTags(records)
   }
 
   async existsByDebitCardId(debitCardId: string): Promise<boolean> {
@@ -64,6 +72,12 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
 
   async removeTagFromAll(tagId: string): Promise<void> {
     await this.txHost.tx.delete(recurrenceTags).where(eq(recurrenceTags.tagId, tagId))
+  }
+
+  private async toDomainWithTags(records: (typeof recurrences.$inferSelect)[]): Promise<Recurrence[]> {
+    const tagIdsByRecurrenceId = await this.findTagIdsByRecurrenceIds(records.map(record => record.id))
+
+    return records.map(record => DrizzleRecurrenceMapper.toDomain(record, tagIdsByRecurrenceId.get(record.id)))
   }
 
   private async findTagIdsByRecurrenceIds(recurrenceIds: string[]): Promise<Map<string, string[]>> {

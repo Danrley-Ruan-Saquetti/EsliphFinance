@@ -43,8 +43,12 @@ export class UpdateAccountUseCase implements UseCase<UpdateAccountRequest, Updat
     private readonly invoicePaymentsRepository: InvoicePaymentsRepository,
   ) {}
 
-  async execute({ accountId, ownerId, groupId, name, icon, color, ...groupTypeFields }: UpdateAccountRequest): Promise<UpdateAccountResponse> {
-    const account = await this.accountsRepository.findById(accountId)
+  execute(request: UpdateAccountRequest): Promise<UpdateAccountResponse> {
+    return this.unitOfWork.run(() => this.update(request))
+  }
+
+  private async update({ accountId, ownerId, groupId, name, icon, color, ...groupTypeFields }: UpdateAccountRequest): Promise<UpdateAccountResponse> {
+    const account = await this.accountsRepository.findByIdForNoKeyUpdate(accountId)
 
     if (!account || !account.isOwnedBy(ownerId)) {
       return left(new ResourceNotFoundError('Conta não encontrada'))
@@ -79,25 +83,23 @@ export class UpdateAccountUseCase implements UseCase<UpdateAccountRequest, Updat
     const today = this.clock.today(user.timeZone)
     const invoiceDaysChanged = this.changesInvoiceDays(account, groupTypeFields)
 
-    return this.unitOfWork.run(async () => {
-      const openInvoice = invoiceDaysChanged ? await findOrOpenInvoice(this.invoicesRepository, account, today) : null
+    const openInvoice = invoiceDaysChanged ? await findOrOpenInvoice(this.invoicesRepository, account, today) : null
 
-      account.moveTo(targetGroupResult.value)
-      account.rename(name ?? account.name)
-      account.changeIcon(icon ?? account.icon)
-      account.changeColor(color ?? account.color)
-      this.applyGroupTypeFields(account, groupTypeFields)
+    account.moveTo(targetGroupResult.value)
+    account.rename(name ?? account.name)
+    account.changeIcon(icon ?? account.icon)
+    account.changeColor(color ?? account.color)
+    this.applyGroupTypeFields(account, groupTypeFields)
 
-      await this.accountsRepository.save(account)
+    await this.accountsRepository.save(account)
 
-      if (openInvoice) {
-        const laterEntryDates = await this.transactionsRepository.findDatesByAccountIdAfter(accountId, openInvoice.period.closingDate)
+    if (openInvoice) {
+      const laterEntryDates = await this.transactionsRepository.findDatesByAccountIdAfter(accountId, openInvoice.period.closingDate)
 
-        await rescheduleInvoicesAfter(this.invoicesRepository, this.invoicePaymentsRepository, account, openInvoice, laterEntryDates)
-      }
+      await rescheduleInvoicesAfter(this.invoicesRepository, this.invoicePaymentsRepository, account, openInvoice, laterEntryDates)
+    }
 
-      return right({ account })
-    })
+    return right({ account })
   }
 
   private changesInvoiceDays(account: Account, { closingDay, dueDay }: AccountFieldsByGroupType): boolean {

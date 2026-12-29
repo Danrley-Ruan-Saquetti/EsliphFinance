@@ -14,6 +14,7 @@ export interface AccountProps {
   color: string
   initialBalance: Money | null
   creditCardTerms: CreditCardTerms | null
+  archivedAt?: Date
   createdAt: Date
 }
 
@@ -68,6 +69,10 @@ export class Account extends Entity<AccountProps> {
     return this.props.createdAt
   }
 
+  get archivedAt(): Date | undefined {
+    return this.props.archivedAt
+  }
+
   get groupType(): AccountGroupType {
     return this.props.creditCardTerms === null ? AccountGroupType.Default : AccountGroupType.CreditCard
   }
@@ -112,5 +117,17 @@ export class Account extends Entity<AccountProps> {
     }
 
     this.props.creditCardTerms = creditCardTerms
+  }
+
+  isArchived(): boolean {
+    return this.props.archivedAt !== undefined
+  }
+
+  archive(at: Date): void {
+    this.props.archivedAt ??= at
+  }
+
+  unarchive(): void {
+    this.props.archivedAt = undefined
   }
 }

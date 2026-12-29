@@ -25,7 +25,8 @@ describe('AccountController (e2e)', () => {
     }).compile()
 
     app = moduleFixture.createNestApplication()
-    await app.init()
+    // Sem a aplicação escutando, o supertest fecha o servidor ao fim de um pedido e derruba os simultâneos.
+    await app.listen(0)
   })
 
   afterAll(async () => {
@@ -392,6 +393,170 @@ describe('AccountController (e2e)', () => {
       const response = await getAvailableLimit('nao-e-uuid')
 
       expect(response.statusCode).toBe(422)
+    })
+  })
+
+  describe('Archive account', () => {
+    let categoryId: string
+
+    beforeAll(async () => {
+      await resetData()
+
+      const category = await post('/categories', { name: 'Compras', nature: 'both', icon: 'cart', color: '#ff8800' })
+
+      categoryId = category.body.category.id
+    })
+
+    function post(path: string, body: object) {
+      return request(app.getHttpServer()).post(path).set('authorization', `Bearer ${accessToken}`).send(body)
+    }
+
+    function get(path: string) {
+      return request(app.getHttpServer()).get(path).set('authorization', `Bearer ${accessToken}`)
+    }
+
+    function patch(path: string, body: object = {}, token = accessToken) {
+      return request(app.getHttpServer()).patch(path).set('authorization', `Bearer ${token}`).send(body)
+    }
+
+    it('PATCH /accounts/:accountId/archive arquiva a conta, que mantém os lançamentos consultáveis e recusa um novo', async () => {
+      const accountId = await createAccount('Nubank')
+      const transaction = { accountId, categoryId, amount: 4590, date: '2020-01-10' }
+
+      await post('/transactions', { ...transaction, type: 'income' })
+      await post('/transactions', { ...transaction, type: 'expense' })
+
+      const response = await patch(`/accounts/${accountId}/archive`)
+
+      const account = await get(`/accounts/${accountId}`)
+      const listed = await get(`/transactions?from=2020-01-01&to=2020-01-31&accountId=${accountId}`)
+      const refused = await post('/transactions', { ...transaction, type: 'expense' })
+
+      expect(response.statusCode).toBe(200)
+      expect(account.body.account.archivedAt).toBe(response.body.account.archivedAt)
+      expect(account.body.account.archivedAt).toEqual(expect.any(String))
+
+      expect(listed.body.transactions).toHaveLength(2)
+
+      expect(refused.statusCode).toBe(422)
+      expect(refused.body.code).toBe('ARCHIVED_ACCOUNT')
+    })
+
+    it('PATCH /accounts/:accountId/unarchive desarquiva a conta', async () => {
+      const accountId = await createAccount('Inter')
+
+      await patch(`/accounts/${accountId}/archive`)
+
+      const response = await patch(`/accounts/${accountId}/unarchive`)
+      const account = await get(`/accounts/${accountId}`)
+
+      expect(response.statusCode).toBe(200)
+      expect(account.body.account.archivedAt).toBeNull()
+    })
+
+    it('PATCH /accounts/:accountId/archive responde 409 para a conta com saldo', async () => {
+      const account = await postAccount({ groupId: defaultGroupId, name: 'Caixa', icon: 'bank', color: '#0066b3', initialBalance: 1 })
+
+      const response = await patch(`/accounts/${account.body.account.id}/archive`)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('ACCOUNT_BALANCE_NOT_ZERO')
+    })
+
+    it('PATCH /accounts/:accountId/archive responde 409 para o cartão com o limite comprometido', async () => {
+      const card = await postAccount({ groupId: creditCardGroupId, name: 'Visa', icon: 'card', color: '#000000', limit: 500000, closingDay: 3, dueDay: 10 })
+      const accountId = card.body.account.id
+      const recurrence = { type: 'installments', installmentCount: 2 }
+
+      await post('/transactions', { accountId, categoryId, type: 'expense', amount: 1000, date: '2099-01-10', recurrence })
+
+      const response = await patch(`/accounts/${accountId}/archive`)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('AVAILABLE_LIMIT_DIFFERS_FROM_LIMIT')
+    })
+
+    it('PATCH /accounts/:accountId/archive responde 409 para a conta de destino de transferência prevista', async () => {
+      const accountId = await createAccount('Origem')
+      const destinationAccountId = await createAccount('Destino')
+
+      await post('/transactions/transfers', { accountId, destinationAccountId, amount: 1000, date: '2099-01-10' })
+
+      const response = await patch(`/accounts/${destinationAccountId}/archive`)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('ACCOUNT_HAS_PLANNED_TRANSACTIONS')
+    })
+
+    it('PATCH /accounts/:accountId/archive responde 409 para a conta com repetição sem data final', async () => {
+      const accountId = await createAccount('Assinaturas')
+      const recurrence = { type: 'standard', frequency: 'monthly' }
+      const transaction = { accountId, categoryId, amount: 1000, date: '2020-01-10' }
+
+      await post('/transactions', { ...transaction, type: 'expense', recurrence })
+      await post('/transactions', { ...transaction, type: 'income' })
+
+      const response = await patch(`/accounts/${accountId}/archive`)
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('ACCOUNT_HAS_ACTIVE_RECURRENCES')
+    })
+
+    it('PATCH /accounts/:accountId/archive responde 404 para a conta de outro usuário', async () => {
+      const accountId = await createAccount('Itaú')
+
+      const response = await patch(`/accounts/${accountId}/archive`, {}, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('PATCH /accounts/:accountId/unarchive responde 404 para a conta de outro usuário', async () => {
+      const accountId = await createAccount('Bradesco')
+
+      const response = await patch(`/accounts/${accountId}/unarchive`, {}, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('PATCH /accounts/:accountId/archive simultâneo ao lançamento deixa passar só um dos dois', async () => {
+      const accountIds = await Promise.all(Array.from({ length: 10 }, (_, index) => createAccount(`Lançamento ${index}`)))
+
+      const outcomes = await Promise.all(
+        accountIds.map(async accountId => {
+          const transaction = { accountId, categoryId, type: 'expense', amount: 1000, date: '2099-01-10' }
+          const [archived, created] = await Promise.all([patch(`/accounts/${accountId}/archive`), post('/transactions', transaction)])
+
+          return [archived.statusCode, created.statusCode].join()
+        }),
+      )
+
+      expect(outcomes.filter(outcome => outcome !== '200,422' && outcome !== '409,201')).toEqual([])
+    })
+
+    it('PATCH /accounts/:accountId/archive simultâneo à edição da conta não perde o arquivamento', async () => {
+      const accountIds = await Promise.all(Array.from({ length: 10 }, (_, index) => createAccount(`Edição ${index}`)))
+
+      await Promise.all(accountIds.flatMap(accountId => [patch(`/accounts/${accountId}`, { color: '#ffffff' }), patch(`/accounts/${accountId}/archive`)]))
+
+      const accounts = await Promise.all(accountIds.map(accountId => get(`/accounts/${accountId}`)))
+
+      expect(accounts.map(({ body }) => body.account)).toEqual(accountIds.map(id => expect.objectContaining({ id, color: '#ffffff', archivedAt: expect.any(String) })))
+    })
+
+    it('POST /transactions/transfers em sentidos opostos entre as mesmas contas não entra em impasse', async () => {
+      const first = await createAccount('Ida')
+      const second = await createAccount('Volta')
+      const transfer = { amount: 100, date: '2020-01-10' }
+
+      const responses = await Promise.all(
+        Array.from({ length: 10 }, (_, index) => {
+          const [accountId, destinationAccountId] = index % 2 === 0 ? [first, second] : [second, first]
+
+          return post('/transactions/transfers', { ...transfer, accountId, destinationAccountId })
+        }),
+      )
+
+      expect(responses.map(({ statusCode }) => statusCode)).toEqual(Array(10).fill(201))
     })
   })
 

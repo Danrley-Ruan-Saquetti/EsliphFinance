@@ -107,4 +107,30 @@ describe('Account', () => {
 
     expect(() => account.changeCreditCardTerms(creditCardTerms)).toThrow(InvariantError)
   })
+
+  it('deve nascer não arquivada', () => {
+    const account = makeAccount()
+
+    expect(account.isArchived()).toBe(false)
+    expect(account.archivedAt).toBeUndefined()
+  })
+
+  it('deve manter o instante original ao arquivar de novo (RN-0025)', () => {
+    const archivedAt = new Date('2026-12-01T12:00:00Z')
+    const account = makeAccount()
+
+    account.archive(archivedAt)
+    account.archive(new Date('2026-12-28T12:00:00Z'))
+
+    expect(account.isArchived()).toBe(true)
+    expect(account.archivedAt).toEqual(archivedAt)
+  })
+
+  it('deve deixar de estar arquivada ao desarquivar (RN-0106)', () => {
+    const account = makeAccount({ archivedAt: new Date('2026-12-01T12:00:00Z') })
+
+    account.unarchive()
+
+    expect(account.isArchived()).toBe(false)
+  })
 })

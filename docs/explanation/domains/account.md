@@ -1,6 +1,6 @@
 # Grupos de Contas, Contas e Cartões de Débito
 
-> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RF-0005 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0026 · RN-0027 · RN-0085 · RN-0103 · RN-0104 · RN-0105 · RN-0137 · RN-0138 · RN-0139 · RN-0180 · RN-0182 · RN-0183 · RN-0185 · RN-0186 · RN-0188 · RN-0212 · RN-0213
+> **Cobre** `server/src/domain/account` · **Requisitos** RF-0003 · RF-0004 · RF-0005 · RNF-0004 · RN-0010 · RN-0011 · RN-0015 · RN-0016 · RN-0017 · RN-0018 · RN-0019 · RN-0020 · RN-0022 · RN-0025 · RN-0026 · RN-0027 · RN-0085 · RN-0103 · RN-0104 · RN-0105 · RN-0106 · RN-0107 · RN-0108 · RN-0109 · RN-0137 · RN-0138 · RN-0139 · RN-0180 · RN-0182 · RN-0183 · RN-0185 · RN-0186 · RN-0188 · RN-0204 · RN-0212 · RN-0213
 
 O _Grupo de Contas_ define a natureza operacional das _Contas_ que ficam nele: com saldo, no tipo "Padrão", ou com limite e _Faturas_, no tipo "Cartão de Crédito" (RN-0015). Este contexto guarda o grupo (nome, tipo e dono), as _Contas_ que ficam nele e os _Cartões de Débito_ vinculados a elas.
 
@@ -78,9 +78,31 @@ O `groupId` move a _Conta_ para outro grupo do mesmo usuário. A troca para um g
 
 `GET /accounts` lista as _Contas_ do usuário do token por ordem de criação, com o id como desempate, e `GET /accounts/:accountId` devolve uma. A _Conta_ de outro usuário responde `404`, como a inexistente (RN-0011, ADR-0007).
 
-O `AccountPresenter` não expõe o dono. `initialBalance` sai no formato do `MoneyPresenter` na _Conta_ "Padrão" e `null` na de cartão; `creditCard` sai com `limit`, `closingDay` e `dueDay` na _Conta_ de cartão e `null` na "Padrão". A _Conta_ de cartão não expõe **saldo** (RN-0022). O **saldo** calculado da "Padrão" (RN-0021) não sai aqui: ele depende das _Transações_ e tem rota própria, `GET /accounts/:accountId/balance`, descrita em [Transações](transaction.md#saldo-da-conta). O **ajuste de saldo** da _Conta_ (RN-0132) também está [lá](transaction.md#ajuste-de-saldo). O **limite disponível** da _Conta_ de cartão (RN-0023) sai das _Faturas_ e também tem rota própria, `GET /accounts/:accountId/available-limit`, descrita em [Faturas](invoice.md#limite-disponível). O encerramento das repetições da _Conta_ (RN-0110) está em [Transações](transaction.md#encerramento-das-repetições-da-conta).
+O `AccountPresenter` não expõe o dono. `archivedAt` sai nulo na _Conta_ ativa. `initialBalance` sai no formato do `MoneyPresenter` na _Conta_ "Padrão" e `null` na de cartão; `creditCard` sai com `limit`, `closingDay` e `dueDay` na _Conta_ de cartão e `null` na "Padrão". A _Conta_ de cartão não expõe **saldo** (RN-0022). O **saldo** calculado da "Padrão" (RN-0021) não sai aqui: ele depende das _Transações_ e tem rota própria, `GET /accounts/:accountId/balance`, descrita em [Transações](transaction.md#saldo-da-conta). O **ajuste de saldo** da _Conta_ (RN-0132) também está [lá](transaction.md#ajuste-de-saldo). O **limite disponível** da _Conta_ de cartão (RN-0023) sai das _Faturas_ e também tem rota própria, `GET /accounts/:accountId/available-limit`, descrita em [Faturas](invoice.md#limite-disponível). O encerramento das repetições da _Conta_ (RN-0110) está em [Transações](transaction.md#encerramento-das-repetições-da-conta).
 
-Exclusão e arquivamento (RN-0024, RN-0025) não fazem parte desta entrega.
+A listagem traz também as _Contas_ arquivadas. A omissão delas na seleção de novos lançamentos (RN-0025) é da T44. A exclusão (RN-0024) ainda não existe.
+
+### Arquivamento da Conta
+
+`PATCH /accounts/:accountId/archive` grava em `archivedAt` o instante do `Clock` e responde a _Conta_. `PATCH /accounts/:accountId/unarchive` limpa o campo (RN-0106), também quando ela não estava arquivada. A _Conta_ de outro usuário responde `404` nas duas rotas. A coluna `archived_at` foi criada pela migration `0022_add_archived_at_to_accounts`.
+
+Ao contrário da _Categoria_ e do _Cartão de Débito_, a _Conta_ só é arquivada quando não há nada pendente nela. O `ArchiveAccountUseCase` confere nesta ordem:
+
+| Situação | Resposta |
+| -------- | -------- |
+| _Conta_ "Padrão" com **saldo** diferente de zero, positivo ou negativo | `409 ACCOUNT_BALANCE_NOT_ZERO` (RN-0107) |
+| _Conta_ de cartão com **limite disponível** diferente do **limite**, menor ou maior | `409 AVAILABLE_LIMIT_DIFFERS_FROM_LIMIT` (RN-0108) |
+| _Transação_ "Prevista" gravada, também a _Transferência_ que tem a _Conta_ como destino | `409 ACCOUNT_HAS_PLANNED_TRANSACTIONS` (RN-0109) |
+| _Repetição_ "Padrão" sem **data final** ou com **data final** depois de hoje, no fuso do _Usuário_ | `409 ACCOUNT_HAS_ACTIVE_RECURRENCES` (RN-0109, RN-0129) |
+| _Repetição_ encerrada que tem _Ocorrência_ não gravada | `409 ACCOUNT_HAS_PLANNED_TRANSACTIONS` (RN-0109, RN-0204) |
+
+A _Conta_ já arquivada responde `200` com o instante original, sem passar pelas condições: o estado pedido já vale. A última linha da tabela vem da RN-0204, que considera a _Ocorrência_ não gravada uma _Transação_ "Prevista" em todas as regras. Enquanto a efetivação da _Ocorrência_ não existe, a _Conta_ com uma dessas não tem como ser arquivada, nem depois do [encerramento das repetições](transaction.md#encerramento-das-repetições-da-conta).
+
+O **saldo** e o **limite disponível** saem de `calculateAccountBalance` e `calculateAvailableLimit`, os mesmos das consultas, com o que eles têm de provisório (DA-0023, DA-0024): a dívida da _Fatura_ vencida que não tem outra depois não reduz o **limite disponível**, e por isso não impede o arquivamento.
+
+O arquivamento preserva os lançamentos, que continuam na listagem e na consulta (RN-0025). A _Transação_ não é criada na _Conta_ arquivada nem alterada para passar a usá-la (RN-0188), como descrito em [Transações](transaction.md#conta-arquivada). As demais operações que mexem numa _Conta_ arquivada, como o **pagamento** de _Fatura_ debitado nela, não têm regra e são aceitas de forma provisória (DA-0030).
+
+O arquivamento lê a _Conta_ com `findByIdForUpdate` e grava na mesma `UnitOfWork`, para que um lançamento simultâneo não passe entre as condições e a gravação. Ver [Persistência](../persistence.md#transação-entre-repositórios).
 
 ## Cartões de Débito
 

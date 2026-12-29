@@ -30,18 +30,20 @@ export class InMemoryRecurrencesRepository extends RecurrencesRepository {
     return Promise.resolve(matches)
   }
 
+  findManyStandardByAccountId(accountId: string): Promise<Recurrence[]> {
+    return Promise.resolve(this.items.filter(({ series }) => series !== null && involvesAccount(series.template, accountId)))
+  }
+
   existsByDebitCardId(debitCardId: string): Promise<boolean> {
     return Promise.resolve(this.items.some(({ series }) => series?.template.debitCardId?.toString() === debitCardId))
   }
 
-  endAllStandardByAccountId(accountId: string, date: LocalDate): Promise<void> {
-    const recurrences = this.items.filter(({ series }) => series !== null && involvesAccount(series.template, accountId))
+  async endAllStandardByAccountId(accountId: string, date: LocalDate): Promise<void> {
+    const recurrences = await this.findManyStandardByAccountId(accountId)
 
     for (const recurrence of recurrences) {
       recurrence.endOn(date)
     }
-
-    return Promise.resolve()
   }
 
   removeTagFromAll(tagId: string): Promise<void> {

@@ -107,6 +107,10 @@ export class LocalDate extends ValueObject<LocalDateProps> {
     return LocalDate.create({ year, month, day: Math.min(this.day, LocalDate.daysInMonth(year, month)) })
   }
 
+  startOfMonth(): LocalDate {
+    return LocalDate.create({ year: this.year, month: this.month, day: 1 })
+  }
+
   endOfMonth(): LocalDate {
     return LocalDate.create({ year: this.year, month: this.month, day: LocalDate.daysInMonth(this.year, this.month) })
   }

@@ -4,7 +4,12 @@ import { and, asc, eq, getTableColumns, gt, gte, inArray, isNotNull, lte, or, SQ
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
-import { AccountTransactionTotals, TransactionsListFilter, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import {
+  AccountTransactionTotals,
+  IncomeAndExpenseTotals,
+  TransactionsListFilter,
+  TransactionsRepository,
+} from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
@@ -17,6 +22,10 @@ function involvesAccount(accountId: string): SQL | undefined {
 
 function signedAmountFor(accountId: string): SQL {
   return sql`case when ${transactions.type} = 'income' or ${transactions.destinationAccountId} = ${accountId} then ${transactions.amount} else -${transactions.amount} end`
+}
+
+function sumAmountsWhere(type: TransactionRecord['type'], status: TransactionRecord['status']): SQL<number> {
+  return sql<number>`coalesce(sum(${transactions.amount}) filter (where ${transactions.type} = ${type} and ${transactions.status} = ${status}), 0)::bigint`.mapWith(Number)
 }
 
 @Injectable()
@@ -112,6 +121,16 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     return records.length > 0
   }
 
+  async existsPlannedByAccountId(accountId: string): Promise<boolean> {
+    const records = await this.txHost.tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(and(eq(transactions.status, 'planned'), involvesAccount(accountId)))
+      .limit(1)
+
+    return records.length > 0
+  }
+
   async removeTagFromAll(tagId: string): Promise<void> {
     await this.txHost.tx.delete(transactionTags).where(eq(transactionTags.tagId, tagId))
   }
@@ -128,6 +147,23 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
       .where(involvesAccount(accountId))
 
     return { settled: Money.fromCents(totals.settled), plannedUntil: Money.fromCents(totals.plannedUntil) }
+  }
+
+  async sumIncomeAndExpensesByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<IncomeAndExpenseTotals> {
+    const [totals] = await this.txHost.tx
+      .select({
+        settledIncome: sumAmountsWhere('income', 'settled'),
+        plannedIncome: sumAmountsWhere('income', 'planned'),
+        settledExpenses: sumAmountsWhere('expense', 'settled'),
+        plannedExpenses: sumAmountsWhere('expense', 'planned'),
+      })
+      .from(transactions)
+      .where(and(eq(transactions.ownerId, ownerId), gte(transactions.date, from.toString()), lte(transactions.date, to.toString())))
+
+    return {
+      income: { settled: Money.fromCents(totals.settledIncome), planned: Money.fromCents(totals.plannedIncome) },
+      expenses: { settled: Money.fromCents(totals.settledExpenses), planned: Money.fromCents(totals.plannedExpenses) },
+    }
   }
 
   async sumSettledAmountsByAccountId(accountId: string): Promise<Money> {

@@ -8,6 +8,7 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
+import { ArchivedAccountError } from '@domain/account/application/use-cases/errors/archived-account-error'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
@@ -42,6 +43,7 @@ export interface CreateTransactionRequest {
 
 type CreateTransactionError =
   | ResourceNotFoundError
+  | ArchivedAccountError
   | IncompatibleCategoryNatureError
   | ArchivedCategoryError
   | ValidateDebitCardError
@@ -63,17 +65,24 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
     private readonly recurrencesRepository: RecurrencesRepository,
   ) {}
 
-  async execute({ ownerId, accountId, categoryId, debitCardId, type, amount, description, date, tagIds = [], recurrence: recurrenceRequest }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
+  execute(request: CreateTransactionRequest): Promise<CreateTransactionResponse> {
+    return this.unitOfWork.run(() => this.create(request))
+  }
+
+  private async create({ ownerId, accountId, categoryId, debitCardId, type, amount, description, date, tagIds = [], recurrence: recurrenceRequest }: CreateTransactionRequest): Promise<CreateTransactionResponse> {
     const user = await this.usersRepository.findById(ownerId)
 
     if (!user || user.isDeleted()) {
       return left(new ResourceNotFoundError('Usuário não encontrado'))
     }
 
-    const account = await this.accountsRepository.findById(accountId)
+    const account = await this.accountsRepository.findByIdForNoKeyUpdate(accountId)
 
     if (!account || !account.isOwnedBy(ownerId)) {
       return left(new ResourceNotFoundError('Conta não encontrada'))
+    }
+    if (account.isArchived()) {
+      return left(new ArchivedAccountError())
     }
 
     const category = await this.categoriesRepository.findById(categoryId)
@@ -133,17 +142,15 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
       }),
     )
 
-    return this.unitOfWork.run(async () => {
-      if (recurrence) {
-        await this.recurrencesRepository.create(recurrence)
-      }
+    if (recurrence) {
+      await this.recurrencesRepository.create(recurrence)
+    }
 
-      for (const transaction of transactions) {
-        await findOrOpenInvoice(this.invoicesRepository, account, transaction.date)
-        await this.transactionsRepository.create(transaction)
-      }
+    for (const transaction of transactions) {
+      await findOrOpenInvoice(this.invoicesRepository, account, transaction.date)
+      await this.transactionsRepository.create(transaction)
+    }
 
-      return right({ transaction: transactions[0], installments: transactions.filter(({ installment }) => installment !== null) })
-    })
+    return right({ transaction: transactions[0], installments: transactions.filter(({ installment }) => installment !== null) })
   }
 }

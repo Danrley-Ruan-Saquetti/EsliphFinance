@@ -1,9 +1,15 @@
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
-import { AccountTransactionTotals, TransactionsListFilter, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import {
+  AccountTransactionTotals,
+  IncomeAndExpenseTotals,
+  TransactionsListFilter,
+  TransactionsRepository,
+} from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 
 export class InMemoryTransactionsRepository extends TransactionsRepository {
   readonly items: Transaction[] = []
@@ -32,7 +38,7 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
 
   async deletePlannedInstallmentsByAccountIdAfter(accountId: string, date: LocalDate): Promise<void> {
     const plannedInstallments = this.items.filter(
-      transaction => transaction.installment !== null && transaction.status === TransactionStatus.Planned && involvesAccount(transaction, accountId),
+      transaction => transaction.installment !== null && transaction.status === TransactionStatus.Planned && transaction.involvesAccount(accountId),
     )
 
     for (const installment of plannedInstallments.filter(transaction => transaction.date.isAfter(date))) {
@@ -54,7 +60,7 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
         transaction.isOwnedBy(ownerId) &&
         !transaction.date.isBefore(from) &&
         !transaction.date.isAfter(to) &&
-        (accountId === undefined || involvesAccount(transaction, accountId)),
+        (accountId === undefined || transaction.involvesAccount(accountId)),
     )
 
     return Promise.resolve(matches.sort(compareByDateThenCreationThenId))
@@ -72,6 +78,10 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve(this.items.some(transaction => transaction.debitCardId?.toString() === debitCardId))
   }
 
+  existsPlannedByAccountId(accountId: string): Promise<boolean> {
+    return Promise.resolve(this.items.some(transaction => transaction.status === TransactionStatus.Planned && transaction.involvesAccount(accountId)))
+  }
+
   removeTagFromAll(tagId: string): Promise<void> {
     const tagEntityId = new UniqueEntityID(tagId)
 
@@ -87,7 +97,7 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     const accountEntityId = new UniqueEntityID(accountId)
 
     for (const transaction of this.items) {
-      if (!involvesAccount(transaction, accountId)) {
+      if (!transaction.involvesAccount(accountId)) {
         continue
       }
 
@@ -103,9 +113,24 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve(totals)
   }
 
+  async sumIncomeAndExpensesByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<IncomeAndExpenseTotals> {
+    const transactions = await this.findMany({ ownerId, from, to })
+
+    return {
+      income: {
+        settled: sumAmountsWhere(transactions, TransactionType.Income, TransactionStatus.Settled),
+        planned: sumAmountsWhere(transactions, TransactionType.Income, TransactionStatus.Planned),
+      },
+      expenses: {
+        settled: sumAmountsWhere(transactions, TransactionType.Expense, TransactionStatus.Settled),
+        planned: sumAmountsWhere(transactions, TransactionType.Expense, TransactionStatus.Planned),
+      },
+    }
+  }
+
   sumSettledAmountsByAccountId(accountId: string): Promise<Money> {
     const accountEntityId = new UniqueEntityID(accountId)
-    const settledTransactions = this.items.filter(transaction => involvesAccount(transaction, accountId) && transaction.status === TransactionStatus.Settled)
+    const settledTransactions = this.items.filter(transaction => transaction.involvesAccount(accountId) && transaction.status === TransactionStatus.Settled)
 
     const settled = settledTransactions.reduce((sum, transaction) => sum.add(transaction.signedAmountFor(accountEntityId)), Money.zero())
 
@@ -113,8 +138,10 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
   }
 }
 
-function involvesAccount(transaction: Transaction, accountId: string): boolean {
-  return transaction.accountId.toString() === accountId || transaction.destinationAccountId?.toString() === accountId
+function sumAmountsWhere(transactions: Transaction[], type: TransactionType, status: TransactionStatus): Money {
+  return transactions
+    .filter(transaction => transaction.type === type && transaction.status === status)
+    .reduce((sum, { amount }) => sum.add(amount), Money.zero())
 }
 
 function compareByDateThenCreationThenId(a: Transaction, b: Transaction): number {

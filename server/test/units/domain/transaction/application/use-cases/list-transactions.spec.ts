@@ -57,6 +57,16 @@ describe('Listar transações', () => {
     expect(result.isRight() && result.value.entries.map(({ transaction }) => transaction.description)).toEqual(['2026-12-01', '2026-12-15', '2026-12-31'])
   })
 
+  it('deve listar as transações da conta arquivada (RN-0025)', async () => {
+    await transactionsRepository.create(makeTransaction({ ownerId: ownerA, accountId: accountA1, description: 'Antiga' }))
+
+    accountsRepository.items[0].archive(new Date('2026-12-20T12:00:00Z'))
+
+    const result = await sut.execute({ ownerId: 'owner-a', accountId: 'account-a1', ...december })
+
+    expect(result.isRight() && result.value.entries.map(({ transaction }) => transaction.description)).toEqual(['Antiga'])
+  })
+
   it('deve ordenar pela data, depois pela criação e depois pelo id', async () => {
     const createdAt = new Date('2026-12-17T10:00:00Z')
 

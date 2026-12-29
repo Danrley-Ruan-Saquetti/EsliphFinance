@@ -40,6 +40,7 @@ A entidade não tem método que altere a origem ou o dono: a origem é fixada na
 | `amount` zero ou negativo | `422 INVARIANT_VIOLATION` (RN-0041) |
 | `date` fora de `AAAA-MM-DD` ou inexistente | `422 VALIDATION_FAILED` (RN-0128) |
 | Conta ou categoria inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Conta arquivada | `422 ARCHIVED_ACCOUNT` (RN-0188) |
 | Natureza da categoria incompatível com o tipo | `422 INCOMPATIBLE_CATEGORY_NATURE` (RN-0042) |
 | Categoria arquivada, ou subcategoria de uma arquivada | `422 ARCHIVED_CATEGORY` (RN-0188, RN-0189) |
 | Cartão de débito inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
@@ -54,6 +55,12 @@ Esta rota recusa o tipo `transfer`: a _Transferência_ tem rota e corpo próprio
 `Transaction.isCategoryNatureCompatible` decide a RN-0042: a "Receita" aceita a categoria de natureza "Receita" ou "Ambas", e a "Despesa" aceita "Despesa" ou "Ambas". A subcategoria é uma _Categoria_ como outra, e a regra olha a natureza dela, não a da pai.
 
 A exceção da RN-0042 para a _Transação_ importada "A classificar" não existe ainda: a importação é de outro épico.
+
+### Conta arquivada
+
+A _Transação_ não é criada numa _Conta_ arquivada, e a edição não a leva para uma (RN-0188). Na _Transferência_, a recusa vale para a origem e para o destino. A _Transação_ que já usa a _Conta_ arquivada continua editável: reenviar a mesma _Conta_ não é troca, nem inverter a origem e o destino de uma _Transferência_ que já usa as duas.
+
+A conferência lê a _Conta_ com trava, na mesma `UnitOfWork` da gravação, e o arquivamento simultâneo espera por ela ou é visto por ela. Quem confere mais de uma _Conta_ é `lockActiveAccounts`, que as trava em ordem de id: sem a ordem, duas _Transferências_ simultâneas em sentidos opostos esperariam uma pela outra.
 
 ### Categoria arquivada
 
@@ -94,12 +101,13 @@ A criação em _Conta_ de cartão atribui a _Transação_ à _Fatura_ cujo perí
 | Conta de origem ou de destino inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
 | Conta de origem igual à de destino | `422 TRANSFER_SAME_ACCOUNT` (RN-0046) |
 | Conta de origem ou de destino de grupo "Cartão de Crédito" | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0045) |
+| Conta de origem ou de destino arquivada | `422 ARCHIVED_ACCOUNT` (RN-0188) |
 
 `validateTransferAccounts`, neste contexto, decide a RN-0045 e a RN-0046 para a criação e a edição, nesta ordem: as duas _Contas_ existem e são do _Usuário_, não são a mesma, e as duas são de grupo "Padrão". A mesma conta responde `TRANSFER_SAME_ACCOUNT` antes da conferência do grupo, porque é a causa mais direta.
 
 A _Transferência_ é **uma linha** em `transactions`, e a parcelada, uma linha por parcela: `account_id` é a origem e `destination_account_id` é o destino. Por isso a efetivação, a reversão e a exclusão valem para ela sem código a mais. O débito e o crédito de cada linha são atômicos pelo próprio `INSERT`, e a gravação de todas as parcelas é atômica pela `UnitOfWork` (RNF-0008). O porquê, as alternativas descartadas e o custo aceito estão no ADR-0014.
 
-A _Transferência_ não tem categoria (RN-0043) e não entra nos totais de receita e despesa (RN-0047), que ainda não existem: os relatórios são de outro épico.
+A _Transferência_ não tem categoria (RN-0043) e não entra nos totais de receita e despesa do [painel](dashboard.md) (RN-0047).
 
 ## Parcelamento
 
@@ -146,6 +154,7 @@ As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 | [Listagem](#listagem) | aparece no intervalo, marcada como calculada |
 | [Saldo projetado](#saldo-da-conta) | soma até o fim do mês corrente (RN-0205); o saldo não muda (RN-0050) |
 | [Valor total e detalhe da _Fatura_](invoice.md#valor-total) | entra na _Fatura_ gravada cujo período contém a data (RN-0053); não abre _Fatura_ (DA-0020) |
+| [Receitas e despesas do mês](dashboard.md#receitas-e-despesas-do-mês) | soma ao previsto do mês da data (RN-0142) |
 | Exclusão e troca da conta vinculada do _Cartão de Débito_ | bloqueia as duas (RN-0103, RN-0212) |
 | Exclusão da _Tag_ | a _Tag_ sai da série (RN-0115) |
 
@@ -164,11 +173,15 @@ O `EndAccountRecurrencesUseCase` usa a data atual do fuso do _Usuário_ (RN-0129
 | Repetição "Padrão" que ainda não começou | a **data final** passa a ser a data atual, anterior à inicial, e a série fica sem _Ocorrências_ (RN-0111) |
 | Parcela "Prevista" com **data** posterior à atual | é excluída, com os vínculos com _Tags_ (RN-0112) |
 | Parcela "Efetivada", ou "Prevista" com **data** de hoje ou passada | permanece (RN-0112) |
-| Transação futura que não é parcela, inclusive a marcada com a repetição "Padrão" | permanece, de forma provisória (DA-0030) |
+| Transação futura que não é parcela, inclusive a marcada com a repetição "Padrão" | permanece, de forma provisória (DA-0032) |
 
 A repetição "Padrão" está vinculada às _Contas_ que a série guarda, e a parcela, às dela mesma. Na _Transferência_ valem as duas pontas: encerrar as repetições da conta de destino encerra também a série que sai de outra _Conta_. Se uma parcela foi movida para outra _Conta_, encerrar as repetições da original não a alcança.
 
 As parcelas que ficam mantêm o número e o total. Na _Conta_ de cartão, a _Fatura_ das parcelas excluídas continua gravada, sem elas no **valor total**, como na [exclusão](#exclusão) de uma _Transação_.
+
+O encerramento retira impedimentos do [arquivamento da _Conta_](account.md#arquivamento-da-conta), que são a repetição ainda ativa e as parcelas futuras (RN-0109), mas nem sempre basta para arquivá-la. A série encerrada continua com as _Ocorrências_ não gravadas até a data atual, que contam como "Previstas" (RN-0204), e as "Previstas" que permanecem também impedem.
+
+A _Conta_ é lida com `FOR NO KEY UPDATE`, a mesma trava da criação e da _Transferência_: uma repetição criada ao mesmo tempo ou confirma antes, e é encerrada, ou espera e fica depois da operação. Ver [Persistência](../persistence.md#transação-entre-repositórios).
 
 Como a série pode terminar antes de começar, a recusa da **data final** anterior à da _Transação_ vale só na criação, em `createRecurrence`, e não em `Recurrence.create`, que também reconstrói a série lida do banco.
 
@@ -228,6 +241,7 @@ O `EditTransactionUseCase` valida tudo antes de alterar a entidade, então uma e
 | Tipo de ou para "Transferência" | `422 TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` (RN-0089) |
 | `categoryId` numa _Transferência_, ou `destinationAccountId` numa "Receita" ou "Despesa" | `422 INCOMPATIBLE_TRANSACTION_FIELD` (RN-0043, RN-0044) |
 | Conta de origem ou de destino resultante inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Troca para uma conta arquivada, na origem ou no destino | `422 ARCHIVED_ACCOUNT` (RN-0188) |
 | Conta de origem igual à de destino | `422 TRANSFER_SAME_ACCOUNT` (RN-0046) |
 | Conta de origem ou de destino de grupo "Cartão de Crédito" | `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` (RN-0045) |
 | Natureza da categoria incompatível com o tipo resultante | `422 INCOMPATIBLE_CATEGORY_NATURE` (RN-0042) |
@@ -280,6 +294,8 @@ As restrições de quem tem _Estornos_ só leem a soma deles quando a requisiç�
 ## Exclusão
 
 `DELETE /transactions/:transactionId` apaga a linha da tabela, junto com os _Estornos_ dela, e responde `204` (RN-0101). A de outro usuário responde `404`, como a inexistente. As duas remoções são gravadas na mesma `UnitOfWork`, e a chave estrangeira de `refunds` não tem `ON DELETE CASCADE`: a remoção é do caso de uso, não do banco, para que a regra fique visível no domínio e testada no unitário.
+
+A primeira leitura é `TransactionsRepository.findByIdForUpdate`, dentro da `UnitOfWork`. A exclusão trava a _Transação_ antes de apagar os _Estornos_ e os vínculos com _Tags_, na mesma ordem do [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta): se os dois alcançam a mesma parcela, um espera o outro, e a exclusão que chega depois responde `404`.
 
 ## Estornos
 
@@ -391,15 +407,13 @@ A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` 
 ## O que ainda não existe
 
 - A edição, a exclusão (RN-0066, RN-0067) e a efetivação de uma _Ocorrência_ da repetição "Padrão", que a gravam (RN-0063). Por enquanto a série criada não pode ser alterada, e só termina antes da **data final** pelo [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta): excluir a _Transação_ marcada não encerra as _Ocorrências_, e o _Cartão de Débito_ que a série usa não pode ser excluído, só arquivado.
-- A recusa de _Conta_ arquivada (RN-0188): o arquivamento de _Conta_ ainda não existe.
 - Os **anexos** (RN-0051).
 - A edição e a exclusão de parcelas com escopo (RN-0066, RN-0067) e a antecipação (RN-0068).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.
 - A efetivação automática da "Prevista" do cartão (RN-0187).
 - A consulta e a listagem dos **ajustes de saldo**: o `id` só sai na resposta do registro e da edição.
 - O **ajuste de saldo** da primeira importação (RN-0162, T75).
-- A recusa de _Conta_ arquivada como origem ou destino da _Transferência_ (RN-0188), pelo mesmo motivo da criação: o arquivamento de _Conta_ ainda não existe.
 - A remoção dos **anexos** na exclusão (RN-0101), que entra com eles na T54.
 - A edição e a exclusão do _Estorno_ (RN-0193), e a listagem dos _Estornos_ de uma _Transação_.
-- O abatimento do _Estorno_ na despesa da categoria e no orçamento (RN-0099, RN-0100): os relatórios e os orçamentos são de outros épicos.
+- O abatimento do _Estorno_ no gasto por _Categoria_ (RN-0099, RN-0143) e no orçamento (RN-0100). No total de despesas do mês ele já abate: ver [Painel](dashboard.md).
 - A exceção da RN-0101 para a origem "Open Finance": a _Transação_ importada excluída fica ignorada (RN-0167), e a importação é de outro épico. Hoje toda _Transação_ nasce "Manual", e a exclusão é sempre definitiva.

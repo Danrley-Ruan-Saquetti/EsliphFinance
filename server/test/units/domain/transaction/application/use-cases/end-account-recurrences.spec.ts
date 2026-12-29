@@ -125,7 +125,7 @@ describe('Encerrar as repetições da conta', () => {
     expect(remainingIds()).toEqual(['settled', 'planned-past', 'planned-today'])
   })
 
-  it('deve manter a transação futura que não é parcela, avulsa ou marcada com a repetição "Padrão" (RN-0112, DA-0030)', async () => {
+  it('deve manter a transação futura que não é parcela, avulsa ou marcada com a repetição "Padrão" (RN-0112, DA-0032)', async () => {
     await createInstallment('single', '2027-01-10', { installment: null })
     await createInstallment('marked', '2027-01-10', { installment: null, recurrenceId: new UniqueEntityID('series-1') })
 

@@ -39,18 +39,19 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - conexão com o PostgreSQL, e a porta `UnitOfWork` para gravar em mais de uma tabela de forma atômica (RNF-0008). Ver [Persistência](persistence.md#transação-entre-repositórios);
 - `GET /status`;
 - o contexto de usuários, com o cadastro (`POST /users`), o login (`POST /sessions`), a renovação (`POST /sessions/refresh`) o logout (`POST /sessions/logout`) e o perfil (`GET /me`, `PATCH /me`). Ver [Usuários](domains/user.md).
-- o contexto de contas, com o _Grupo de Contas_ (cadastro, listagem, consulta, edição e exclusão em `/account-groups`), a _Conta_ (cadastro, listagem, consulta e edição em `/accounts`) e o _Cartão de Débito_ (cadastro, listagem, consulta, edição, arquivamento e exclusão em `/debit-cards`). Ver [Grupos de Contas, Contas e Cartões de Débito](domains/account.md).
+- o contexto de contas, com o _Grupo de Contas_ (cadastro, listagem, consulta, edição e exclusão em `/account-groups`), a _Conta_ (cadastro, listagem, consulta, edição e arquivamento em `/accounts`) e o _Cartão de Débito_ (cadastro, listagem, consulta, edição, arquivamento e exclusão em `/debit-cards`). Ver [Grupos de Contas, Contas e Cartões de Débito](domains/account.md).
 - o contexto de categorias, com o cadastro, a consulta, a listagem, a edição e o arquivamento de Categorias e subcategorias (`/categories`). Ver [Categorias](domains/category.md).
 - o contexto de tags, com o cadastro, a consulta, a listagem, a edição e a exclusão em `/tags`. Ver [Tags](domains/tag.md).
 - o contexto de transações, com a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", com as suas _Tags_, o parcelamento e a _Repetição_ "Padrão", cujas _Ocorrências_ são calculadas na listagem, no saldo projetado e na _Fatura_, em `/transactions`, o registro de _Estornos_ em `/transactions/:transactionId/refunds`, o **ajuste de saldo** (registro, edição e exclusão) em `/balance-adjustments`, e o saldo da _Conta_ em `/accounts/:accountId/balance`. Ver [Transações](domains/transaction.md).
 - o contexto de faturas, com o período e o vencimento da _Fatura_, a atribuição do lançamento em _Conta_ de cartão e a consulta em `/invoices`, com o saldo anterior, o valor total, o saldo devedor e a situação, o **pagamento** em `/invoices/:invoiceId/payments` e `/invoice-payments`, e o **limite disponível** do cartão em `/accounts/:accountId/available-limit`. Ver [Faturas](domains/invoice.md).
 - o contexto de metas, com o cadastro, a consulta, a listagem, a edição e a exclusão da _Meta_ e o progresso dela pelo saldo da conta vinculada, em `/goals`. Ver [Metas](domains/goal.md).
+- o contexto do painel, com os totais de receitas e despesas do mês em `/dashboard/monthly-totals`. Ver [Painel](domains/dashboard.md).
 
 Os outros contextos (orçamentos, lançamentos favoritos…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
 
 | Ainda não existe | Consequência |
 | ---------------- | ------------ |
-| Contextos de domínio além de usuários, contas, categorias, tags, transações, faturas e metas | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `debit_cards`, `categories`, `tags`, `transactions`, `transaction_tags`, `recurrences`, `recurrence_tags`, `refunds`, `balance_adjustments`, `invoices`, `invoice_payments` e `goals` |
+| Contextos de domínio além de usuários, contas, categorias, tags, transações, faturas, metas e painel | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `debit_cards`, `categories`, `tags`, `transactions`, `transaction_tags`, `recurrences`, `recurrence_tags`, `refunds`, `balance_adjustments`, `invoices`, `invoice_payments` e `goals` |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
 | Log de acesso | Só o erro 5xx é logado (TDR-0003) |
 | Cache, fila, job agendado | As notificações previstas nos requisitos ainda não têm onde rodar |

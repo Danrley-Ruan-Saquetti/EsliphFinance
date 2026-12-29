@@ -22,6 +22,7 @@ const baseRecord = {
   creditLimit: null,
   closingDay: null,
   dueDay: null,
+  archivedAt: null,
   createdAt: CREATED_AT,
 }
 
@@ -44,6 +45,16 @@ describe('DrizzleAccountMapper', () => {
     expect(account.creditCardTerms?.limit.amountInCents).toBe(500000)
     expect(account.creditCardTerms?.closingDay).toBe(3)
     expect(account.creditCardTerms?.dueDay).toBe(10)
+  })
+
+  it('deve preservar o instante do arquivamento nos dois sentidos (RN-0025)', () => {
+    const archivedAt = new Date('2026-12-28T12:00:00Z')
+
+    const account = DrizzleAccountMapper.toDomain({ ...baseRecord, initialBalance: 0, archivedAt })
+    const record = DrizzleAccountMapper.toPersistence(account)
+
+    expect(account.archivedAt).toEqual(archivedAt)
+    expect(record.archivedAt).toEqual(archivedAt)
   })
 
   it('deve lançar InvariantError para o registro com dados de cartão incompletos e sem saldo inicial', () => {

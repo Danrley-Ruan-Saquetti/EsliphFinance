@@ -133,6 +133,14 @@ describe('Transaction', () => {
     expect(transaction.isOwnedBy('owner-b')).toBe(false)
   })
 
+  it('deve envolver a conta de origem e a de destino, e nenhuma outra (RN-0044)', () => {
+    const transfer = createTransaction(transferFields)
+
+    expect(transfer.involvesAccount('account-1')).toBe(true)
+    expect(transfer.involvesAccount('account-2')).toBe(true)
+    expect(transfer.involvesAccount('account-3')).toBe(false)
+  })
+
   describe('edit', () => {
     function editableProps(transaction: Transaction): TransactionEditableProps {
       return {

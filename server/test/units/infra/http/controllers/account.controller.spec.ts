@@ -5,12 +5,15 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { RiskyActionNotConfirmedError } from '@core/errors/risky-action-not-confirmed-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
+import { ArchiveAccountUseCase } from '@domain/account/application/use-cases/archive-account'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
+import { AccountBalanceNotZeroError } from '@domain/account/application/use-cases/errors/account-balance-not-zero-error'
 import { AccountNameAlreadyInUseError } from '@domain/account/application/use-cases/errors/account-name-already-in-use-error'
 import { AccountWithoutBalanceError } from '@domain/account/application/use-cases/errors/account-without-balance-error'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
+import { UnarchiveAccountUseCase } from '@domain/account/application/use-cases/unarchive-account'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { GetAvailableLimitUseCase } from '@domain/invoice/application/use-cases/get-available-limit'
 import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
@@ -59,6 +62,9 @@ describe('AccountController', () => {
     const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
     const invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(invoicesRepository)
     const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    const balanceAdjustmentsRepository = new InMemoryBalanceAdjustmentsRepository()
+    const invoiceTotalsRepository = new InMemoryInvoiceTotalsRepository(invoicesRepository, transactionsRepository, refundsRepository)
+    const unitOfWork = new InMemoryUnitOfWork()
 
     sut = new AccountController(
       new CreateAccountUseCase(accountsRepository, accountGroupsRepository),
@@ -71,13 +77,13 @@ describe('AccountController', () => {
         clock,
         invoicesRepository,
         transactionsRepository,
-        new InMemoryUnitOfWork(),
+        unitOfWork,
         invoicePaymentsRepository,
       ),
       new GetAccountBalanceUseCase(
         transactionsRepository,
         refundsRepository,
-        new InMemoryBalanceAdjustmentsRepository(),
+        balanceAdjustmentsRepository,
         invoicePaymentsRepository,
         accountsRepository,
         usersRepository,
@@ -86,14 +92,28 @@ describe('AccountController', () => {
       ),
       new GetAvailableLimitUseCase(
         invoicesRepository,
-        new InMemoryInvoiceTotalsRepository(invoicesRepository, transactionsRepository, refundsRepository),
+        invoiceTotalsRepository,
         accountsRepository,
         usersRepository,
         clock,
         invoicePaymentsRepository,
         recurrencesRepository,
       ),
-      new EndAccountRecurrencesUseCase(recurrencesRepository, transactionsRepository, accountsRepository, usersRepository, clock, new InMemoryUnitOfWork()),
+      new ArchiveAccountUseCase(
+        accountsRepository,
+        usersRepository,
+        clock,
+        unitOfWork,
+        transactionsRepository,
+        recurrencesRepository,
+        refundsRepository,
+        balanceAdjustmentsRepository,
+        invoicesRepository,
+        invoiceTotalsRepository,
+        invoicePaymentsRepository,
+      ),
+      new UnarchiveAccountUseCase(accountsRepository, unitOfWork),
+      new EndAccountRecurrencesUseCase(recurrencesRepository, transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork),
     )
 
     await accountGroupsRepository.create(makeAccountGroup({ ownerId: ownerA }, new UniqueEntityID('group-1')))
@@ -157,6 +177,43 @@ describe('AccountController', () => {
 
     it('deve lançar o erro do caso de uso quando a conta é de outro usuário (RN-0011)', async () => {
       await expect(sut.update('account-1', { name: 'Outra' }, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('archive', () => {
+    beforeEach(async () => {
+      await usersRepository.create(makeUser({}, ownerA))
+      await accountsRepository.create(makeAccount({ ownerId: ownerA }, new UniqueEntityID('account-1')))
+    })
+
+    it('deve responder a conta arquivada do usuário do token (RN-0025)', async () => {
+      const response = await sut.archive('account-1', { id: 'owner-a' })
+
+      expect(response.account).toMatchObject({ id: 'account-1', archivedAt: '2026-12-17T15:00:00.000Z' })
+    })
+
+    it('deve lançar o erro do caso de uso quando o saldo não é zero (RN-0107)', async () => {
+      accountsRepository.items[0].changeInitialBalance(Money.fromCents(1))
+
+      await expect(sut.archive('account-1', { id: 'owner-a' })).rejects.toBeInstanceOf(AccountBalanceNotZeroError)
+    })
+  })
+
+  describe('unarchive', () => {
+    beforeEach(async () => {
+      const archivedAt = new Date('2026-12-01T12:00:00Z')
+
+      await accountsRepository.create(makeAccount({ ownerId: ownerA, archivedAt }, new UniqueEntityID('account-1')))
+    })
+
+    it('deve responder a conta desarquivada do usuário do token (RN-0106)', async () => {
+      const response = await sut.unarchive('account-1', { id: 'owner-a' })
+
+      expect(response.account).toMatchObject({ id: 'account-1', archivedAt: null })
+    })
+
+    it('deve lançar o erro do caso de uso quando a conta é de outro usuário (RN-0011)', async () => {
+      await expect(sut.unarchive('account-1', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 

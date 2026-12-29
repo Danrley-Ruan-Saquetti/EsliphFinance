@@ -226,4 +226,27 @@ describe('Recurrence', () => {
 
     expect(planned.map(({ date }) => date.toString())).toEqual(['2027-12-30', '2028-01-30', '2028-02-29'])
   })
+
+  it('deve estar ativa sem data final ou com data final depois da data informada (RN-0062, RN-0109)', () => {
+    const date = LocalDate.parse('2026-12-28')
+    const endingOn = (endDate: string) => makeStandardRecurrence({ endDate: LocalDate.parse(endDate) })
+
+    expect(makeStandardRecurrence().isActiveOn(date)).toBe(true)
+    expect(endingOn('2026-12-29').isActiveOn(date)).toBe(true)
+    expect(endingOn('2026-12-28').isActiveOn(date)).toBe(false)
+  })
+
+  it('deve responder se há ocorrência além da transação marcada até a data (RN-0063, RN-0204)', () => {
+    const recurrence = makeStandardRecurrence({ startDate: LocalDate.parse('2026-12-10') })
+
+    expect(recurrence.hasOccurrences({ to: LocalDate.parse('2027-01-09') })).toBe(false)
+    expect(recurrence.hasOccurrences({ to: LocalDate.parse('2027-01-10') })).toBe(true)
+  })
+
+  it('não deve estar ativa nem ter ocorrências na repetição do tipo "Parcelas" (RN-0060)', () => {
+    const recurrence = createInstallments(2)
+
+    expect(recurrence.isActiveOn(JANUARY_31)).toBe(false)
+    expect(recurrence.hasOccurrences({ to: JANUARY_31 })).toBe(false)
+  })
 })
