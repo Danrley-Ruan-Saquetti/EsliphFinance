@@ -216,5 +216,5 @@ A _Fatura_ só é aberta na gravação do lançamento ou na alteração dos dias
 
 ## O que ainda não existe
 
-- A recusa de _Conta_ arquivada como pagadora: nenhuma RN a define, e o **pagamento** debitado nela é aceito de forma provisória (DA-0025).
+- A recusa de _Conta_ arquivada como pagadora: nenhuma RN a define, e o **pagamento** debitado nela é aceito de forma provisória (DA-0030).
 - O **pagamento** importado (RN-0172, RN-0173).

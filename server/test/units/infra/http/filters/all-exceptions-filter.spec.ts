@@ -5,6 +5,7 @@ import { BaseError } from '@core/errors/base-error'
 import { InvariantError } from '@core/errors/invariant-error'
 import { NotAllowedError } from '@core/errors/not-allowed-error'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { RiskyActionNotConfirmedError } from '@core/errors/risky-action-not-confirmed-error'
 import { ErrorResponse } from '@infra/http/errors/error-response'
 import { ValidationError } from '@infra/http/errors/validation-error'
 import { AllExceptionsFilter } from '@infra/http/filters/all-exceptions-filter'
@@ -93,6 +94,14 @@ describe('AllExceptionsFilter', () => {
 
     expect(statusCode).toBe(HttpStatus.UNPROCESSABLE_ENTITY)
     expect(body.code).toBe('INVARIANT_VIOLATION')
+  })
+
+  it('deve responder 422 quando a ação de risco não foi confirmada (RN-0114)', () => {
+    const { statusCode, body } = catchException(new RiskyActionNotConfirmedError())
+
+    expect(statusCode).toBe(HttpStatus.UNPROCESSABLE_ENTITY)
+    expect(body.code).toBe('RISKY_ACTION_NOT_CONFIRMED')
+    expect(body.message).toBe('Esta é uma ação de risco e exige a confirmação explícita para ser executada')
   })
 
   it('deve responder 400 para erro de regra de negócio sem status mapeado, preservando o código', () => {

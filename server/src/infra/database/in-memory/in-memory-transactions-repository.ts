@@ -96,6 +96,15 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
 
     return Promise.resolve(totals)
   }
+
+  sumSettledAmountsByAccountId(accountId: string): Promise<Money> {
+    const accountEntityId = new UniqueEntityID(accountId)
+    const settledTransactions = this.items.filter(transaction => transaction.involvesAccount(accountId) && transaction.status === TransactionStatus.Settled)
+
+    const settled = settledTransactions.reduce((sum, transaction) => sum.add(transaction.signedAmountFor(accountEntityId)), Money.zero())
+
+    return Promise.resolve(settled)
+  }
 }
 
 function compareByDateThenCreationThenId(a: Transaction, b: Transaction): number {

@@ -307,7 +307,9 @@ Os _Estornos_ entram por uma segunda consulta, `RefundsRepository.sumAmountsByAc
 
 As _Ocorrências_ não gravadas entram só no `projectedBalance`, por uma quinta consulta, `RecurrencesRepository.findManyStandard`, que traz as séries da _Conta_ iniciadas até o fim do mês corrente. `Recurrence.sumOccurrencesFor` conta as datas de cada série por divisão, com `countOccurrenceDates`, e multiplica pelo valor com sinal: o custo não cresce com o tempo desde o início da série. A _Ocorrência_ com data passada também entra, porque continua "Prevista" até ser efetivada.
 
-O cálculo do que está gravado fica na função `calculateAccountBalance`, chamada pela consulta do saldo e pelo registro do **ajuste de saldo**. O ajuste é a diferença para o saldo que a consulta mostra, então os dois precisam do mesmo cálculo: uma parcela nova do saldo entra ali e vale para ambos. As _Ocorrências_ ficam fora dela porque não alteram o `balance`, que é a base do ajuste.
+O cálculo do que está gravado fica na função `calculateAccountBalance`, chamada pela consulta do saldo e pelo registro do **ajuste de saldo**. O ajuste é a diferença para o saldo que a consulta mostra, então os dois precisam do mesmo cálculo. As parcelas do `balance` são somadas em `composeBalance`, função interna do mesmo arquivo: uma parcela nova entra ali e vale para ambos. As _Ocorrências_ ficam fora de `calculateAccountBalance` porque não alteram o `balance`, que é a base do ajuste.
+
+O progresso da _Meta_ precisa só do `balance`, sem data nenhuma. `calculateSettledBalance`, no mesmo arquivo, o devolve a partir de `TransactionsRepository.sumSettledAmountsByAccountId(accountId)`. A composição com os _Estornos_, os ajustes e os **pagamentos** passa pela mesma `composeBalance`, então uma parcela nova do saldo vale também para as _Metas_. Ver [Metas](goal.md#progresso).
 
 ## Ajuste de saldo
 

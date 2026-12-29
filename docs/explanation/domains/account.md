@@ -84,7 +84,7 @@ A listagem traz também as _Contas_ arquivadas. A omissão delas na seleção de
 
 ### Arquivamento da Conta
 
-`PATCH /accounts/:accountId/archive` grava em `archivedAt` o instante do `Clock` e responde a _Conta_. `PATCH /accounts/:accountId/unarchive` limpa o campo (RN-0106), também quando ela não estava arquivada. A _Conta_ de outro usuário responde `404` nas duas rotas. A coluna `archived_at` foi criada pela migration `0021_add_archived_at_to_accounts`.
+`PATCH /accounts/:accountId/archive` grava em `archivedAt` o instante do `Clock` e responde a _Conta_. `PATCH /accounts/:accountId/unarchive` limpa o campo (RN-0106), também quando ela não estava arquivada. A _Conta_ de outro usuário responde `404` nas duas rotas. A coluna `archived_at` foi criada pela migration `0022_add_archived_at_to_accounts`.
 
 Ao contrário da _Categoria_ e do _Cartão de Débito_, a _Conta_ só é arquivada quando não há nada pendente nela. O `ArchiveAccountUseCase` confere nesta ordem:
 
@@ -100,7 +100,7 @@ A _Conta_ já arquivada responde `200` com o instante original, sem passar pelas
 
 O **saldo** e o **limite disponível** saem de `calculateAccountBalance` e `calculateAvailableLimit`, os mesmos das consultas, com o que eles têm de provisório (DA-0023, DA-0024): a dívida da _Fatura_ vencida que não tem outra depois não reduz o **limite disponível**, e por isso não impede o arquivamento.
 
-O arquivamento preserva os lançamentos, que continuam na listagem e na consulta (RN-0025). A _Transação_ não é criada na _Conta_ arquivada nem alterada para passar a usá-la (RN-0188), como descrito em [Transações](transaction.md#conta-arquivada). As demais operações que mexem numa _Conta_ arquivada, como o **pagamento** de _Fatura_ debitado nela, não têm regra e são aceitas de forma provisória (DA-0025).
+O arquivamento preserva os lançamentos, que continuam na listagem e na consulta (RN-0025). A _Transação_ não é criada na _Conta_ arquivada nem alterada para passar a usá-la (RN-0188), como descrito em [Transações](transaction.md#conta-arquivada). As demais operações que mexem numa _Conta_ arquivada, como o **pagamento** de _Fatura_ debitado nela, não têm regra e são aceitas de forma provisória (DA-0030).
 
 O arquivamento lê a _Conta_ com `findByIdForUpdate` e grava na mesma `UnitOfWork`, para que um lançamento simultâneo não passe entre as condições e a gravação. Ver [Persistência](../persistence.md#transação-entre-repositórios).
 

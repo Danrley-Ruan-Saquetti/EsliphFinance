@@ -5,6 +5,7 @@ import { AccountGroupsRepository } from '@domain/account/application/repositorie
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
+import { GoalsRepository } from '@domain/goal/application/repositories/goals-repository'
 import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
@@ -23,6 +24,7 @@ import { DrizzleAccountsRepository } from '@infra/database/drizzle/repositories/
 import { DrizzleBalanceAdjustmentsRepository } from '@infra/database/drizzle/repositories/drizzle-balance-adjustments-repository'
 import { DrizzleCategoriesRepository } from '@infra/database/drizzle/repositories/drizzle-categories-repository'
 import { DrizzleDebitCardsRepository } from '@infra/database/drizzle/repositories/drizzle-debit-cards-repository'
+import { DrizzleGoalsRepository } from '@infra/database/drizzle/repositories/drizzle-goals-repository'
 import { DrizzleInvoicePaymentsRepository } from '@infra/database/drizzle/repositories/drizzle-invoice-payments-repository'
 import { DrizzleInvoiceTotalsRepository } from '@infra/database/drizzle/repositories/drizzle-invoice-totals-repository'
 import { DrizzleInvoicesRepository } from '@infra/database/drizzle/repositories/drizzle-invoices-repository'
@@ -54,6 +56,7 @@ import { EnvModule } from '@infra/env/env.module'
     { provide: RefundsRepository, useClass: DrizzleRefundsRepository },
     { provide: BalanceAdjustmentsRepository, useClass: DrizzleBalanceAdjustmentsRepository },
     { provide: RecurrencesRepository, useClass: DrizzleRecurrencesRepository },
+    { provide: GoalsRepository, useClass: DrizzleGoalsRepository },
   ],
   exports: [
     DrizzleService,
@@ -73,6 +76,7 @@ import { EnvModule } from '@infra/env/env.module'
     RefundsRepository,
     BalanceAdjustmentsRepository,
     RecurrencesRepository,
+    GoalsRepository,
   ],
 })
 export class DatabaseModule {}

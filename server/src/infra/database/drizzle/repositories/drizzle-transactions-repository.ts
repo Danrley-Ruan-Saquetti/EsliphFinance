@@ -6,6 +6,7 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { AccountTransactionTotals, TransactionsListFilter, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
+import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleTransactionMapper, TransactionRecord } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
 import { recurrences, transactions, transactionTags } from '@infra/database/drizzle/schemas'
@@ -113,6 +114,15 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
       .where(involvesAccount(accountId))
 
     return { settled: Money.fromCents(totals.settled), plannedUntil: Money.fromCents(totals.plannedUntil) }
+  }
+
+  async sumSettledAmountsByAccountId(accountId: string): Promise<Money> {
+    const [totals] = await this.txHost.tx
+      .select({ settled: sql<number>`coalesce(sum(${signedAmountFor(accountId)}), 0)::bigint`.mapWith(Number) })
+      .from(transactions)
+      .where(and(involvesAccount(accountId), eq(transactions.status, TransactionStatus.Settled)))
+
+    return Money.fromCents(totals.settled)
   }
 
   private selectRecords() {
