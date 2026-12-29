@@ -29,6 +29,13 @@ import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-c
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
+import { GoalsRepository } from '@domain/goal/application/repositories/goals-repository'
+import { GoalProgressCalculator } from '@domain/goal/application/services/goal-progress-calculator'
+import { CreateGoalUseCase } from '@domain/goal/application/use-cases/create-goal'
+import { DeleteGoalUseCase } from '@domain/goal/application/use-cases/delete-goal'
+import { EditGoalUseCase } from '@domain/goal/application/use-cases/edit-goal'
+import { GetGoalUseCase } from '@domain/goal/application/use-cases/get-goal'
+import { ListGoalsUseCase } from '@domain/goal/application/use-cases/list-goals'
 import { InvoicePaymentsRepository } from '@domain/invoice/application/repositories/invoice-payments-repository'
 import { InvoiceTotalsRepository } from '@domain/invoice/application/repositories/invoice-totals-repository'
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
@@ -83,6 +90,7 @@ import { AccountController } from '@infra/http/controllers/account.controller'
 import { BalanceAdjustmentController } from '@infra/http/controllers/balance-adjustment.controller'
 import { CategoryController } from '@infra/http/controllers/category.controller'
 import { DebitCardController } from '@infra/http/controllers/debit-card.controller'
+import { GoalController } from '@infra/http/controllers/goal.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { InvoicePaymentController } from '@infra/http/controllers/invoice-payment.controller'
 import { InvoiceController } from '@infra/http/controllers/invoice.controller'
@@ -111,6 +119,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     TransactionController,
     RefundController,
     BalanceAdjustmentController,
+    GoalController,
     InvoiceController,
     InvoicePaymentController,
   ],
@@ -544,6 +553,52 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: DeleteBalanceAdjustmentUseCase,
       useFactory: (balanceAdjustmentsRepository: BalanceAdjustmentsRepository) => new DeleteBalanceAdjustmentUseCase(balanceAdjustmentsRepository),
       inject: [BalanceAdjustmentsRepository],
+    },
+    {
+      provide: GoalProgressCalculator,
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+        invoicePaymentsRepository: InvoicePaymentsRepository,
+      ) =>
+        new GoalProgressCalculator(accountsRepository, {
+          transactionsRepository,
+          refundsRepository,
+          balanceAdjustmentsRepository,
+          invoicePaymentsRepository,
+        }),
+      inject: [AccountsRepository, TransactionsRepository, RefundsRepository, BalanceAdjustmentsRepository, InvoicePaymentsRepository],
+    },
+    {
+      provide: CreateGoalUseCase,
+      useFactory: (goalsRepository: GoalsRepository, accountsRepository: AccountsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new CreateGoalUseCase(goalsRepository, accountsRepository, goalProgressCalculator),
+      inject: [GoalsRepository, AccountsRepository, GoalProgressCalculator],
+    },
+    {
+      provide: EditGoalUseCase,
+      useFactory: (goalsRepository: GoalsRepository, accountsRepository: AccountsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new EditGoalUseCase(goalsRepository, accountsRepository, goalProgressCalculator),
+      inject: [GoalsRepository, AccountsRepository, GoalProgressCalculator],
+    },
+    {
+      provide: GetGoalUseCase,
+      useFactory: (goalsRepository: GoalsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new GetGoalUseCase(goalsRepository, goalProgressCalculator),
+      inject: [GoalsRepository, GoalProgressCalculator],
+    },
+    {
+      provide: ListGoalsUseCase,
+      useFactory: (goalsRepository: GoalsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new ListGoalsUseCase(goalsRepository, goalProgressCalculator),
+      inject: [GoalsRepository, GoalProgressCalculator],
+    },
+    {
+      provide: DeleteGoalUseCase,
+      useFactory: (goalsRepository: GoalsRepository) => new DeleteGoalUseCase(goalsRepository),
+      inject: [GoalsRepository],
     },
     {
       provide: RegisterRefundUseCase,

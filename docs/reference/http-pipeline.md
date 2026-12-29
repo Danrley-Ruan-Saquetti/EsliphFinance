@@ -59,6 +59,11 @@
 | `POST /balance-adjustments` | `BalanceAdjustmentController.register` | `201 { balanceAdjustment }`, com a diferença entre o `actualBalance` do corpo e o saldo calculado; `404` para conta inexistente ou de outro usuário; `422 ACCOUNT_WITHOUT_BALANCE` para conta de cartão; `422` para corpo inválido | não |
 | `PATCH /balance-adjustments/:balanceAdjustmentId` | `BalanceAdjustmentController.edit` | `200 { balanceAdjustment }`, com `amount` e `date` opcionais; `404` para ajuste inexistente ou de outro usuário; `422` para corpo inválido, data fora de `AAAA-MM-DD` ou inexistente ou id que não é UUID | não |
 | `DELETE /balance-adjustments/:balanceAdjustmentId` | `BalanceAdjustmentController.delete` | `204`; `404` para ajuste inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `POST /goals` | `GoalController.create` | `201 { goal }`, com o progresso pelo saldo da conta vinculada; `404` para conta inexistente ou de outro usuário; `409 ACCOUNT_ALREADY_HAS_GOAL`; `422 INCOMPATIBLE_ACCOUNT_GROUP_TYPE` para conta de grupo "Cartão de Crédito"; `422 INVARIANT_VIOLATION` para valor alvo que não é maior que zero; `422` para corpo inválido | não |
+| `GET /goals` | `GoalController.list` | `200 { goals }`, só as do usuário do token, por ordem de criação, cada uma com o progresso | não |
+| `GET /goals/:goalId` | `GoalController.get` | `200 { goal }`, com o progresso; `404` para meta inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `PATCH /goals/:goalId` | `GoalController.edit` | `200 { goal }`, com todos os campos opcionais e `targetDate` nulo para remover a data alvo; `404` para a meta ou a conta nova; os mesmos `409` e `422` do cadastro; `422` para id que não é UUID | não |
+| `DELETE /goals/:goalId` | `GoalController.delete` | `204`; `404` para meta inexistente ou de outro usuário; `422` para id que não é UUID | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 

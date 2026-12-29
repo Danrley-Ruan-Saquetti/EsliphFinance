@@ -418,3 +418,90 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. O dinheiro pago já saiu da _Conta_ pagadora e está no cartão, qualquer que seja o lançamento que ele cobre, e a "Aberta" já trata a sobra como crédito. A alternativa 2 esconde esse crédito até a _Fatura_ abrir. A 3 é a mais simples de explicar, mas muda a RN-0023 e reduz o limite por compras que ainda não foram feitas, o que o banco não faz.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória. Nada é gravado, então a troca não exige corrigir registros.
+
+## DA-0025 — Valor alvo zero ou negativo na Meta
+
+- **status:** open
+
+**Contexto**: A RN-0073 exige o **valor alvo** no cadastro da _Meta_, e nenhuma regra diz se ele pode ser zero ou negativo. O **valor** da _Transação_ (RN-0041) e o **limite** do cartão (RN-0183) têm essa regra. O progresso é o **saldo** em relação ao **valor alvo** (RN-0074), e essa relação não existe quando o **valor alvo** é zero.
+
+**Impacto**: RF-0011, RN-0073, RN-0074.
+
+**Alternativas**:
+
+1. O **valor alvo** deve ser maior que zero.
+2. O **valor alvo** pode ser zero, para a _Meta_ de sair do **saldo** negativo, e o progresso dela é medido de outra forma.
+
+**Recomendação do analista**: Alternativa 1, igual à RN-0041 e à RN-0183. A _Meta_ é um valor a acumular, e a alternativa 2 pede um ponto de partida que o cadastro da RN-0073 não tem.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API segue a alternativa 1, de forma provisória, e recusa o valor com `422 INVARIANT_VIOLATION`.
+
+## DA-0026 — Data alvo da Meta no passado
+
+- **status:** open
+
+**Contexto**: A **data alvo** da _Meta_ é opcional (RN-0073), e nenhuma regra diz se ela pode ser anterior à data atual, no cadastro ou na alteração. Também não há regra para a _Meta_ cuja **data alvo** passa sem que o **saldo** chegue ao **valor alvo**.
+
+**Impacto**: RF-0011, RN-0073, RN-0129.
+
+**Alternativas**:
+
+1. Nenhuma restrição: a **data alvo** é informativa e aceita qualquer data do calendário.
+2. A **data alvo** informada, no cadastro ou na alteração, não pode ser anterior à data atual no fuso do _Usuário_ (RN-0129). A _Meta_ que já passou da data continua como está.
+
+**Recomendação do analista**: Alternativa 2. Uma **data alvo** já vencida no momento em que é informada quase sempre é erro de digitação, e a recusa o mostra na hora.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API segue a alternativa 1, de forma provisória.
+
+## DA-0027 — Progresso da Meta com saldo negativo ou acima do valor alvo
+
+- **status:** open
+
+**Contexto**: O progresso da _Meta_ é o **saldo** da **conta vinculada** em relação ao **valor alvo** (RN-0074). O **saldo** pode ser negativo (RN-0136) e pode passar do **valor alvo**. Nenhuma regra diz se o progresso tem piso e teto: com **valor alvo** de R$ 1.000,00, o **saldo** de −R$ 100,00 dá −10%, e o de R$ 1.500,00 dá 150%.
+
+**Impacto**: RN-0074, RN-0136.
+
+**Alternativas**:
+
+1. O progresso é a relação sem limites, negativa ou acima de 100%.
+2. O progresso fica entre 0% e 100%, e o **saldo** continua visível ao lado dele.
+3. O progresso tem piso em 0% e não tem teto.
+
+**Recomendação do analista**: Alternativa 1. É o que o texto da RN-0074 diz, e quem exibe pode limitar a barra sem perder o número. As alternativas 2 e 3 escondem que a _Conta_ está negativa.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API segue a alternativa 1, de forma provisória. Nada é gravado, então a troca não exige corrigir registros.
+
+## DA-0028 — Conta arquivada como conta vinculada da Meta
+
+- **status:** open
+
+**Contexto**: A _Conta_ arquivada não é exibida para seleção em novos lançamentos (RN-0025), e a RN-0188 recusa o seu uso na _Transação_. Nenhuma regra trata da _Meta_: se uma _Conta_ arquivada pode virar **conta vinculada**, nem o que acontece com a _Meta_ quando a sua _Conta_ é arquivada. A _Conta_ "Padrão" só é arquivada com **saldo** zero (RN-0107), então o progresso dessa _Meta_ é 0% no momento do arquivamento. Ele pode mudar depois: a RN-0188 só recusa a _Transação_ que passa a usar a _Conta_ arquivada, e alterar o **valor** da que já a usava altera o **saldo**.
+
+**Impacto**: RF-0011, RN-0025, RN-0073, RN-0074, RN-0107, RN-0125, RN-0188.
+
+**Alternativas**:
+
+1. A _Conta_ arquivada não pode ser informada como **conta vinculada**, e a _Meta_ da _Conta_ que é arquivada depois continua, com o progresso acompanhando o **saldo**, que é zero no momento do arquivamento.
+2. A _Conta_ arquivada não pode ser informada como **conta vinculada**, e a _Conta_ com _Meta_ não pode ser arquivada até a _Meta_ ser excluída ou passar para outra _Conta_.
+3. Nenhuma restrição.
+
+**Recomendação do analista**: Alternativa 1. Ela segue a RN-0188, que recusa o uso novo e preserva o existente, e o desarquivamento (RN-0106) devolve a _Meta_ sem perda. A alternativa 2 cria um impedimento que a RN-0107 e a RN-0109 não listam.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o cadastro e a alteração da _Meta_ não consultam o arquivamento da _Conta_, como na alternativa 3, de forma provisória.
+
+## DA-0029 — Nome repetido entre as Metas do Usuário
+
+- **status:** open
+
+**Contexto**: O **nome** é obrigatório na _Meta_ (RN-0073), e nenhuma regra diz se ele é único. A _Conta_ (RN-0137), o _Cartão de Débito_ (RN-0139) e a _Tag_ (RN-0140) têm **nome** único por _Usuário_, sem distinguir maiúsculas.
+
+**Impacto**: RF-0011, RN-0073, RN-0126.
+
+**Alternativas**:
+
+1. O **nome** pode se repetir.
+2. O **nome** é único entre as _Metas_ do _Usuário_, sem distinguir maiúsculas.
+
+**Recomendação do analista**: Alternativa 1. A _Meta_ não é escolhida por nome em nenhum lançamento, e a **conta vinculada**, que é exclusiva (RN-0126), já distingue duas _Metas_ de mesmo nome.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API segue a alternativa 1, de forma provisória.

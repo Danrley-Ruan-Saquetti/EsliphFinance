@@ -64,7 +64,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `ACCOUNT_GROUP_HAS_ACCOUNTS` | 409 | `AccountGroupHasAccountsError`, no `UpdateAccountGroupUseCase` e no `DeleteAccountGroupUseCase` |
 | `ACCOUNT_NAME_ALREADY_IN_USE` | 409 | `AccountNameAlreadyInUseError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase` |
 | `CREDIT_CARD_TERMS_REQUIRED` | 422 | `CreditCardTermsRequiredError`, no `CreateAccountUseCase` |
-| `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase`, e no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` pela conta vinculada de grupo "Cartão de Crédito", e no `CreateTransactionUseCase` e no `EditTransactionUseCase` pelo cartão de débito numa conta de grupo "Cartão de Crédito", e no `CreateTransferUseCase` e no `EditTransactionUseCase` pela conta de origem ou de destino da transferência de grupo "Cartão de Crédito", e no `ListInvoicesUseCase` e no `GetAvailableLimitUseCase` pela conta de grupo "Padrão", e no `RegisterInvoicePaymentUseCase` e no `EditInvoicePaymentUseCase` pela conta pagadora de grupo "Cartão de Crédito" |
+| `INCOMPATIBLE_ACCOUNT_GROUP_TYPE` | 422 | `IncompatibleAccountGroupTypeError`, no `CreateAccountUseCase` e no `UpdateAccountUseCase`, e no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` pela conta vinculada de grupo "Cartão de Crédito", e no `CreateTransactionUseCase` e no `EditTransactionUseCase` pelo cartão de débito numa conta de grupo "Cartão de Crédito", e no `CreateTransferUseCase` e no `EditTransactionUseCase` pela conta de origem ou de destino da transferência de grupo "Cartão de Crédito", e no `ListInvoicesUseCase` e no `GetAvailableLimitUseCase` pela conta de grupo "Padrão", e no `RegisterInvoicePaymentUseCase` e no `EditInvoicePaymentUseCase` pela conta pagadora de grupo "Cartão de Crédito", e no `CreateGoalUseCase` e no `EditGoalUseCase` pela conta vinculada de grupo "Cartão de Crédito" |
 | `DEBIT_CARD_NAME_ALREADY_IN_USE` | 409 | `DebitCardNameAlreadyInUseError`, no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` |
 | `DEBIT_CARD_HAS_TRANSACTIONS` | 409 | `DebitCardHasTransactionsError`, no `DeleteDebitCardUseCase` e no `UpdateDebitCardUseCase` pela troca da conta vinculada |
 | `ARCHIVED_DEBIT_CARD` | 422 | `ArchivedDebitCardError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
@@ -85,6 +85,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `REFUNDS_EXCEED_TRANSACTION_AMOUNT` | 422 | `RefundsExceedTransactionAmountError`, no `RegisterRefundUseCase`, quando a soma dos estornos passaria do valor da despesa, e no `EditTransactionUseCase`, quando o valor ficaria abaixo dela |
 | `INCOMPATIBLE_TRANSACTION_FIELD` | 422 | `IncompatibleTransactionFieldError`, no `EditTransactionUseCase`, pela categoria numa transferência ou pela conta de destino numa receita ou despesa |
 | `TRANSFER_SAME_ACCOUNT` | 422 | `TransferSameAccountError`, no `CreateTransferUseCase` e no `EditTransactionUseCase`, pela conta de origem igual à de destino |
+| `ACCOUNT_ALREADY_HAS_GOAL` | 409 | `AccountAlreadyHasGoalError`, no `CreateGoalUseCase` e no `EditGoalUseCase`, pela conta que já é a conta vinculada de outra meta |
 
 ## Classes de erro
 
@@ -125,4 +126,5 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `RefundsExceedTransactionAmountError` | `src/domain/transaction/application/use-cases/errors/refunds-exceed-transaction-amount-error.ts` | `REFUNDS_EXCEED_TRANSACTION_AMOUNT` | `A soma dos estornos não pode ultrapassar o valor da transação`; a edição informa `O valor da transação não pode ser menor que a soma dos seus estornos` |
 | `IncompatibleTransactionFieldError` | `src/domain/transaction/application/use-cases/errors/incompatible-transaction-field-error.ts` | `INCOMPATIBLE_TRANSACTION_FIELD` | `O dado informado não é compatível com o tipo da transação` |
 | `TransferSameAccountError` | `src/domain/transaction/application/use-cases/errors/transfer-same-account-error.ts` | `TRANSFER_SAME_ACCOUNT` | `A conta de origem e a conta de destino da transferência não podem ser a mesma` |
+| `AccountAlreadyHasGoalError` | `src/domain/goal/application/use-cases/errors/account-already-has-goal-error.ts` | `ACCOUNT_ALREADY_HAS_GOAL` | `A conta já está vinculada a outra meta` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |
