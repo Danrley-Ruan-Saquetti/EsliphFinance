@@ -20,12 +20,13 @@ src/
   main.ts                        # bootstrap: shutdown hooks e listen na PORT
   core/                          # blocos de construção, sem framework
     entities/                    #   Entity, AggregateRoot, UniqueEntityID
-    errors/                      #   BaseError, InvariantError, ResourceNotFoundError, NotAllowedError
+    errors/                      #   BaseError, InvariantError, ResourceNotFoundError, NotAllowedError, RiskyActionNotConfirmedError
     events/                      #   DomainEvent
     types/                       #   Optional
     value-objects/               #   ValueObject, Money, LocalDate, TimeZone
     clock.ts                     #   Clock, porta do relógio
     either.ts                    #   Either, left, right
+    risky-action.ts              #   RiskyAction, caso de uso que exige confirmação explícita
     unit-of-work.ts              #   UnitOfWork, porta da operação atômica entre repositórios
     use-case.ts                  #   UseCase
   infra/
@@ -49,7 +50,7 @@ src/
       middlewares/               # CORS, headers de segurança, x-request-id, redirecionamento HTTPS
       pipes/                     # ZodValidationPipe
       presenters/                # MoneyPresenter, UserPresenter, AccountGroupPresenter, AccountPresenter, DebitCardPresenter, CategoryPresenter, TagPresenter, TransactionPresenter, RefundPresenter, BalanceAdjustmentPresenter, InvoicePresenter, InvoicePaymentPresenter
-      schemas/                   # moneySchema, localDateSchema, timeZoneSchema, accountGroupTypeSchema, creditCardLimitSchema, creditCardDaySchema, categoryNatureSchema, incomeOrExpenseTypeSchema
+      schemas/                   # moneySchema, localDateSchema, timeZoneSchema, accountGroupTypeSchema, creditCardLimitSchema, creditCardDaySchema, categoryNatureSchema, incomeOrExpenseTypeSchema, riskyActionBodySchema
       http.module.ts             # controllers, casos de uso, APP_FILTER, cadeia de middlewares
 ```
 
@@ -70,7 +71,7 @@ Contextos de domínio em `src/domain/`:
 test/
   database/clean-database.ts     # trunca as tabelas do barril de schemas
   factories/                     # make-<coisa>.ts
-  fakes/                         # implementações fake de portas que não são repositório (FakeClock, FakeHasher, FakeAccessTokenSigner, FakeRefreshTokenGenerator, FakeTransactionHost)
+  fakes/                         # implementações fake de portas que não são repositório (FakeClock, FakeHasher, FakeAccessTokenSigner, FakeRefreshTokenGenerator, FakeTransactionHost) e a FakeRiskyAction
   units/                         # espelha src/; coletado por vitest.config.js
   e2e/                           # espelha src/; coletado por vitest.config.e2e.js
 ```
