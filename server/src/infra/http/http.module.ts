@@ -25,6 +25,12 @@ import { UnarchiveDebitCardUseCase } from '@domain/account/application/use-cases
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
 import { UpdateDebitCardUseCase } from '@domain/account/application/use-cases/update-debit-card'
+import { BudgetsRepository } from '@domain/budget/application/repositories/budgets-repository'
+import { CreateBudgetUseCase } from '@domain/budget/application/use-cases/create-budget'
+import { DeleteBudgetUseCase } from '@domain/budget/application/use-cases/delete-budget'
+import { EditBudgetUseCase } from '@domain/budget/application/use-cases/edit-budget'
+import { GetBudgetUseCase } from '@domain/budget/application/use-cases/get-budget'
+import { ListBudgetsUseCase } from '@domain/budget/application/use-cases/list-budgets'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
@@ -94,6 +100,7 @@ import { EnvService } from '@infra/env/env.service'
 import { AccountGroupController } from '@infra/http/controllers/account-group.controller'
 import { AccountController } from '@infra/http/controllers/account.controller'
 import { BalanceAdjustmentController } from '@infra/http/controllers/balance-adjustment.controller'
+import { BudgetController } from '@infra/http/controllers/budget.controller'
 import { CategoryController } from '@infra/http/controllers/category.controller'
 import { DashboardController } from '@infra/http/controllers/dashboard.controller'
 import { DebitCardController } from '@infra/http/controllers/debit-card.controller'
@@ -127,6 +134,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     RefundController,
     BalanceAdjustmentController,
     GoalController,
+    BudgetController,
     InvoiceController,
     InvoicePaymentController,
     DashboardController,
@@ -702,6 +710,33 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: DeleteGoalUseCase,
       useFactory: (goalsRepository: GoalsRepository) => new DeleteGoalUseCase(goalsRepository),
       inject: [GoalsRepository],
+    },
+    {
+      provide: CreateBudgetUseCase,
+      useFactory: (budgetsRepository: BudgetsRepository, categoriesRepository: CategoriesRepository) =>
+        new CreateBudgetUseCase(budgetsRepository, categoriesRepository),
+      inject: [BudgetsRepository, CategoriesRepository],
+    },
+    {
+      provide: ListBudgetsUseCase,
+      useFactory: (budgetsRepository: BudgetsRepository) => new ListBudgetsUseCase(budgetsRepository),
+      inject: [BudgetsRepository],
+    },
+    {
+      provide: GetBudgetUseCase,
+      useFactory: (budgetsRepository: BudgetsRepository) => new GetBudgetUseCase(budgetsRepository),
+      inject: [BudgetsRepository],
+    },
+    {
+      provide: EditBudgetUseCase,
+      useFactory: (budgetsRepository: BudgetsRepository, categoriesRepository: CategoriesRepository) =>
+        new EditBudgetUseCase(budgetsRepository, categoriesRepository),
+      inject: [BudgetsRepository, CategoriesRepository],
+    },
+    {
+      provide: DeleteBudgetUseCase,
+      useFactory: (budgetsRepository: BudgetsRepository) => new DeleteBudgetUseCase(budgetsRepository),
+      inject: [BudgetsRepository],
     },
     {
       provide: RegisterRefundUseCase,
