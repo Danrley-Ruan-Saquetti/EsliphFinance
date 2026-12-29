@@ -6,6 +6,7 @@ import { UnitOfWork } from '@core/unit-of-work'
 import { AccountGroupsRepository } from '@domain/account/application/repositories/account-groups-repository'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { DebitCardsRepository } from '@domain/account/application/repositories/debit-cards-repository'
+import { ArchiveAccountUseCase } from '@domain/account/application/use-cases/archive-account'
 import { ArchiveDebitCardUseCase } from '@domain/account/application/use-cases/archive-debit-card'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
 import { CreateAccountGroupUseCase } from '@domain/account/application/use-cases/create-account-group'
@@ -18,6 +19,7 @@ import { GetDebitCardUseCase } from '@domain/account/application/use-cases/get-d
 import { ListAccountGroupsUseCase } from '@domain/account/application/use-cases/list-account-groups'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
 import { ListDebitCardsUseCase } from '@domain/account/application/use-cases/list-debit-cards'
+import { UnarchiveAccountUseCase } from '@domain/account/application/use-cases/unarchive-account'
 import { UnarchiveDebitCardUseCase } from '@domain/account/application/use-cases/unarchive-debit-card'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { UpdateAccountGroupUseCase } from '@domain/account/application/use-cases/update-account-group'
@@ -251,6 +253,53 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         UnitOfWork,
         InvoicePaymentsRepository,
       ],
+    },
+    {
+      provide: ArchiveAccountUseCase,
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        refundsRepository: RefundsRepository,
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+        invoicesRepository: InvoicesRepository,
+        invoiceTotalsRepository: InvoiceTotalsRepository,
+        invoicePaymentsRepository: InvoicePaymentsRepository,
+      ) =>
+        new ArchiveAccountUseCase(
+          accountsRepository,
+          usersRepository,
+          clock,
+          unitOfWork,
+          transactionsRepository,
+          recurrencesRepository,
+          refundsRepository,
+          balanceAdjustmentsRepository,
+          invoicesRepository,
+          invoiceTotalsRepository,
+          invoicePaymentsRepository,
+        ),
+      inject: [
+        AccountsRepository,
+        UsersRepository,
+        Clock,
+        UnitOfWork,
+        TransactionsRepository,
+        RecurrencesRepository,
+        RefundsRepository,
+        BalanceAdjustmentsRepository,
+        InvoicesRepository,
+        InvoiceTotalsRepository,
+        InvoicePaymentsRepository,
+      ],
+    },
+    {
+      provide: UnarchiveAccountUseCase,
+      useFactory: (accountsRepository: AccountsRepository, unitOfWork: UnitOfWork) => new UnarchiveAccountUseCase(accountsRepository, unitOfWork),
+      inject: [AccountsRepository, UnitOfWork],
     },
     {
       provide: CreateDebitCardUseCase,

@@ -44,7 +44,7 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
         transaction.isOwnedBy(ownerId) &&
         !transaction.date.isBefore(from) &&
         !transaction.date.isAfter(to) &&
-        (accountId === undefined || involvesAccount(transaction, accountId)),
+        (accountId === undefined || transaction.involvesAccount(accountId)),
     )
 
     return Promise.resolve(matches.sort(compareByDateThenCreationThenId))
@@ -62,6 +62,10 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve(this.items.some(transaction => transaction.debitCardId?.toString() === debitCardId))
   }
 
+  existsPlannedByAccountId(accountId: string): Promise<boolean> {
+    return Promise.resolve(this.items.some(transaction => transaction.status === TransactionStatus.Planned && transaction.involvesAccount(accountId)))
+  }
+
   removeTagFromAll(tagId: string): Promise<void> {
     const tagEntityId = new UniqueEntityID(tagId)
 
@@ -77,7 +81,7 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     const accountEntityId = new UniqueEntityID(accountId)
 
     for (const transaction of this.items) {
-      if (!involvesAccount(transaction, accountId)) {
+      if (!transaction.involvesAccount(accountId)) {
         continue
       }
 
@@ -92,10 +96,6 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
 
     return Promise.resolve(totals)
   }
-}
-
-function involvesAccount(transaction: Transaction, accountId: string): boolean {
-  return transaction.accountId.toString() === accountId || transaction.destinationAccountId?.toString() === accountId
 }
 
 function compareByDateThenCreationThenId(a: Transaction, b: Transaction): number {

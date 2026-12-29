@@ -1,9 +1,11 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common'
 import { z } from 'zod'
 
+import { ArchiveAccountUseCase } from '@domain/account/application/use-cases/archive-account'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
 import { GetAccountUseCase } from '@domain/account/application/use-cases/get-account'
 import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-accounts'
+import { UnarchiveAccountUseCase } from '@domain/account/application/use-cases/unarchive-account'
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { GetAvailableLimitUseCase } from '@domain/invoice/application/use-cases/get-available-limit'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
@@ -43,6 +45,8 @@ export class AccountController {
     private readonly updateAccount: UpdateAccountUseCase,
     private readonly getAccountBalance: GetAccountBalanceUseCase,
     private readonly getAccountAvailableLimit: GetAvailableLimitUseCase,
+    private readonly archiveAccount: ArchiveAccountUseCase,
+    private readonly unarchiveAccount: UnarchiveAccountUseCase,
   ) {}
 
   @Post()
@@ -82,6 +86,28 @@ export class AccountController {
     @CurrentUser() currentUser: AuthenticatedUser,
   ) {
     const result = await this.updateAccount.execute({ ...body, accountId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { account: AccountPresenter.toHTTP(result.value.account) }
+  }
+
+  @Patch('/:accountId/archive')
+  async archive(@Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.archiveAccount.execute({ accountId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { account: AccountPresenter.toHTTP(result.value.account) }
+  }
+
+  @Patch('/:accountId/unarchive')
+  async unarchive(@Param('accountId', new ZodValidationPipe(accountIdParamSchema)) accountId: string, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.unarchiveAccount.execute({ accountId, ownerId: currentUser.id })
 
     if (result.isLeft()) {
       throw result.value

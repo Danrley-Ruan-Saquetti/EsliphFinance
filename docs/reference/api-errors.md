@@ -67,6 +67,11 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `DEBIT_CARD_NAME_ALREADY_IN_USE` | 409 | `DebitCardNameAlreadyInUseError`, no `CreateDebitCardUseCase` e no `UpdateDebitCardUseCase` |
 | `DEBIT_CARD_HAS_TRANSACTIONS` | 409 | `DebitCardHasTransactionsError`, no `DeleteDebitCardUseCase` e no `UpdateDebitCardUseCase` pela troca da conta vinculada |
 | `ARCHIVED_DEBIT_CARD` | 422 | `ArchivedDebitCardError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
+| `ARCHIVED_ACCOUNT` | 422 | `ArchivedAccountError`, no `CreateTransactionUseCase`, no `CreateTransferUseCase` e no `EditTransactionUseCase` |
+| `ACCOUNT_BALANCE_NOT_ZERO` | 409 | `AccountBalanceNotZeroError`, no `ArchiveAccountUseCase` |
+| `AVAILABLE_LIMIT_DIFFERS_FROM_LIMIT` | 409 | `AvailableLimitDiffersFromLimitError`, no `ArchiveAccountUseCase` |
+| `ACCOUNT_HAS_PLANNED_TRANSACTIONS` | 409 | `AccountHasPlannedTransactionsError`, no `ArchiveAccountUseCase` |
+| `ACCOUNT_HAS_ACTIVE_RECURRENCES` | 409 | `AccountHasActiveRecurrencesError`, no `ArchiveAccountUseCase` |
 | `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` e no `RegisterBalanceAdjustmentUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
@@ -106,6 +111,11 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `DebitCardNameAlreadyInUseError` | `src/domain/account/application/use-cases/errors/debit-card-name-already-in-use-error.ts` | `DEBIT_CARD_NAME_ALREADY_IN_USE` | `Já existe um cartão de débito com este nome` |
 | `DebitCardHasTransactionsError` | `src/domain/account/application/use-cases/errors/debit-card-has-transactions-error.ts` | `DEBIT_CARD_HAS_TRANSACTIONS` | `O cartão de débito possui transações vinculadas`; os casos de uso informam `O cartão de débito não pode ser excluído porque possui transações vinculadas; ele pode ser arquivado` ou `A conta vinculada do cartão de débito não pode ser alterada porque ele possui transações vinculadas` |
 | `ArchivedDebitCardError` | `src/domain/account/application/use-cases/errors/archived-debit-card-error.ts` | `ARCHIVED_DEBIT_CARD` | `O cartão de débito arquivado não pode ser usado na transação` |
+| `ArchivedAccountError` | `src/domain/account/application/use-cases/errors/archived-account-error.ts` | `ARCHIVED_ACCOUNT` | `A conta arquivada não pode ser usada na transação` |
+| `AccountBalanceNotZeroError` | `src/domain/account/application/use-cases/errors/account-balance-not-zero-error.ts` | `ACCOUNT_BALANCE_NOT_ZERO` | `A conta só pode ser arquivada com saldo igual a zero` |
+| `AvailableLimitDiffersFromLimitError` | `src/domain/account/application/use-cases/errors/available-limit-differs-from-limit-error.ts` | `AVAILABLE_LIMIT_DIFFERS_FROM_LIMIT` | `A conta de cartão de crédito só pode ser arquivada quando o limite disponível for igual ao limite` |
+| `AccountHasPlannedTransactionsError` | `src/domain/account/application/use-cases/errors/account-has-planned-transactions-error.ts` | `ACCOUNT_HAS_PLANNED_TRANSACTIONS` | `A conta não pode ser arquivada enquanto possuir transações previstas` |
+| `AccountHasActiveRecurrencesError` | `src/domain/account/application/use-cases/errors/account-has-active-recurrences-error.ts` | `ACCOUNT_HAS_ACTIVE_RECURRENCES` | `A conta não pode ser arquivada enquanto possuir repetições sem data final ou com data final futura` |
 | `AccountWithoutBalanceError` | `src/domain/account/application/use-cases/errors/account-without-balance-error.ts` | `ACCOUNT_WITHOUT_BALANCE` | `A conta de cartão de crédito não possui saldo, e sim limite e faturas` |
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |

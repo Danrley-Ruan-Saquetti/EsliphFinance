@@ -110,6 +110,18 @@ export class Recurrence extends Entity<RecurrenceProps> {
     return this.occurrenceAt(series, series.startDate).signedAmountFor(accountId).multiply(this.countOccurrences(series, interval))
   }
 
+  isActiveOn(date: LocalDate): boolean {
+    const { series } = this.props
+
+    return series !== null && (series.endDate === null || series.endDate.isAfter(date))
+  }
+
+  hasOccurrences(interval: OccurrencesInterval): boolean {
+    const { series } = this.props
+
+    return series !== null && this.countOccurrences(series, interval) > 0
+  }
+
   removeTag(tagId: UniqueEntityID): void {
     const { series } = this.props
 

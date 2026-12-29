@@ -148,6 +148,13 @@
       "when": 1798491134825,
       "tag": "0020_add_standard_recurrences",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798503750094,
+      "tag": "0021_add_archived_at_to_accounts",
+      "breakpoints": true
     }
   ]
 }

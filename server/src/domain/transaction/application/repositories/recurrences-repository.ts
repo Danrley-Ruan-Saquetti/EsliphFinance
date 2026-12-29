@@ -11,6 +11,7 @@ export interface StandardRecurrencesFilter {
 export abstract class RecurrencesRepository {
   abstract create(recurrence: Recurrence): Promise<void>
   abstract findManyStandard(filter: StandardRecurrencesFilter): Promise<Recurrence[]>
+  abstract findManyStandardByAccountId(accountId: string): Promise<Recurrence[]>
   abstract existsByDebitCardId(debitCardId: string): Promise<boolean>
   abstract removeTagFromAll(tagId: string): Promise<void>
 }

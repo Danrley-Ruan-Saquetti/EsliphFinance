@@ -87,6 +87,16 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     return records.length > 0
   }
 
+  async existsPlannedByAccountId(accountId: string): Promise<boolean> {
+    const records = await this.txHost.tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(and(eq(transactions.status, 'planned'), involvesAccount(accountId)))
+      .limit(1)
+
+    return records.length > 0
+  }
+
   async removeTagFromAll(tagId: string): Promise<void> {
     await this.txHost.tx.delete(transactionTags).where(eq(transactionTags.tagId, tagId))
   }
