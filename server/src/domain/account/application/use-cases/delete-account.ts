@@ -61,7 +61,7 @@ export class DeleteAccountUseCase implements UseCase<DeleteAccountRequest, Delet
   }
 
   private async lockAccount(accountId: string, ownerId: string): Promise<Account | null> {
-    const account = await this.accountsRepository.findById(accountId)
+    const account = await this.accountsRepository.findByIdForNoKeyUpdate(accountId)
 
     if (!account || !account.isOwnedBy(ownerId)) {
       return null
