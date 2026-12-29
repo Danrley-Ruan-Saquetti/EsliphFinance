@@ -136,6 +136,28 @@ describe('AccountController (e2e)', () => {
       expect(response.statusCode).toBe(200)
       expect(response.body.accounts).toEqual([])
     })
+
+    it('GET /accounts?selectable=true omite as contas arquivadas, que seguem na listagem completa', async () => {
+      const activeId = await createAccount('Em uso')
+      const archivedId = await createAccount('Fora de uso')
+
+      await request(app.getHttpServer()).patch(`/accounts/${archivedId}/archive`).set('authorization', `Bearer ${accessToken}`)
+
+      const selectable = await request(app.getHttpServer()).get('/accounts?selectable=true').set('authorization', `Bearer ${accessToken}`)
+      const everything = await request(app.getHttpServer()).get('/accounts').set('authorization', `Bearer ${accessToken}`)
+
+      expect(selectable.statusCode).toBe(200)
+      expect(selectable.body.accounts).not.toContainEqual(expect.objectContaining({ id: archivedId }))
+      expect(selectable.body.accounts).toContainEqual(expect.objectContaining({ id: activeId }))
+
+      expect(everything.body.accounts).toContainEqual(expect.objectContaining({ id: archivedId }))
+    })
+
+    it('GET /accounts responde 422 para o filtro de seleção inválido', async () => {
+      const response = await request(app.getHttpServer()).get('/accounts?selectable=talvez').set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(422)
+    })
   })
 
   describe('Get account', () => {

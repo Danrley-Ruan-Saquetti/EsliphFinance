@@ -5,6 +5,8 @@ import { ListCategoriesUseCase } from '@domain/category/application/use-cases/li
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { makeCategory } from '@tests/factories/make-category'
 
+const ARCHIVED_AT = new Date('2026-12-01T12:00:00Z')
+
 let categoriesRepository: InMemoryCategoriesRepository
 let sut: ListCategoriesUseCase
 
@@ -53,5 +55,55 @@ describe('Listar categorias', () => {
 
     expect(result.isRight()).toBe(true)
     expect(result.value.categories).toEqual([])
+  })
+
+  it('deve omitir as categorias arquivadas quando só os itens selecionáveis são pedidos (RN-0035)', async () => {
+    const ownerId = new UniqueEntityID('owner-a')
+
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Em uso' }))
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Fora de uso', archivedAt: ARCHIVED_AT }))
+
+    const result = await sut.execute({ ownerId: 'owner-a', selectable: true })
+
+    expect(result.value.categories.map(category => category.name)).toEqual(['Em uso'])
+  })
+
+  it('deve trazer também as categorias arquivadas quando o filtro não é pedido (RN-0035)', async () => {
+    const ownerId = new UniqueEntityID('owner-a')
+
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Fora de uso', archivedAt: ARCHIVED_AT }))
+
+    const result = await sut.execute({ ownerId: 'owner-a' })
+
+    expect(result.value.categories.map(category => category.name)).toEqual(['Fora de uso'])
+  })
+
+  it('deve voltar a trazer a categoria desarquivada entre os itens selecionáveis (RN-0083)', async () => {
+    const ownerId = new UniqueEntityID('owner-a')
+    const category = makeCategory({ ownerId, name: 'De volta', archivedAt: ARCHIVED_AT })
+
+    category.unarchive()
+    await categoriesRepository.create(category)
+
+    const result = await sut.execute({ ownerId: 'owner-a', selectable: true })
+
+    expect(result.value.categories.map(category => category.name)).toEqual(['De volta'])
+  })
+
+  it('deve omitir a subcategoria não arquivada de uma categoria arquivada e manter as demais (RN-0084)', async () => {
+    const ownerId = new UniqueEntityID('owner-a')
+    const archivedParent = makeCategory({ ownerId, name: 'Lazer', archivedAt: ARCHIVED_AT })
+    const activeParent = makeCategory({ ownerId, name: 'Alimentação', createdAt: new Date('2026-12-01T10:00:00Z') })
+    const activeSubcategory = makeCategory({ ownerId, name: 'Mercado', parentId: activeParent.id, createdAt: new Date('2026-12-01T11:00:00Z') })
+
+    await categoriesRepository.create(archivedParent)
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Cinema', parentId: archivedParent.id }))
+    await categoriesRepository.create(activeParent)
+    await categoriesRepository.create(activeSubcategory)
+    await categoriesRepository.create(makeCategory({ ownerId, name: 'Feira', parentId: activeParent.id, archivedAt: ARCHIVED_AT }))
+
+    const result = await sut.execute({ ownerId: 'owner-a', selectable: true })
+
+    expect(result.value.categories.map(category => category.name)).toEqual(['Alimentação', 'Mercado'])
   })
 })

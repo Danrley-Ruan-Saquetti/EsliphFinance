@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
 import { z } from 'zod'
 
 import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
@@ -12,6 +12,7 @@ import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
 import { CategoryPresenter } from '@infra/http/presenters/category-presenter'
 import { categoryNatureSchema } from '@infra/http/schemas/category-nature-schema'
+import { listSelectionQuerySchema, type ListSelectionQuery } from '@infra/http/schemas/list-selection-query-schema'
 
 const categoryIdParamSchema = z.uuid('A categoria deve ser um identificador válido')
 
@@ -58,8 +59,8 @@ export class CategoryController {
   }
 
   @Get()
-  async list(@CurrentUser() currentUser: AuthenticatedUser) {
-    const result = await this.listCategories.execute({ ownerId: currentUser.id })
+  async list(@Query(new ZodValidationPipe(listSelectionQuerySchema)) query: ListSelectionQuery, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.listCategories.execute({ ...query, ownerId: currentUser.id })
 
     return { categories: result.value.categories.map(CategoryPresenter.toHTTP) }
   }
