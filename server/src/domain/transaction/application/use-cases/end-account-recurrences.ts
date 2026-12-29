@@ -35,7 +35,7 @@ export class EndAccountRecurrencesUseCase extends RiskyAction<EndAccountRecurren
         return left(new ResourceNotFoundError('Usuário não encontrado'))
       }
 
-      const account = await this.accountsRepository.findByIdForUpdate(accountId)
+      const account = await this.accountsRepository.findByIdForNoKeyUpdate(accountId)
 
       if (!account || !account.isOwnedBy(ownerId)) {
         return left(new ResourceNotFoundError('Conta não encontrada'))

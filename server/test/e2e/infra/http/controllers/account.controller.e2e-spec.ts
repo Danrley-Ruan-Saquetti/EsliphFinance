@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto'
 
 import { INestApplication } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
-import { asc, eq, gt } from 'drizzle-orm'
+import { asc, eq, gt, SQL, sql } from 'drizzle-orm'
 import request from 'supertest'
 import { App } from 'supertest/types'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppModule } from '@app.module'
 import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
-import { invoices, recurrences, refunds, transactions } from '@infra/database/drizzle/schemas'
+import { accounts, invoices, recurrences, refunds, transactions } from '@infra/database/drizzle/schemas'
 import { cleanDatabase } from '@tests/database/clean-database'
 
 describe('AccountController (e2e)', () => {
@@ -614,6 +614,34 @@ describe('AccountController (e2e)', () => {
       return app.get(DrizzleService).db.$count(transactions)
     }
 
+    async function waitForBlockedSessions(count: number): Promise<void> {
+      const { db } = app.get(DrizzleService)
+
+      await vi.waitUntil(async () => {
+        const blocked = await db.execute(sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)
+
+        return blocked.rows.length === count
+      })
+    }
+
+    async function sendInOrderWhileLocked(lock: SQL, requests: (() => request.Test)[]): Promise<number[]> {
+      const pending = await app.get(DrizzleService).db.transaction(async tx => {
+        const statusCodes: Promise<number>[] = []
+
+        await tx.execute(lock)
+
+        for (const send of requests) {
+          statusCodes.push(send().then(({ statusCode }) => statusCode))
+
+          await waitForBlockedSessions(statusCodes.length)
+        }
+
+        return statusCodes
+      })
+
+      return Promise.all(pending)
+    }
+
     it('PATCH /accounts/:accountId/end-recurrences grava a data final das séries das duas pontas e apaga as parcelas futuras', async () => {
       const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
       const endedRecurrence = { type: 'standard', frequency: 'monthly', endDate: '2020-06-30' }
@@ -666,6 +694,40 @@ describe('AccountController (e2e)', () => {
       expect(response.statusCode).toBe(500)
       expect(endDates.map(({ endDate }) => endDate)).toEqual([null, null, null])
       expect(await countTransactions()).toBe(6)
+    })
+
+    it('PATCH /accounts/:accountId/end-recurrences simultâneo à edição que inverte as contas da parcela não entra em impasse', async () => {
+      const recurrence = { type: 'installments', installmentCount: 3 }
+      const transfer = { accountId, destinationAccountId: otherAccountId, amount: 9000, date: '2099-01-10', recurrence }
+
+      const created = await post('/transactions/transfers', transfer)
+
+      const invertAccounts = () =>
+        request(app.getHttpServer())
+          .patch(`/transactions/${created.body.transaction.id}`)
+          .set('authorization', `Bearer ${accessToken}`)
+          .send({ accountId: otherAccountId, destinationAccountId: accountId })
+
+      const lockOtherAccount = sql`select id from ${accounts} where id = ${otherAccountId} for update`
+
+      const statusCodes = await sendInOrderWhileLocked(lockOtherAccount, [invertAccounts, () => endRecurrences(accountId, { confirmed: true })])
+
+      expect(statusCodes).toEqual([200, 204])
+      expect(await countTransactions()).toBe(0)
+    })
+
+    it('DELETE /transactions/:transactionId simultâneo ao encerramento que exclui a parcela com tag não entra em impasse', async () => {
+      const purchase = await purchaseInInstallments('2099-01-10')
+      const installmentId = purchase.body.transaction.id
+
+      const deleteInstallment = () => request(app.getHttpServer()).delete(`/transactions/${installmentId}`).set('authorization', `Bearer ${accessToken}`)
+
+      const lockInstallment = sql`select id from ${transactions} where id = ${installmentId} for update`
+
+      const statusCodes = await sendInOrderWhileLocked(lockInstallment, [() => endRecurrences(accountId, { confirmed: true }), deleteInstallment])
+
+      expect(statusCodes).toEqual([204, 404])
+      expect(await countTransactions()).toBe(0)
     })
 
     it('PATCH /accounts/:accountId/end-recurrences responde 422 sem a confirmação e não grava nada', async () => {
