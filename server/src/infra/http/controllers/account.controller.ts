@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
 import { z } from 'zod'
 
 import { ArchiveAccountUseCase } from '@domain/account/application/use-cases/archive-account'
@@ -15,6 +15,7 @@ import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
 import { AccountPresenter } from '@infra/http/presenters/account-presenter'
 import { MoneyPresenter } from '@infra/http/presenters/money-presenter'
 import { creditCardDaySchema, creditCardLimitSchema } from '@infra/http/schemas/credit-card-terms-schema'
+import { listSelectionQuerySchema, type ListSelectionQuery } from '@infra/http/schemas/list-selection-query-schema'
 import { moneySchema } from '@infra/http/schemas/money-schema'
 
 const accountIdParamSchema = z.uuid('A conta deve ser um identificador válido')
@@ -62,8 +63,8 @@ export class AccountController {
   }
 
   @Get()
-  async list(@CurrentUser() currentUser: AuthenticatedUser) {
-    const result = await this.listAccounts.execute({ ownerId: currentUser.id })
+  async list(@Query(new ZodValidationPipe(listSelectionQuerySchema)) query: ListSelectionQuery, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.listAccounts.execute({ ...query, ownerId: currentUser.id })
 
     return { accounts: result.value.accounts.map(account => AccountPresenter.toHTTP(account)) }
   }

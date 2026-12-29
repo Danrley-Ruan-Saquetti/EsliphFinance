@@ -114,6 +114,28 @@ describe('CategoryController (e2e)', () => {
 
       expect(response.statusCode).toBe(401)
     })
+
+    it('GET /categories?selectable=true omite as categorias arquivadas, que seguem na listagem completa', async () => {
+      const activeId = await createCategory('Em uso')
+      const archivedId = await createCategory('Fora de uso')
+
+      await request(app.getHttpServer()).patch(`/categories/${archivedId}/archive`).set('authorization', `Bearer ${accessToken}`)
+
+      const selectable = await request(app.getHttpServer()).get('/categories?selectable=true').set('authorization', `Bearer ${accessToken}`)
+      const everything = await request(app.getHttpServer()).get('/categories').set('authorization', `Bearer ${accessToken}`)
+
+      expect(selectable.statusCode).toBe(200)
+      expect(selectable.body.categories).not.toContainEqual(expect.objectContaining({ id: archivedId }))
+      expect(selectable.body.categories).toContainEqual(expect.objectContaining({ id: activeId }))
+
+      expect(everything.body.categories).toContainEqual(expect.objectContaining({ id: archivedId }))
+    })
+
+    it('GET /categories responde 422 para o filtro de seleção inválido', async () => {
+      const response = await request(app.getHttpServer()).get('/categories?selectable=talvez').set('authorization', `Bearer ${accessToken}`)
+
+      expect(response.statusCode).toBe(422)
+    })
   })
 
   describe('Get category', () => {

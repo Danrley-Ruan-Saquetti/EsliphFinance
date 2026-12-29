@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
 import { z } from 'zod'
 
 import { ArchiveDebitCardUseCase } from '@domain/account/application/use-cases/archive-debit-card'
@@ -12,6 +12,7 @@ import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
 import { DebitCardPresenter } from '@infra/http/presenters/debit-card-presenter'
+import { listSelectionQuerySchema, type ListSelectionQuery } from '@infra/http/schemas/list-selection-query-schema'
 
 const debitCardIdParamSchema = z.uuid('O cartão de débito deve ser um identificador válido')
 
@@ -50,8 +51,8 @@ export class DebitCardController {
   }
 
   @Get()
-  async list(@CurrentUser() currentUser: AuthenticatedUser) {
-    const result = await this.listDebitCards.execute({ ownerId: currentUser.id })
+  async list(@Query(new ZodValidationPipe(listSelectionQuerySchema)) query: ListSelectionQuery, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.listDebitCards.execute({ ...query, ownerId: currentUser.id })
 
     return { debitCards: result.value.debitCards.map(debitCard => DebitCardPresenter.toHTTP(debitCard)) }
   }

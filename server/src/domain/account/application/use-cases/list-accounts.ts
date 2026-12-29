@@ -5,6 +5,7 @@ import { Account } from '@domain/account/enterprise/entities/account'
 
 export interface ListAccountsRequest {
   ownerId: string
+  selectable?: boolean
 }
 
 export type ListAccountsResponse = Either<never, { accounts: Account[] }>
@@ -12,9 +13,9 @@ export type ListAccountsResponse = Either<never, { accounts: Account[] }>
 export class ListAccountsUseCase implements UseCase<ListAccountsRequest, ListAccountsResponse> {
   constructor(private readonly accountsRepository: AccountsRepository) {}
 
-  async execute({ ownerId }: ListAccountsRequest): Promise<ListAccountsResponse> {
+  async execute({ ownerId, selectable = false }: ListAccountsRequest): Promise<ListAccountsResponse> {
     const accounts = await this.accountsRepository.findManyByOwnerId(ownerId)
 
-    return right({ accounts })
+    return right({ accounts: selectable ? accounts.filter(account => !account.isArchived()) : accounts })
   }
 }

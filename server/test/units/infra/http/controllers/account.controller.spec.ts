@@ -136,9 +136,18 @@ describe('AccountController', () => {
       await accountsRepository.create(makeAccount({ ownerId: ownerA, name: 'Nubank' }))
       await accountsRepository.create(makeAccount({ ownerId: new UniqueEntityID('owner-b'), name: 'Inter' }))
 
-      const response = await sut.list({ id: 'owner-a' })
+      const response = await sut.list({ selectable: false }, { id: 'owner-a' })
 
       expect(response.accounts.map(account => account.name)).toEqual(['Nubank'])
+    })
+
+    it('deve omitir as contas arquivadas quando o filtro de seleção é pedido (RN-0025)', async () => {
+      await accountsRepository.create(makeAccount({ ownerId: ownerA, name: 'Em uso' }))
+      await accountsRepository.create(makeAccount({ ownerId: ownerA, name: 'Fora de uso', archivedAt: new Date('2026-12-01T12:00:00Z') }))
+
+      const response = await sut.list({ selectable: true }, { id: 'owner-a' })
+
+      expect(response.accounts.map(account => account.name)).toEqual(['Em uso'])
     })
   })
 

@@ -108,6 +108,10 @@ export class Category extends Entity<CategoryProps> {
     return this.props.archivedAt !== undefined
   }
 
+  isSelectable(parent: Category | null): boolean {
+    return !this.isArchived() && !parent?.isArchived()
+  }
+
   archive(at: Date): void {
     this.props.archivedAt ??= at
   }

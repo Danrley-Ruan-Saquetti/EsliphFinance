@@ -5,6 +5,7 @@ import { DebitCard } from '@domain/account/enterprise/entities/debit-card'
 
 export interface ListDebitCardsRequest {
   ownerId: string
+  selectable?: boolean
 }
 
 export type ListDebitCardsResponse = Either<never, { debitCards: DebitCard[] }>
@@ -12,9 +13,9 @@ export type ListDebitCardsResponse = Either<never, { debitCards: DebitCard[] }>
 export class ListDebitCardsUseCase implements UseCase<ListDebitCardsRequest, ListDebitCardsResponse> {
   constructor(private readonly debitCardsRepository: DebitCardsRepository) {}
 
-  async execute({ ownerId }: ListDebitCardsRequest): Promise<ListDebitCardsResponse> {
+  async execute({ ownerId, selectable = false }: ListDebitCardsRequest): Promise<ListDebitCardsResponse> {
     const debitCards = await this.debitCardsRepository.findManyByOwnerId(ownerId)
 
-    return right({ debitCards })
+    return right({ debitCards: selectable ? debitCards.filter(debitCard => !debitCard.isArchived()) : debitCards })
   }
 }

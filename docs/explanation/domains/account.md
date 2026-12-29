@@ -80,7 +80,7 @@ O `groupId` move a _Conta_ para outro grupo do mesmo usuário. A troca para um g
 
 O `AccountPresenter` não expõe o dono. `archivedAt` sai nulo na _Conta_ ativa. `initialBalance` sai no formato do `MoneyPresenter` na _Conta_ "Padrão" e `null` na de cartão; `creditCard` sai com `limit`, `closingDay` e `dueDay` na _Conta_ de cartão e `null` na "Padrão". A _Conta_ de cartão não expõe **saldo** (RN-0022). O **saldo** calculado da "Padrão" (RN-0021) não sai aqui: ele depende das _Transações_ e tem rota própria, `GET /accounts/:accountId/balance`, descrita em [Transações](transaction.md#saldo-da-conta). O **ajuste de saldo** da _Conta_ (RN-0132) também está [lá](transaction.md#ajuste-de-saldo). O **limite disponível** da _Conta_ de cartão (RN-0023) sai das _Faturas_ e também tem rota própria, `GET /accounts/:accountId/available-limit`, descrita em [Faturas](invoice.md#limite-disponível).
 
-A listagem traz também as _Contas_ arquivadas. A omissão delas na seleção de novos lançamentos (RN-0025) é da T44. A exclusão (RN-0024) ainda não existe.
+A listagem traz também as _Contas_ arquivadas, porque é por ela que o _Usuário_ as encontra para desarquivar. A tela que seleciona a _Conta_ de um novo lançamento pede `GET /accounts?selectable=true`, que omite as arquivadas (RN-0025); a desarquivada volta a aparecer nela (RN-0106). A exclusão (RN-0024) ainda não existe.
 
 ### Arquivamento da Conta
 
@@ -136,7 +136,7 @@ O cartão com _Transações_ não troca de conta vinculada (RN-0212), e a tentat
 
 `GET /debit-cards` lista os cartões do usuário do token por ordem de criação, com o id como desempate, e `GET /debit-cards/:debitCardId` devolve um. O cartão de outro usuário responde `404`, como o inexistente (RN-0011, ADR-0007). O `DebitCardPresenter` expõe `id`, `accountId`, `name`, `archivedAt` (nulo no cartão ativo) e `createdAt`, sem o dono.
 
-A listagem traz também os cartões arquivados. A omissão deles na seleção de novos lançamentos (RN-0104) é da T44; o que esta entrega garante é que a _Transação_ não é criada nem alterada para usar um cartão arquivado (RN-0188), descrito em [Transações](transaction.md#cartão-de-débito).
+A listagem traz também os cartões arquivados. Como nas _Contas_, `GET /debit-cards?selectable=true` serve à seleção de um novo lançamento e os omite (RN-0104), e o desarquivado volta a aparecer nela (RN-0105). O cartão ativo de uma _Conta_ arquivada continua nessa lista, de forma provisória (DA-0031), embora a _Transação_ com ele seja recusada por causa da _Conta_. A _Transação_ também não é criada nem alterada para usar um cartão arquivado (RN-0188), como descrito em [Transações](transaction.md#cartão-de-débito).
 
 ### Arquivamento
 
