@@ -8,7 +8,7 @@ export type RiskyActionResponse<L, R> = Either<L | RiskyActionNotConfirmedError,
 
 export abstract class RiskyAction<Request, L, R> implements UseCase<RiskyActionRequest<Request>, RiskyActionResponse<L, R>> {
   async execute(request: RiskyActionRequest<Request>): Promise<RiskyActionResponse<L, R>> {
-    if (!request.confirmed) {
+    if (request.confirmed !== true) {
       return left(new RiskyActionNotConfirmedError())
     }
 
