@@ -577,3 +577,56 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. A _Conta_ não tem vínculo da RN-0024, e uma _Repetição_ sem _Ocorrências_ não informa mais nada ao _Usuário_. A alternativa 2 o impede de excluir uma _Conta_ que ele vê vazia. A 3 muda o alcance da edição de uma ocorrência, que é assunto da RN-0066.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 2, de forma provisória, porque ela não altera nenhum registro.
+
+## DA-0035 — Categoria com Orçamento que muda a natureza para "Receita"
+
+- **status:** open
+
+**Contexto**: O _Orçamento_ não pode ser criado em _Categoria_ de **natureza** "Receita" (RN-0217), mas nenhuma regra diz o que acontece quando a _Categoria_ que já possui um _Orçamento_ muda a **natureza** para "Receita". A RN-0184 só impede a mudança por causa das _Transações_ e das subcategorias incompatíveis. Sem elas, a mudança é aceita, e o _Orçamento_ fica numa _Categoria_ em que ele não poderia ser criado, com o consumo sempre em zero (RN-0070).
+
+**Impacto**: RF-0006, RF-0010, RN-0070, RN-0123, RN-0184, RN-0217.
+
+**Alternativas**:
+
+1. Recusar a mudança da **natureza** para "Receita" enquanto a _Categoria_ possuir _Orçamento_.
+2. Aceitar a mudança e excluir o _Orçamento_, com a confirmação do _Usuário_.
+3. Aceitar a mudança e manter o _Orçamento_, sem consumo.
+
+**Recomendação do analista**: Alternativa 1. Ela segue a RN-0184, que já recusa a **natureza** incompatível com o que está vinculado à _Categoria_, e o _Usuário_ pode excluir o _Orçamento_ antes sem afetar as _Transações_ (RN-0117). A alternativa 2 apaga um registro como efeito de outra edição, e a 3 mantém o estado que a RN-0217 quis evitar.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a alteração da _Categoria_ não consulta o _Orçamento_, como na alternativa 3, de forma provisória.
+
+## DA-0036 — Valor limite zero ou negativo no Orçamento
+
+- **status:** open
+
+**Contexto**: A RN-0069 exige o **valor limite** no cadastro do _Orçamento_, e nenhuma regra diz se ele pode ser zero ou negativo. O **valor** da _Transação_ (RN-0041) e o **limite** do cartão (RN-0183) têm essa regra. O alerta da RN-0072 é um percentual do **valor limite**, que não existe quando ele é zero.
+
+**Impacto**: RF-0010, RN-0069, RN-0072, RN-0121, RN-0122.
+
+**Alternativas**:
+
+1. O **valor limite** deve ser maior que zero.
+2. O **valor limite** pode ser zero, para a _Categoria_ em que o _Usuário_ não quer gastar nada, e qualquer _Despesa_ o ultrapassa.
+
+**Recomendação do analista**: Alternativa 1, igual à RN-0041 e à RN-0183. A alternativa 2 tem uso, sobretudo num mês específico (RN-0122), mas pede uma regra própria para o alerta percentual.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API segue a alternativa 1, de forma provisória, e recusa o valor com `422 INVARIANT_VIOLATION`.
+
+## DA-0037 — Categoria arquivada no Orçamento
+
+- **status:** open
+
+**Contexto**: A _Categoria_ arquivada não é exibida para seleção em novos lançamentos (RN-0035), nem a subcategoria dela (RN-0084). Nenhuma regra trata do _Orçamento_: se ele pode ser criado numa _Categoria_ arquivada, nem o que acontece com o _Orçamento_ quando a sua _Categoria_ é arquivada.
+
+**Impacto**: RF-0010, RN-0035, RN-0069, RN-0083, RN-0084.
+
+**Alternativas**:
+
+1. A _Categoria_ arquivada não pode receber um _Orçamento_, e o _Orçamento_ da que é arquivada depois continua.
+2. A _Categoria_ arquivada não pode receber um _Orçamento_, e o da que é arquivada depois deixa de valer até o desarquivamento.
+3. Nenhuma restrição.
+
+**Recomendação do analista**: Alternativa 1. Ela recusa o uso novo e preserva o existente, como a RN-0035 faz com os lançamentos, e o desarquivamento (RN-0083) devolve a _Categoria_ sem perda. A _Categoria_ arquivada ainda pode ter _Despesas_ "Previstas" no mês, que consomem o _Orçamento_ (RN-0070).
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o cadastro e a alteração do _Orçamento_ não consultam o arquivamento da _Categoria_, como na alternativa 3, de forma provisória.

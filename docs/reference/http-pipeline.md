@@ -71,6 +71,11 @@
 | `GET /goals/:goalId` | `GoalController.get` | `200 { goal }`, com o progresso; `404` para meta inexistente ou de outro usuário; `422` para id que não é UUID | não |
 | `PATCH /goals/:goalId` | `GoalController.edit` | `200 { goal }`, com todos os campos opcionais e `targetDate` nulo para remover a data alvo; `404` para a meta ou a conta nova; os mesmos `409` e `422` do cadastro; `422` para id que não é UUID | não |
 | `DELETE /goals/:goalId` | `GoalController.delete` | `204`; `404` para meta inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `POST /budgets` | `BudgetController.create` | `201 { budget }`; `404` para categoria inexistente ou de outro usuário; `409 CATEGORY_ALREADY_HAS_BUDGET`; `422 INCOMPATIBLE_CATEGORY_NATURE` para categoria "Receita"; `422 INVARIANT_VIOLATION` para valor limite que não é maior que zero, provisório (DA-0036); `422` para corpo inválido ou mês fora de `AAAA-MM` | não |
+| `GET /budgets?month` | `BudgetController.list` | `200 { budgets }`, só os do usuário do token, por ordem de criação; com `month`, só os que valem no mês `AAAA-MM`; `422` para mês fora de `AAAA-MM` ou inexistente | não |
+| `GET /budgets/:budgetId` | `BudgetController.get` | `200 { budget }`; `404` para orçamento inexistente ou de outro usuário; `422` para id que não é UUID | não |
+| `PATCH /budgets/:budgetId` | `BudgetController.edit` | `200 { budget }`, com `categoryId` e `startMonth` opcionais; o valor limite não é alterado por aqui; `404` para o orçamento ou a categoria nova; `409 CATEGORY_ALREADY_HAS_BUDGET`; `422 INCOMPATIBLE_CATEGORY_NATURE`; `422` para corpo inválido ou id que não é UUID | não |
+| `DELETE /budgets/:budgetId` | `BudgetController.delete` | `204`; `404` para orçamento inexistente ou de outro usuário; `422` para id que não é UUID | não |
 
 Não há prefixo de versão nem prefixo global nas rotas.
 

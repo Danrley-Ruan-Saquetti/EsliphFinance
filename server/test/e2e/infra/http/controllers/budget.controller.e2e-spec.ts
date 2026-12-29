@@ -1,0 +1,261 @@
+import { INestApplication } from '@nestjs/common'
+import { Test, TestingModule } from '@nestjs/testing'
+import { randomUUID } from 'node:crypto'
+import request from 'supertest'
+import { App } from 'supertest/types'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { AppModule } from '@app.module'
+import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
+import { budgets } from '@infra/database/drizzle/schemas'
+import { cleanDatabase } from '@tests/database/clean-database'
+
+describe('BudgetController (e2e)', () => {
+  let app: INestApplication<App>
+  let accessToken: string
+  let otherAccessToken: string
+  let categoryId: string
+  let otherCategoryId: string
+  let incomeCategoryId: string
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile()
+
+    app = moduleFixture.createNestApplication()
+    await app.init()
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  async function authenticate(name: string, email: string): Promise<string> {
+    await request(app.getHttpServer()).post('/users').send({ name, email, password: '12345678' })
+
+    const session = await request(app.getHttpServer()).post('/sessions').send({ email, password: '12345678' })
+
+    return session.body.accessToken
+  }
+
+  async function createResource(path: string, resource: string, body: object): Promise<string> {
+    const response = await request(app.getHttpServer()).post(path).set('authorization', `Bearer ${accessToken}`).send(body)
+
+    return response.body[resource].id
+  }
+
+  async function resetData(): Promise<void> {
+    await cleanDatabase(app)
+
+    accessToken = await authenticate('Ana', 'ana@example.com')
+    otherAccessToken = await authenticate('Bia', 'bia@example.com')
+
+    categoryId = await createResource('/categories', 'category', { name: 'Alimentação', nature: 'expense', icon: 'utensils', color: '#ff8800' })
+    otherCategoryId = await createResource('/categories', 'category', { name: 'Lazer', nature: 'expense', icon: 'ball', color: '#0088ff' })
+    incomeCategoryId = await createResource('/categories', 'category', { name: 'Salário', nature: 'income', icon: 'cash', color: '#00aa00' })
+  }
+
+  async function resetDataWithBudget(): Promise<string> {
+    await resetData()
+
+    return createResource('/budgets', 'budget', { categoryId, startMonth: '2026-03', limitAmount: 80000 })
+  }
+
+  describe('Create budget', () => {
+    beforeAll(resetData)
+
+    function postBudget(body: object, token = accessToken) {
+      return request(app.getHttpServer()).post('/budgets').set('authorization', `Bearer ${token}`).send(body)
+    }
+
+    it('POST /budgets cadastra o orçamento', async () => {
+      const response = await postBudget({ categoryId, startMonth: '2026-03', limitAmount: 80000 })
+
+      expect(response.statusCode).toBe(201)
+      expect(response.body.budget).toMatchObject({
+        categoryId,
+        startMonth: '2026-03',
+        limitAmount: { amountInCents: 80000, formatted: '800.00' },
+      })
+    })
+
+    it('POST /budgets responde 409 para a categoria que já possui orçamento', async () => {
+      const response = await postBudget({ categoryId, startMonth: '2026-04', limitAmount: 100 })
+
+      expect(response.statusCode).toBe(409)
+      expect(response.body.code).toBe('CATEGORY_ALREADY_HAS_BUDGET')
+    })
+
+    it('POST /budgets responde 422 para a categoria de receita', async () => {
+      const response = await postBudget({ categoryId: incomeCategoryId, startMonth: '2026-03', limitAmount: 100 })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('INCOMPATIBLE_CATEGORY_NATURE')
+    })
+
+    it('POST /budgets responde 422 para o corpo inválido', async () => {
+      const response = await postBudget({ categoryId: otherCategoryId, startMonth: '2026-13', limitAmount: 100 })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
+    })
+
+    it('POST /budgets responde 404 para a categoria de outro usuário', async () => {
+      const response = await postBudget({ categoryId: otherCategoryId, startMonth: '2026-03', limitAmount: 100 }, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('o banco recusa o segundo orçamento na mesma categoria (RN-0123)', async () => {
+      const { db } = app.get(DrizzleService)
+      const [budget] = await db.select().from(budgets)
+
+      const insertion = db.insert(budgets).values({ ...budget, id: randomUUID() })
+
+      await expect(insertion).rejects.toMatchObject({ cause: { constraint: 'budgets_category_id_unique' } })
+    })
+  })
+
+  describe('List budgets', () => {
+    beforeAll(resetDataWithBudget)
+
+    function listBudgets(query = '', token = accessToken) {
+      return request(app.getHttpServer()).get(`/budgets${query}`).set('authorization', `Bearer ${token}`)
+    }
+
+    it('GET /budgets lista só os orçamentos do usuário do token', async () => {
+      const response = await listBudgets()
+      const otherResponse = await listBudgets('', otherAccessToken)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.budgets).toHaveLength(1)
+      expect(response.body.budgets[0]).toMatchObject({ categoryId, startMonth: '2026-03' })
+
+      expect(otherResponse.body.budgets).toEqual([])
+    })
+
+    it('GET /budgets?month= traz só os orçamentos que valem no mês', async () => {
+      const startMonth = await listBudgets('?month=2026-03')
+      const previousMonth = await listBudgets('?month=2026-02')
+
+      expect(startMonth.body.budgets).toHaveLength(1)
+      expect(previousMonth.body.budgets).toEqual([])
+    })
+
+    it('GET /budgets?month= responde 422 para o mês inexistente', async () => {
+      const response = await listBudgets('?month=2026-13')
+
+      expect(response.statusCode).toBe(422)
+    })
+  })
+
+  describe('Get budget', () => {
+    let budgetId: string
+
+    beforeAll(async () => {
+      budgetId = await resetDataWithBudget()
+    })
+
+    function getBudget(id: string, token = accessToken) {
+      return request(app.getHttpServer()).get(`/budgets/${id}`).set('authorization', `Bearer ${token}`)
+    }
+
+    it('GET /budgets/:budgetId responde o orçamento', async () => {
+      const response = await getBudget(budgetId)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.budget).toMatchObject({ id: budgetId, categoryId, startMonth: '2026-03', limitAmount: { amountInCents: 80000 } })
+    })
+
+    it('GET /budgets/:budgetId responde 404 para o orçamento de outro usuário', async () => {
+      const response = await getBudget(budgetId, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('GET /budgets/:budgetId responde 422 para o id que não é UUID', async () => {
+      const response = await getBudget('not-a-uuid')
+
+      expect(response.statusCode).toBe(422)
+    })
+  })
+
+  describe('Edit budget', () => {
+    let budgetId: string
+
+    beforeAll(async () => {
+      budgetId = await resetDataWithBudget()
+    })
+
+    function patchBudget(body: object, token = accessToken) {
+      return request(app.getHttpServer()).patch(`/budgets/${budgetId}`).set('authorization', `Bearer ${token}`).send(body)
+    }
+
+    it('PATCH /budgets/:budgetId altera a categoria e o mês de início', async () => {
+      const response = await patchBudget({ categoryId: otherCategoryId, startMonth: '2026-05' })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.budget).toMatchObject({
+        id: budgetId,
+        categoryId: otherCategoryId,
+        startMonth: '2026-05',
+        limitAmount: { amountInCents: 80000 },
+      })
+    })
+
+    it('PATCH /budgets/:budgetId responde 422 para o mês inválido', async () => {
+      const response = await patchBudget({ startMonth: '2026-05-01' })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
+    })
+
+    it('PATCH /budgets/:budgetId responde 404 para o orçamento de outro usuário', async () => {
+      const response = await patchBudget({ startMonth: '2026-06' }, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+
+  describe('Delete budget', () => {
+    let budgetId: string
+    let transactionId: string
+
+    beforeAll(async () => {
+      budgetId = await resetDataWithBudget()
+
+      const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Bancos', type: 'default' })
+      const accountId = await createResource('/accounts', 'account', { groupId, name: 'Nubank', icon: 'bank', color: '#8a05be', initialBalance: 100000 })
+
+      transactionId = await createResource('/transactions', 'transaction', { type: 'expense', accountId, categoryId, amount: 5000, date: '2026-03-10' })
+    })
+
+    function deleteBudget(token = accessToken) {
+      return request(app.getHttpServer()).delete(`/budgets/${budgetId}`).set('authorization', `Bearer ${token}`)
+    }
+
+    function getTransaction() {
+      return request(app.getHttpServer()).get(`/transactions/${transactionId}`).set('authorization', `Bearer ${accessToken}`)
+    }
+
+    it('DELETE /budgets/:budgetId responde 404 para o orçamento de outro usuário', async () => {
+      const response = await deleteBudget(otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('DELETE /budgets/:budgetId exclui o orçamento e mantém as transações da categoria (RN-0117)', async () => {
+      const transactionBefore = await getTransaction()
+
+      const response = await deleteBudget()
+
+      const transactionAfter = await getTransaction()
+
+      expect(response.statusCode).toBe(204)
+
+      expect(transactionAfter.statusCode).toBe(200)
+      expect(transactionAfter.body).toEqual(transactionBefore.body)
+    })
+  })
+})

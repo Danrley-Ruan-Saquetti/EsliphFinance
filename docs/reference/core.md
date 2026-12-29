@@ -176,6 +176,7 @@ Classe abstrata, porta do relógio. Nenhuma regra lê `new Date()` direto.
 | ---- | ------- | ------------- |
 | `localDateSchema` | `src/infra/http/schemas/local-date-schema.ts` | Schema Zod: aceita texto `AAAA-MM-DD` e devolve `LocalDate`; o resto falha com `A data deve existir no calendário e estar no formato AAAA-MM-DD, sem horário` |
 | `monthSchema` | `src/infra/http/schemas/month-schema.ts` | Schema Zod: aceita texto `AAAA-MM` e devolve a `LocalDate` do primeiro dia do mês; o resto falha com `O mês deve existir no calendário e estar no formato AAAA-MM` |
+| `MonthPresenter.toHTTP(month)` | `src/infra/http/presenters/month-presenter.ts` | O caminho de volta: a `LocalDate` como texto `AAAA-MM` |
 | `timeZoneSchema` | `src/infra/http/schemas/time-zone-schema.ts` | Schema Zod: aceita identificador IANA e devolve `TimeZone`; o resto falha com `O fuso horário deve ser um identificador IANA válido` |
 
 ## Utilitários

@@ -43,6 +43,7 @@ const HTTP_STATUS_BY_ERROR_CODE: Record<string, HttpStatus | undefined> = {
   INCOMPATIBLE_TRANSACTION_FIELD: HttpStatus.UNPROCESSABLE_ENTITY,
   TRANSFER_SAME_ACCOUNT: HttpStatus.UNPROCESSABLE_ENTITY,
   ACCOUNT_ALREADY_HAS_GOAL: HttpStatus.CONFLICT,
+  CATEGORY_ALREADY_HAS_BUDGET: HttpStatus.CONFLICT,
 }
 
 export function httpStatusByErrorCode(code: string): HttpStatus {
