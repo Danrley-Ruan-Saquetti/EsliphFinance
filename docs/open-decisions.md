@@ -132,7 +132,8 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 ## DA-0008 — Efetivação de ocorrência de repetição com item arquivado
 
-- **status:** open
+- **status:** resolved
+- **Fechada por:** RN-0216 (2026-12-29)
 
 **Contexto**: A RN-0188 recusa a criação de _Transação_ com _Categoria_ ou _Cartão de Débito_ arquivado. A ocorrência da repetição do **tipo** "Padrão" só é persistida quando editada ou efetivada (RN-0063), e nenhuma regra diz se essa persistência conta como criação. A _Conta_ não tem esse problema, porque não pode ser arquivada com repetição em andamento (RN-0109); a _Categoria_ e o _Cartão de Débito_ não têm essa restrição.
 
@@ -146,7 +147,7 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 **Recomendação do analista**: Alternativa 1. A repetição já usava o item quando ele foi arquivado, e a RN-0188 preserva o uso existente. A alternativa 2 impede o _Usuário_ de registrar uma conta que ele de fato pagou, e a 3 acrescenta uma etapa ao arquivamento.
 
-**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, as ocorrências não persistidas continuam a ser calculadas com o item arquivado (LIPH-87), e a efetivação delas (LIPH-90) é quem depende da resposta.
+**Situação**: O responsável pelo produto escolheu a alternativa 1 em 2026-12-29, registrada na RN-0216.
 
 ## DA-0009 — Divisão do desconto da antecipação entre as parcelas
 
