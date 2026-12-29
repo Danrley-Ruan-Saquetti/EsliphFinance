@@ -95,9 +95,7 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
 
   sumSettledAmountsByAccountId(accountId: string): Promise<Money> {
     const accountEntityId = new UniqueEntityID(accountId)
-    const settledTransactions = this.items.filter(
-      transaction => involvesAccount(transaction, accountId) && transaction.status === TransactionStatus.Settled,
-    )
+    const settledTransactions = this.items.filter(transaction => involvesAccount(transaction, accountId) && transaction.status === TransactionStatus.Settled)
 
     const settled = settledTransactions.reduce((sum, transaction) => sum.add(transaction.signedAmountFor(accountEntityId)), Money.zero())
 

@@ -585,12 +585,14 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     },
     {
       provide: GetGoalUseCase,
-      useFactory: (goalsRepository: GoalsRepository, goalProgressCalculator: GoalProgressCalculator) => new GetGoalUseCase(goalsRepository, goalProgressCalculator),
+      useFactory: (goalsRepository: GoalsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new GetGoalUseCase(goalsRepository, goalProgressCalculator),
       inject: [GoalsRepository, GoalProgressCalculator],
     },
     {
       provide: ListGoalsUseCase,
-      useFactory: (goalsRepository: GoalsRepository, goalProgressCalculator: GoalProgressCalculator) => new ListGoalsUseCase(goalsRepository, goalProgressCalculator),
+      useFactory: (goalsRepository: GoalsRepository, goalProgressCalculator: GoalProgressCalculator) =>
+        new ListGoalsUseCase(goalsRepository, goalProgressCalculator),
       inject: [GoalsRepository, GoalProgressCalculator],
     },
     {

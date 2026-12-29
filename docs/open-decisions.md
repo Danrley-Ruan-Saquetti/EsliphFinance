@@ -475,13 +475,13 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 - **status:** open
 
-**Contexto**: A _Conta_ arquivada não é exibida para seleção em novos lançamentos (RN-0025), e a RN-0188 recusa o seu uso na _Transação_. Nenhuma regra trata da _Meta_: se uma _Conta_ arquivada pode virar **conta vinculada**, nem o que acontece com a _Meta_ quando a sua _Conta_ é arquivada. A _Conta_ "Padrão" só é arquivada com **saldo** zero (RN-0107), então o progresso dessa _Meta_ seria 0%.
+**Contexto**: A _Conta_ arquivada não é exibida para seleção em novos lançamentos (RN-0025), e a RN-0188 recusa o seu uso na _Transação_. Nenhuma regra trata da _Meta_: se uma _Conta_ arquivada pode virar **conta vinculada**, nem o que acontece com a _Meta_ quando a sua _Conta_ é arquivada. A _Conta_ "Padrão" só é arquivada com **saldo** zero (RN-0107), então o progresso dessa _Meta_ é 0% no momento do arquivamento. Ele pode mudar depois: a RN-0188 só recusa a _Transação_ que passa a usar a _Conta_ arquivada, e alterar o **valor** da que já a usava altera o **saldo**.
 
 **Impacto**: RF-0011, RN-0025, RN-0073, RN-0074, RN-0107, RN-0125, RN-0188.
 
 **Alternativas**:
 
-1. A _Conta_ arquivada não pode ser informada como **conta vinculada**, e a _Meta_ da _Conta_ que é arquivada depois continua, com o progresso em 0%.
+1. A _Conta_ arquivada não pode ser informada como **conta vinculada**, e a _Meta_ da _Conta_ que é arquivada depois continua, com o progresso acompanhando o **saldo**, que é zero no momento do arquivamento.
 2. A _Conta_ arquivada não pode ser informada como **conta vinculada**, e a _Conta_ com _Meta_ não pode ser arquivada até a _Meta_ ser excluída ou passar para outra _Conta_.
 3. Nenhuma restrição.
 
