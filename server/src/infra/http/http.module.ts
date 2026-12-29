@@ -61,6 +61,7 @@ import { DeleteBalanceAdjustmentUseCase } from '@domain/transaction/application/
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/edit-balance-adjustment'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
+import { EndAccountRecurrencesUseCase } from '@domain/transaction/application/use-cases/end-account-recurrences'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import { GetTransactionUseCase } from '@domain/transaction/application/use-cases/get-transaction'
 import { ListTransactionsUseCase } from '@domain/transaction/application/use-cases/list-transactions'
@@ -510,6 +511,18 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         Clock,
         RecurrencesRepository,
       ],
+    },
+    {
+      provide: EndAccountRecurrencesUseCase,
+      useFactory: (
+        recurrencesRepository: RecurrencesRepository,
+        transactionsRepository: TransactionsRepository,
+        accountsRepository: AccountsRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+      ) => new EndAccountRecurrencesUseCase(recurrencesRepository, transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork),
+      inject: [RecurrencesRepository, TransactionsRepository, AccountsRepository, UsersRepository, Clock, UnitOfWork],
     },
     {
       provide: RegisterBalanceAdjustmentUseCase,

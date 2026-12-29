@@ -1,12 +1,17 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, isNull, lte, or, SQL } from 'drizzle-orm'
 
+import { LocalDate } from '@core/value-objects/local-date'
 import { RecurrencesRepository, StandardRecurrencesFilter } from '@domain/transaction/application/repositories/recurrences-repository'
 import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleRecurrenceMapper } from '@infra/database/drizzle/mappers/drizzle-recurrence-mapper'
 import { recurrences, recurrenceTags } from '@infra/database/drizzle/schemas'
+
+function involvesAccount(accountId: string): SQL | undefined {
+  return or(eq(recurrences.accountId, accountId), eq(recurrences.destinationAccountId, accountId))
+}
 
 @Injectable()
 export class DrizzleRecurrencesRepository extends RecurrencesRepository {
@@ -34,7 +39,7 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
           eq(recurrences.type, 'standard'),
           lte(recurrences.startDate, to.toString()),
           from === undefined ? undefined : or(isNull(recurrences.endDate), gte(recurrences.endDate, from.toString())),
-          accountId === undefined ? undefined : or(eq(recurrences.accountId, accountId), eq(recurrences.destinationAccountId, accountId)),
+          accountId === undefined ? undefined : involvesAccount(accountId),
         ),
       )
     const tagIdsByRecurrenceId = await this.findTagIdsByRecurrenceIds(records.map(record => record.id))
@@ -46,6 +51,15 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
     const records = await this.txHost.tx.select({ id: recurrences.id }).from(recurrences).where(eq(recurrences.debitCardId, debitCardId)).limit(1)
 
     return records.length > 0
+  }
+
+  async endAllStandardByAccountId(accountId: string, date: LocalDate): Promise<void> {
+    const isStillActive = or(isNull(recurrences.endDate), gt(recurrences.endDate, date.toString()))
+
+    await this.txHost.tx
+      .update(recurrences)
+      .set({ endDate: date.toString() })
+      .where(and(eq(recurrences.type, 'standard'), involvesAccount(accountId), isStillActive))
   }
 
   async removeTagFromAll(tagId: string): Promise<void> {

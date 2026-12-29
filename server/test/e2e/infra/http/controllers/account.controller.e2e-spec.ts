@@ -1,13 +1,15 @@
+import { randomUUID } from 'node:crypto'
+
 import { INestApplication } from '@nestjs/common'
 import { Test, TestingModule } from '@nestjs/testing'
-import { gt } from 'drizzle-orm'
+import { asc, eq, gt } from 'drizzle-orm'
 import request from 'supertest'
 import { App } from 'supertest/types'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { AppModule } from '@app.module'
 import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
-import { invoices } from '@infra/database/drizzle/schemas'
+import { invoices, recurrences, refunds, transactions } from '@infra/database/drizzle/schemas'
 import { cleanDatabase } from '@tests/database/clean-database'
 
 describe('AccountController (e2e)', () => {
@@ -390,6 +392,137 @@ describe('AccountController (e2e)', () => {
       const response = await getAvailableLimit('nao-e-uuid')
 
       expect(response.statusCode).toBe(422)
+    })
+  })
+
+  describe('End account recurrences', () => {
+    let accountId: string
+    let otherAccountId: string
+    let categoryId: string
+    let tagId: string
+
+    beforeEach(async () => {
+      await resetData()
+
+      const category = await post('/categories', { name: 'Compras', nature: 'expense', icon: 'cart', color: '#ff8800' })
+      const tag = await post('/tags', { name: 'Casa' })
+
+      accountId = await createAccount('Nubank')
+      otherAccountId = await createAccount('Inter')
+      categoryId = category.body.category.id
+      tagId = tag.body.tag.id
+    })
+
+    function post(path: string, body: object) {
+      return request(app.getHttpServer()).post(path).set('authorization', `Bearer ${accessToken}`).send(body)
+    }
+
+    function endRecurrences(id: string, body?: object, token = accessToken) {
+      return request(app.getHttpServer()).patch(`/accounts/${id}/end-recurrences`).set('authorization', `Bearer ${token}`).send(body)
+    }
+
+    async function createSeries(): Promise<void> {
+      const recurrence = { type: 'standard', frequency: 'monthly' }
+      const expense = { categoryId, type: 'expense', amount: 1000, date: '2020-01-15', recurrence }
+
+      await post('/transactions', { ...expense, accountId })
+      await post('/transactions/transfers', { accountId: otherAccountId, destinationAccountId: accountId, amount: 2000, date: '2035-01-15', recurrence })
+      await post('/transactions', { ...expense, accountId: otherAccountId, amount: 3000 })
+    }
+
+    function purchaseInInstallments(date: string) {
+      const recurrence = { type: 'installments', installmentCount: 3 }
+
+      return post('/transactions', { accountId, categoryId, type: 'expense', amount: 9000, date, tagIds: [tagId], recurrence })
+    }
+
+    function findEndDates() {
+      return app
+        .get(DrizzleService)
+        .db.select({ amount: recurrences.amount, endDate: recurrences.endDate })
+        .from(recurrences)
+        .where(eq(recurrences.type, 'standard'))
+        .orderBy(asc(recurrences.amount))
+    }
+
+    function countTransactions(): Promise<number> {
+      return app.get(DrizzleService).db.$count(transactions)
+    }
+
+    it('PATCH /accounts/:accountId/end-recurrences grava a data final das séries das duas pontas e apaga as parcelas futuras', async () => {
+      const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+
+      await createSeries()
+      await purchaseInInstallments('2020-01-10')
+      await purchaseInInstallments('2099-01-10')
+
+      const response = await endRecurrences(accountId, { confirmed: true })
+
+      const list = await request(app.getHttpServer())
+        .get(`/transactions?from=2020-01-01&to=2039-12-31&accountId=${accountId}`)
+        .set('authorization', `Bearer ${accessToken}`)
+      const futureEntries = list.body.transactions.filter((transaction: { date: string }) => transaction.date > today)
+
+      expect(response.statusCode).toBe(204)
+      expect(await findEndDates()).toEqual([
+        { amount: 1000, endDate: today },
+        { amount: 2000, endDate: today },
+        { amount: 3000, endDate: null },
+      ])
+      expect(await countTransactions()).toBe(6)
+
+      expect(list.statusCode).toBe(200)
+      expect(futureEntries).toMatchObject([{ date: '2035-01-15', type: 'transfer', isCalculatedOccurrence: false }])
+    })
+
+    it('PATCH /accounts/:accountId/end-recurrences não grava nada quando a exclusão das parcelas falha', async () => {
+      await createSeries()
+
+      const purchase = await purchaseInInstallments('2099-01-10')
+      const { db } = app.get(DrizzleService)
+      const [installment] = await db.select().from(transactions).where(eq(transactions.id, purchase.body.transaction.id))
+
+      await db.insert(refunds).values({
+        id: randomUUID(),
+        ownerId: installment.ownerId,
+        transactionId: installment.id,
+        amount: 100,
+        date: '2099-01-10',
+        createdAt: new Date(),
+      })
+
+      const response = await endRecurrences(accountId, { confirmed: true })
+
+      const endDates = await findEndDates()
+
+      expect(response.statusCode).toBe(500)
+      expect(endDates.map(({ endDate }) => endDate)).toEqual([null, null, null])
+      expect(await countTransactions()).toBe(6)
+    })
+
+    it('PATCH /accounts/:accountId/end-recurrences responde 422 sem a confirmação e não grava nada', async () => {
+      await createSeries()
+
+      const response = await endRecurrences(accountId)
+
+      const endDates = await findEndDates()
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('RISKY_ACTION_NOT_CONFIRMED')
+      expect(endDates.map(({ endDate }) => endDate)).toEqual([null, null, null])
+    })
+
+    it('PATCH /accounts/:accountId/end-recurrences responde 404 para a conta de outro usuário', async () => {
+      const response = await endRecurrences(accountId, { confirmed: true }, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+
+    it('PATCH /accounts/:accountId/end-recurrences responde 422 para id que não é UUID', async () => {
+      const response = await endRecurrences('nao-e-uuid', { confirmed: true })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
     })
   })
 })

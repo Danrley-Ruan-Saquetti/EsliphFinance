@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
+import { RiskyActionNotConfirmedError } from '@core/errors/risky-action-not-confirmed-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { CreateAccountUseCase } from '@domain/account/application/use-cases/create-account'
@@ -13,6 +14,7 @@ import { ListAccountsUseCase } from '@domain/account/application/use-cases/list-
 import { UpdateAccountUseCase } from '@domain/account/application/use-cases/update-account'
 import { GetAvailableLimitUseCase } from '@domain/invoice/application/use-cases/get-available-limit'
 import { InvoicePeriod } from '@domain/invoice/enterprise/value-objects/invoice-period'
+import { EndAccountRecurrencesUseCase } from '@domain/transaction/application/use-cases/end-account-recurrences'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { InMemoryAccountGroupsRepository } from '@infra/database/in-memory/in-memory-account-groups-repository'
@@ -30,6 +32,7 @@ import { AccountController } from '@infra/http/controllers/account.controller'
 import { makeAccount, makeCreditCardAccount } from '@tests/factories/make-account'
 import { makeAccountGroup } from '@tests/factories/make-account-group'
 import { makeInvoice } from '@tests/factories/make-invoice'
+import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -41,6 +44,7 @@ let accountGroupsRepository: InMemoryAccountGroupsRepository
 let transactionsRepository: InMemoryTransactionsRepository
 let invoicesRepository: InMemoryInvoicesRepository
 let usersRepository: InMemoryUsersRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let sut: AccountController
 
 describe('AccountController', () => {
@@ -50,11 +54,11 @@ describe('AccountController', () => {
     transactionsRepository = new InMemoryTransactionsRepository()
     invoicesRepository = new InMemoryInvoicesRepository()
     usersRepository = new InMemoryUsersRepository()
+    recurrencesRepository = new InMemoryRecurrencesRepository()
 
     const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
     const invoicePaymentsRepository = new InMemoryInvoicePaymentsRepository(invoicesRepository)
     const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
-    const recurrencesRepository = new InMemoryRecurrencesRepository()
 
     sut = new AccountController(
       new CreateAccountUseCase(accountsRepository, accountGroupsRepository),
@@ -89,6 +93,7 @@ describe('AccountController', () => {
         invoicePaymentsRepository,
         recurrencesRepository,
       ),
+      new EndAccountRecurrencesUseCase(recurrencesRepository, transactionsRepository, accountsRepository, usersRepository, clock, new InMemoryUnitOfWork()),
     )
 
     await accountGroupsRepository.create(makeAccountGroup({ ownerId: ownerA }, new UniqueEntityID('group-1')))
@@ -212,6 +217,26 @@ describe('AccountController', () => {
       await usersRepository.create(makeUser({ email: 'bia@example.com' }, new UniqueEntityID('owner-b')))
 
       await expect(sut.getAvailableLimit('credit-card', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('endRecurrences', () => {
+    const accountId = new UniqueEntityID('account-1')
+
+    beforeEach(async () => {
+      await usersRepository.create(makeUser({}, ownerA))
+      await accountsRepository.create(makeAccount({ ownerId: ownerA }, accountId))
+      await recurrencesRepository.create(makeStandardRecurrence({ ownerId: ownerA, accountId }))
+    })
+
+    it('deve encerrar as repetições da conta do usuário do token quando ele confirma (RN-0110, RN-0114)', async () => {
+      await sut.endRecurrences('account-1', { confirmed: true }, { id: 'owner-a' })
+
+      expect(recurrencesRepository.items[0].series?.endDate).toEqual(LocalDate.parse('2026-12-17'))
+    })
+
+    it('deve lançar o erro do caso de uso quando falta a confirmação (RN-0113, RN-0114)', async () => {
+      await expect(sut.endRecurrences('account-1', { confirmed: false }, { id: 'owner-a' })).rejects.toBeInstanceOf(RiskyActionNotConfirmedError)
     })
   })
 })

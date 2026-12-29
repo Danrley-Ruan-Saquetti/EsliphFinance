@@ -1,4 +1,5 @@
 import { UniqueEntityID } from '@core/entities/unique-entity-id'
+import { LocalDate } from '@core/value-objects/local-date'
 import { RecurrencesRepository, StandardRecurrencesFilter } from '@domain/transaction/application/repositories/recurrences-repository'
 import { OccurrenceTemplate, Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 
@@ -31,6 +32,16 @@ export class InMemoryRecurrencesRepository extends RecurrencesRepository {
 
   existsByDebitCardId(debitCardId: string): Promise<boolean> {
     return Promise.resolve(this.items.some(({ series }) => series?.template.debitCardId?.toString() === debitCardId))
+  }
+
+  endAllStandardByAccountId(accountId: string, date: LocalDate): Promise<void> {
+    const recurrences = this.items.filter(({ series }) => series !== null && involvesAccount(series.template, accountId))
+
+    for (const recurrence of recurrences) {
+      recurrence.endOn(date)
+    }
+
+    return Promise.resolve()
   }
 
   removeTagFromAll(tagId: string): Promise<void> {

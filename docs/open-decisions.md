@@ -505,3 +505,20 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. A _Meta_ não é escolhida por nome em nenhum lançamento, e a **conta vinculada**, que é exclusiva (RN-0126), já distingue duas _Metas_ de mesmo nome.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API segue a alternativa 1, de forma provisória.
+
+## DA-0030 — Transação futura da repetição "Padrão" no encerramento das repetições da Conta
+
+- **status:** open
+
+**Contexto**: O encerramento das repetições de uma _Conta_ fixa a **data final** das repetições do **tipo** "Padrão" (RN-0111) e exclui as parcelas "Previstas" com **data** futura (RN-0112). A repetição "Padrão" não tem parcelas, mas pode ter _Transação_ "Prevista" gravada com **data** futura: a que foi marcada para repetir, quando a série começa depois da data atual, e a ocorrência editada, que passa a ser gravada (RN-0063). Nenhuma regra diz se o encerramento também exclui essas _Transações_. Um aluguel mensal cadastrado hoje para começar no mês que vem perde as ocorrências, e o primeiro lançamento continua "Previsto".
+
+**Impacto**: RN-0059, RN-0063, RN-0067, RN-0109, RN-0110, RN-0111, RN-0112. A RN-0109 impede arquivar a _Conta_ com _Transações_ "Previstas", então a que permanece mantém o impedimento que o encerramento existe para retirar.
+
+**Alternativas**:
+
+1. Manter essas _Transações_: o encerramento exclui só as parcelas, e o _Usuário_ exclui as demais uma a uma.
+2. Excluir também as _Transações_ "Previstas" com **data** futura das repetições "Padrão" da _Conta_, como as parcelas.
+
+**Recomendação do analista**: Alternativa 2. A **data final** na data da operação diz que nada da série acontece depois dela, e a _Transação_ que sobra contradiz isso. O custo é apagar um lançamento que o _Usuário_ pode ter editado à mão, o que a confirmação da **ação de risco** (RN-0113) já avisa.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória: nada é apagado além do que a RN-0112 diz, e o _Usuário_ ainda pode excluir a _Transação_.

@@ -49,11 +49,12 @@ O caso de uso que grava em mais de uma tabela recebe a porta pelo `inject` do `u
 - **exceção desfaz** e é relançada;
 - **um `run` dentro de outro reaproveita a transação externa.** O `left` do interno não desfaz nada sozinho: quem decide é o que o externo devolver.
 
-Há um segundo motivo para usar a porta: **manter uma trava até o fim da gravação**. O `SELECT ... FOR UPDATE` dos métodos `findByIdForUpdate` dura só enquanto a transação está aberta. Fora de um `run`, ele solta a linha assim que a consulta termina, sem erro nenhum. Por isso, nos três casos de uso que travam uma linha, a leitura com a trava, as validações e a gravação ficam no mesmo `run`:
+Há um segundo motivo para usar a porta: **manter uma trava até o fim da gravação**. O `SELECT ... FOR UPDATE` dos métodos `findByIdForUpdate` dura só enquanto a transação está aberta. Fora de um `run`, ele solta a linha assim que a consulta termina, sem erro nenhum. Por isso, nos quatro casos de uso que travam uma linha, a leitura com a trava, as validações e a gravação ficam no mesmo `run`:
 
 - o `RegisterBalanceAdjustmentUseCase` grava só `balance_adjustments`, e usa a porta apenas pela trava;
 - o `RegisterInvoicePaymentUseCase` grava só `invoice_payments`, e também a usa apenas pela trava, na _Fatura_;
-- o `RegisterRefundUseCase` a usa pelos dois motivos. Além da trava, na _Conta_ de cartão sem _Fatura_ no período da **data** ele grava a _Fatura_ em `invoices` e o _Estorno_ em `refunds`, e as duas gravações precisam ser atômicas.
+- o `RegisterRefundUseCase` a usa pelos dois motivos. Além da trava, na _Conta_ de cartão sem _Fatura_ no período da **data** ele grava a _Fatura_ em `invoices` e o _Estorno_ em `refunds`, e as duas gravações precisam ser atômicas;
+- o `EndAccountRecurrencesUseCase` também a usa pelos dois motivos: trava a _Conta_ e grava `recurrences` e `transactions`.
 
 O caso de uso com uma gravação só, numa tabela só, e sem trava não precisa da porta.
 
@@ -63,10 +64,11 @@ Por baixo, o `DrizzleUnitOfWork` usa o `TransactionHost` do `@nestjs-cls/transac
 
 O `InMemoryUnitOfWork` só executa o trabalho e não desfaz nada. Os unitários provam a regra de negócio; que `left` e exceção desfazem as escritas, só o e2e contra o Postgres prova (`test/e2e/infra/database/drizzle/drizzle-unit-of-work.e2e-spec.ts`).
 
-Atomicidade não é isolamento: o `run` sozinho não impede que duas operações simultâneas leiam o mesmo saldo e decidam por ele. Três casos de uso travam uma linha por isso:
+Atomicidade não é isolamento: o `run` sozinho não impede que duas operações simultâneas leiam o mesmo saldo e decidam por ele. Quatro casos de uso travam uma linha por isso:
 
 - o registro de _Estorno_ trava a _Transação_ estornada, e dois _Estornos_ simultâneos não passam, juntos, do valor dela (RN-0098);
 - o registro do **pagamento** trava a _Fatura_, e a alteração dos dias da _Conta_ de cartão, que apaga as _Faturas_ futuras, espera por ele antes de ler os **pagamentos** (ADR-0017);
+- o encerramento das repetições trava a _Conta_, e a criação simultânea de uma repetição nela confirma antes, e é encerrada, ou espera e fica depois da operação (RN-0110);
 - o registro de **ajuste de saldo** trava a _Conta_, e dois ajustes simultâneos não gravam a mesma diferença (RN-0132). A criação de uma _Transação_ na mesma _Conta_ e a edição que leva uma _Transação_ para ela também esperam, assim como o registro do **pagamento** de _Fatura_ debitado nela e a edição que leva um **pagamento** para ela, porque a chave estrangeira pede uma trava na linha da _Conta_. A alteração do **saldo inicial** espera porque atualiza essa linha.
 
 As outras operações que mudam o saldo não esperam por essa trava: a edição que mantém a _Transação_ na _Conta_ ou a tira dela, a efetivação, a reversão e a exclusão de _Transações_, o registro de _Estorno_, a edição que mantém o **pagamento** de _Fatura_ na _Conta_ ou o tira dela, a exclusão do **pagamento**, e a alteração e a exclusão do próprio ajuste. Se uma delas confirma entre a leitura do saldo e a gravação do ajuste, a diferença gravada pode não a considerar, e o saldo final fica diferente do informado.
