@@ -34,6 +34,12 @@ export class DrizzleAccountsRepository extends AccountsRepository {
     return record ? DrizzleAccountMapper.toDomain(record) : null
   }
 
+  async findByIdForNoKeyUpdate(id: string): Promise<Account | null> {
+    const [record] = await this.txHost.tx.select().from(accounts).where(eq(accounts.id, id)).for('no key update')
+
+    return record ? DrizzleAccountMapper.toDomain(record) : null
+  }
+
   async findByOwnerIdAndName(ownerId: string, name: string): Promise<Account | null> {
     const [record] = await this.txHost.tx
       .select()

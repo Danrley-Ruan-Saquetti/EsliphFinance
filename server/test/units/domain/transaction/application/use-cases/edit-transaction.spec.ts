@@ -6,6 +6,7 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
+import { ArchivedAccountError } from '@domain/account/application/use-cases/errors/archived-account-error'
 import { ArchivedDebitCardError } from '@domain/account/application/use-cases/errors/archived-debit-card-error'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
@@ -254,6 +255,53 @@ describe('Editar transação', () => {
       expect(result.value).toBeInstanceOf(IncompatibleCategoryNatureError)
     }
     expect(storedTransaction().categoryId?.toString()).toBe('expense-category')
+  })
+
+  it('deve recusar a troca para uma conta arquivada, sem alterar a transação (RN-0188)', async () => {
+    accountsRepository.items[1].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request({ accountId: 'account-2' }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedAccountError)
+    }
+
+    expect(storedTransaction().accountId.toString()).toBe('account-1')
+  })
+
+  it('deve alterar os demais dados da transação da conta arquivada, também quando ela é informada de novo (RN-0188)', async () => {
+    accountsRepository.items[0].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request({ accountId: 'account-1', description: 'Jantar' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(storedTransaction().description).toBe('Jantar')
+  })
+
+  it.each([
+    ['de origem', { accountId: 'archived-account' }],
+    ['de destino', { destinationAccountId: 'archived-account' }],
+  ])('deve recusar a troca da conta %s da "Transferência" por uma arquivada (RN-0188)', async (_, override) => {
+    await accountsRepository.create(makeAccount({ ownerId, name: 'Antiga', archivedAt: ARCHIVED_AT }, new UniqueEntityID('archived-account')))
+    await addTransfer()
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', ...override }))
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedAccountError)
+    }
+  })
+
+  it('deve inverter as contas da "Transferência" que já usa uma arquivada (RN-0188)', async () => {
+    accountsRepository.items[1].archive(ARCHIVED_AT)
+
+    await addTransfer()
+
+    const result = await sut.execute(request({ transactionId: 'transfer-1', accountId: 'account-2', destinationAccountId: 'account-1' }))
+
+    expect(result.isRight()).toBe(true)
   })
 
   it('deve recusar a troca para uma categoria arquivada, sem alterar a transação (RN-0188)', async () => {

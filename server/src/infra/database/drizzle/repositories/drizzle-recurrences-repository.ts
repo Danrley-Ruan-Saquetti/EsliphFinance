@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common'
 import { TransactionHost } from '@nestjs-cls/transactional'
-import { and, asc, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lte, or, SQL } from 'drizzle-orm'
 
 import { RecurrencesRepository, StandardRecurrencesFilter } from '@domain/transaction/application/repositories/recurrences-repository'
 import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleRecurrenceMapper } from '@infra/database/drizzle/mappers/drizzle-recurrence-mapper'
 import { recurrences, recurrenceTags } from '@infra/database/drizzle/schemas'
+
+function involvesAccount(accountId: string): SQL | undefined {
+  return or(eq(recurrences.accountId, accountId), eq(recurrences.destinationAccountId, accountId))
+}
 
 @Injectable()
 export class DrizzleRecurrencesRepository extends RecurrencesRepository {
@@ -34,12 +38,20 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
           eq(recurrences.type, 'standard'),
           lte(recurrences.startDate, to.toString()),
           from === undefined ? undefined : or(isNull(recurrences.endDate), gte(recurrences.endDate, from.toString())),
-          accountId === undefined ? undefined : or(eq(recurrences.accountId, accountId), eq(recurrences.destinationAccountId, accountId)),
+          accountId === undefined ? undefined : involvesAccount(accountId),
         ),
       )
-    const tagIdsByRecurrenceId = await this.findTagIdsByRecurrenceIds(records.map(record => record.id))
 
-    return records.map(record => DrizzleRecurrenceMapper.toDomain(record, tagIdsByRecurrenceId.get(record.id)))
+    return this.toDomainWithTags(records)
+  }
+
+  async findManyStandardByAccountId(accountId: string): Promise<Recurrence[]> {
+    const records = await this.txHost.tx
+      .select()
+      .from(recurrences)
+      .where(and(eq(recurrences.type, 'standard'), involvesAccount(accountId)))
+
+    return this.toDomainWithTags(records)
   }
 
   async existsByDebitCardId(debitCardId: string): Promise<boolean> {
@@ -50,6 +62,12 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
 
   async removeTagFromAll(tagId: string): Promise<void> {
     await this.txHost.tx.delete(recurrenceTags).where(eq(recurrenceTags.tagId, tagId))
+  }
+
+  private async toDomainWithTags(records: (typeof recurrences.$inferSelect)[]): Promise<Recurrence[]> {
+    const tagIdsByRecurrenceId = await this.findTagIdsByRecurrenceIds(records.map(record => record.id))
+
+    return records.map(record => DrizzleRecurrenceMapper.toDomain(record, tagIdsByRecurrenceId.get(record.id)))
   }
 
   private async findTagIdsByRecurrenceIds(recurrenceIds: string[]): Promise<Map<string, string[]>> {

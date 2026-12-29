@@ -390,7 +390,7 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 **Contexto**: A RN-0094 leva o **saldo devedor** da _Fatura_ vencida para a _Fatura_ seguinte. A _Fatura_ só é gravada quando um lançamento cai no seu período (ADR-0013), então o período seguinte pode não ter nenhuma. O _Usuário_ que deixa de usar o cartão com uma _Fatura_ vencida em aberto não tem _Fatura_ que receba a dívida; se a próxima compra vier três meses depois, a dívida aparece só na _Fatura_ dela. Nenhuma regra diz se o **saldo anterior** basta para existir uma _Fatura_. A DA-0020 é a pergunta vizinha: o período em que só cai uma ocorrência não persistida também não tem _Fatura_, então essa ocorrência não entra em nenhum **saldo anterior** até a _Fatura_ existir.
 
-**Impacto**: RN-0023, RN-0053, RN-0054, RN-0094, RN-0208. O **limite disponível** soma a _Fatura_ "Aberta", as fechadas ainda não vencidas e as parcelas futuras, e não as vencidas: sem uma _Fatura_ que receba a dívida, ela deixa de reduzir o limite.
+**Impacto**: RN-0023, RN-0053, RN-0054, RN-0094, RN-0108, RN-0208. O **limite disponível** soma a _Fatura_ "Aberta", as fechadas ainda não vencidas e as parcelas futuras, e não as vencidas: sem uma _Fatura_ que receba a dívida, ela deixa de reduzir o limite, e a RN-0108 deixa arquivar a _Conta_ de cartão com essa dívida em aberto.
 
 **Alternativas**:
 
@@ -505,3 +505,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. A _Meta_ não é escolhida por nome em nenhum lançamento, e a **conta vinculada**, que é exclusiva (RN-0126), já distingue duas _Metas_ de mesmo nome.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, a API segue a alternativa 1, de forma provisória.
+
+## DA-0030 — Operações na Conta arquivada além de criar e mover Transação
+
+- **status:** open
+
+**Contexto**: A RN-0188 impede criar uma _Transação_ na _Conta_ arquivada ou alterá-la para passar a usá-la, e permite alterar os demais dados das que já a usam. Nenhuma regra trata das outras operações que alcançam essa _Conta_: o **pagamento** de _Fatura_ debitado nela, o **ajuste de saldo**, o _Estorno_, a reversão para "Prevista", a exclusão de _Transações_, a alteração do **valor** delas, a do **saldo inicial** ou do **limite**, e o vínculo de um _Cartão de Débito_. A RN-0025 fala em "novos lançamentos", sem dizer se o **pagamento** é um deles. Cada uma dessas operações pode deixar a _Conta_ arquivada com o que o arquivamento exige que ela não tenha: **saldo** diferente de zero (RN-0107), **limite disponível** diferente do **limite** (RN-0108) ou _Transação_ "Prevista" (RN-0109). Uma _Conta_ arquivada com **saldo** zero que paga uma _Fatura_ de R$ 200,00 fica com R$ 200,00 negativos.
+
+**Impacto**: RN-0025, RN-0057, RN-0077, RN-0087, RN-0107, RN-0108, RN-0109, RN-0132, RN-0188. O **saldo consolidado** só soma as _Contas_ não arquivadas (RN-0077), então esse valor negativo não aparece nele.
+
+**Alternativas**:
+
+1. Recusar toda operação que altere o **saldo**, o **limite disponível** ou a **situação** de _Transação_ da _Conta_ arquivada; o _Usuário_ a desarquiva antes.
+2. Recusar só as operações novas, que são o **pagamento**, o **ajuste de saldo**, o _Estorno_ e o vínculo de _Cartão de Débito_, e aceitar as correções do histórico.
+3. Aceitar todas: as condições valem só no momento de arquivar.
+
+**Recomendação do analista**: Alternativa 2. Ela estende às demais operações o que a RN-0188 já faz com a _Transação_: o uso novo é recusado, e o histórico continua corrigível. A alternativa 1 mantém as condições sempre verdadeiras, mas contraria a permissão que a RN-0188 dá para alterar o **valor** de uma _Transação_ que já usa a _Conta_. A 3 deixa dinheiro fora do **saldo consolidado** sem o _Usuário_ perceber.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 3, de forma provisória: só a criação de _Transação_ na _Conta_ arquivada e a alteração para passar a usá-la são recusadas (RN-0188).

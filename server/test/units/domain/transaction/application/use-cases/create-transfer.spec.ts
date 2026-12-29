@@ -6,6 +6,7 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
+import { ArchivedAccountError } from '@domain/account/application/use-cases/errors/archived-account-error'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { CreateTransferRequest, CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { RecurrenceStartOutsideFrequencyError } from '@domain/transaction/application/use-cases/errors/recurrence-start-outside-frequency-error'
@@ -97,6 +98,22 @@ describe('Criar transferência', () => {
     expect(transactionsRepository.items[0].debitCardId).toBeNull()
     expect(transactionsRepository.items[0].amount.amountInCents).toBe(30000)
     expect(transactionsRepository.items[0].description).toBe('Reserva')
+  })
+
+  it.each([
+    ['origem', 0],
+    ['destino', 1],
+  ])('deve recusar a conta arquivada na %s, sem criar a transferência (RN-0188)', async (_, index) => {
+    accountsRepository.items[index].archive(new Date('2026-12-01T12:00:00Z'))
+
+    const result = await sut.execute(request())
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedAccountError)
+    }
+
+    expect(transactionsRepository.items).toHaveLength(0)
   })
 
   it('deve criar a transferência sem descrição (RN-0040)', async () => {

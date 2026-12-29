@@ -6,6 +6,7 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { TimeZone } from '@core/value-objects/time-zone'
+import { ArchivedAccountError } from '@domain/account/application/use-cases/errors/archived-account-error'
 import { ArchivedDebitCardError } from '@domain/account/application/use-cases/errors/archived-debit-card-error'
 import { IncompatibleAccountGroupTypeError } from '@domain/account/application/use-cases/errors/incompatible-account-group-type-error'
 import { ArchivedCategoryError } from '@domain/category/application/use-cases/errors/archived-category-error'
@@ -227,6 +228,28 @@ describe('Criar transação', () => {
       expect(result.value).toBeInstanceOf(ResourceNotFoundError)
     }
     expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  it('deve recusar a conta arquivada, sem criar a transação (RN-0188)', async () => {
+    accountsRepository.items[0].archive(ARCHIVED_AT)
+
+    const result = await sut.execute(request())
+
+    expect(result.isLeft()).toBe(true)
+    if (result.isLeft()) {
+      expect(result.value).toBeInstanceOf(ArchivedAccountError)
+    }
+
+    expect(transactionsRepository.items).toHaveLength(0)
+  })
+
+  it('deve criar a transação na conta desarquivada (RN-0106)', async () => {
+    accountsRepository.items[0].archive(ARCHIVED_AT)
+    accountsRepository.items[0].unarchive()
+
+    const result = await sut.execute(request())
+
+    expect(result.isRight()).toBe(true)
   })
 
   it('deve recusar a categoria arquivada, sem criar a transação (RN-0188)', async () => {

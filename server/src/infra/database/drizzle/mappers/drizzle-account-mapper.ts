@@ -17,6 +17,7 @@ export class DrizzleAccountMapper {
         color: record.color,
         initialBalance: record.initialBalance === null ? null : Money.fromCents(record.initialBalance),
         creditCardTerms: DrizzleAccountMapper.toCreditCardTerms(record),
+        archivedAt: record.archivedAt ?? undefined,
         createdAt: record.createdAt,
       },
       new UniqueEntityID(record.id),
@@ -37,6 +38,7 @@ export class DrizzleAccountMapper {
       creditLimit: creditCardTerms?.limit.amountInCents ?? null,
       closingDay: creditCardTerms?.closingDay ?? null,
       dueDay: creditCardTerms?.dueDay ?? null,
+      archivedAt: account.archivedAt ?? null,
       createdAt: account.createdAt,
     }
   }

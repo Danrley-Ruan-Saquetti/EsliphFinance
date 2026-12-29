@@ -17,6 +17,7 @@ export class AccountPresenter {
         closingDay: creditCardTerms.closingDay,
         dueDay: creditCardTerms.dueDay,
       },
+      archivedAt: account.archivedAt?.toISOString() ?? null,
       createdAt: account.createdAt.toISOString(),
     }
   }

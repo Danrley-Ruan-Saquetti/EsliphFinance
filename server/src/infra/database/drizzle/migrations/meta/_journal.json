@@ -155,6 +155,13 @@
       "when": 1798503677188,
       "tag": "0021_create_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798561142751,
+      "tag": "0022_add_archived_at_to_accounts",
+      "breakpoints": true
     }
   ]
 }
