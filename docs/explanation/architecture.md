@@ -45,13 +45,14 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - o contexto de transações, com a criação, a consulta, a listagem, a edição, a exclusão, a efetivação e a reversão de _Transações_ de "Receita", "Despesa" e "Transferência", com as suas _Tags_, o parcelamento e a _Repetição_ "Padrão", cujas _Ocorrências_ são calculadas na listagem, no saldo projetado e na _Fatura_, em `/transactions`, a edição com escopo na série, também em `/recurrences/:recurrenceId/occurrences/:occurrenceDate`, o registro de _Estornos_ em `/transactions/:transactionId/refunds`, o **ajuste de saldo** (registro, edição e exclusão) em `/balance-adjustments`, e o saldo da _Conta_ em `/accounts/:accountId/balance`. Ver [Transações](domains/transaction.md).
 - o contexto de faturas, com o período e o vencimento da _Fatura_, a atribuição do lançamento em _Conta_ de cartão e a consulta em `/invoices`, com o saldo anterior, o valor total, o saldo devedor e a situação, o **pagamento** em `/invoices/:invoiceId/payments` e `/invoice-payments`, e o **limite disponível** do cartão em `/accounts/:accountId/available-limit`. Ver [Faturas](domains/invoice.md).
 - o contexto de metas, com o cadastro, a consulta, a listagem, a edição e a exclusão da _Meta_ e o progresso dela pelo saldo da conta vinculada, em `/goals`. Ver [Metas](domains/goal.md).
+- o contexto de orçamentos, com o cadastro, a consulta, a listagem por mês, a edição, a alteração do **valor limite**, geral ou de um mês, e a exclusão do _Orçamento_ de uma _Categoria_, em `/budgets`. Ver [Orçamentos](domains/budget.md).
 - o contexto do painel, com o saldo consolidado em `/dashboard/consolidated-balance` e os totais de receitas e despesas do mês em `/dashboard/monthly-totals`. Ver [Painel](domains/dashboard.md).
 
-Os outros contextos (orçamentos, lançamentos favoritos…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
+Os outros contextos (lançamentos favoritos…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
 
 | Ainda não existe | Consequência |
 | ---------------- | ------------ |
-| Contextos de domínio além de usuários, contas, categorias, tags, transações, faturas, metas e painel | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `debit_cards`, `categories`, `tags`, `transactions`, `transaction_tags`, `recurrences`, `recurrence_tags`, `recurrence_saved_dates`, `refunds`, `balance_adjustments`, `invoices`, `invoice_payments` e `goals` |
+| Contextos de domínio além de usuários, contas, categorias, tags, transações, faturas, metas, orçamentos e painel | Só existem as tabelas `users`, `refresh_tokens`, `account_groups`, `accounts`, `debit_cards`, `categories`, `tags`, `transactions`, `transaction_tags`, `recurrences`, `recurrence_tags`, `recurrence_saved_dates`, `refunds`, `balance_adjustments`, `invoices`, `invoice_payments`, `goals`, `budgets` e `budget_limits` |
 | Despacho de eventos de domínio | `AggregateRoot` acumula eventos e nada os consome (TDR-0001) |
 | Log de acesso | Só o erro 5xx é logado (TDR-0003) |
 | Cache, fila, job agendado | As notificações previstas nos requisitos ainda não têm onde rodar |

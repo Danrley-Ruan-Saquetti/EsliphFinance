@@ -215,7 +215,7 @@ describe('RecurrenceController (e2e)', () => {
       expect(response.body.code).toBe('RESOURCE_NOT_FOUND')
     })
 
-    it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate responde 422 para a data nova na série (DA-0035)', async () => {
+    it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate responde 422 para a data nova na série (DA-0040)', async () => {
       const response = await patchOccurrence('2026-02-28', { date: '2026-02-20', scope: 'all' })
 
       expect(response.statusCode).toBe(422)

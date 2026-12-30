@@ -207,7 +207,7 @@ describe('Editar ocorrência', () => {
     ])
   })
 
-  it.each([RecurrenceEditScope.ThisAndFuture, RecurrenceEditScope.All])('deve recusar a data no escopo "%s", de forma provisória (DA-0035)', async scope => {
+  it.each([RecurrenceEditScope.ThisAndFuture, RecurrenceEditScope.All])('deve recusar a data no escopo "%s", de forma provisória (DA-0040)', async scope => {
     const result = await sut.execute(request({ scope, date: LocalDate.parse('2027-02-15') }))
 
     expect(result.isLeft()).toBe(true)

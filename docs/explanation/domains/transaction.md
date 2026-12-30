@@ -283,7 +283,7 @@ A _Transação_ gravada é editada em `PATCH /transactions/:transactionId`. A _O
 
 **A _Ocorrência_ editada sozinha é gravada** (RN-0063), "Prevista", com a data original em `occurrenceDate`. `saveOccurrence` grava a _Transação_, abre a _Fatura_ da **data** na _Conta_ de cartão (RN-0053) e anota a data na série, que deixa de calculá-la. A anotação não sai com a _Transação_: excluir a _Ocorrência_ gravada não a traz de volta.
 
-**A edição individual é uma exceção** (RN-0067). `isException` marca a _Transação_ de uma série editada com `only_this`, e as edições seguintes da série a pulam. A única que a altera é a que parte dela mesma, de forma provisória (DA-0036), e ela continua exceção. A efetivação não cria exceção.
+**A edição individual é uma exceção** (RN-0067). `isException` marca a _Transação_ de uma série editada com `only_this`, e as edições seguintes da série a pulam. A única que a altera é a que parte dela mesma, de forma provisória (DA-0041), e ela continua exceção. A efetivação não cria exceção.
 
 **"Esta e as futuras" divide a repetição "Padrão"** em dois trechos, cada um numa linha de `recurrences` com os seus dados (ADR-0019). O primeiro termina na última _Ocorrência_ que ainda tem, ou na data inicial quando não resta nenhuma, para não impedir o arquivamento da _Conta_ sem motivo (RN-0109). O segundo começa na data pedida (`effectiveFrom`), com a mesma data inicial: a série do dia 31 continua no dia 31 (RN-0200). Os trechos têm o mesmo `originId`, e "Todas" alcança todos eles. Partindo da _Transação_ marcada, ou da data em que um trecho já começa, não há divisão.
 
@@ -295,7 +295,7 @@ Tudo é validado antes da primeira gravação, na mesma `UnitOfWork`. Se um item
 | -------- | -------- |
 | `scope` fora dos três valores, ou `occurrenceDate` inexistente ou fora de `AAAA-MM-DD` | `422 VALIDATION_FAILED` |
 | `this_and_future` ou `all` numa _Transação_ que não se repete | `422 INCOMPATIBLE_TRANSACTION_FIELD` |
-| `date` com `this_and_future` ou `all` | `422 SERIES_DATE_CHANGE_NOT_ALLOWED`: recusa provisória, não regra (DA-0035) |
+| `date` com `this_and_future` ou `all` | `422 SERIES_DATE_CHANGE_NOT_ALLOWED`: recusa provisória, não regra (DA-0040) |
 | Repetição inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
 | Data que a série não gera, ou de _Ocorrência_ já gravada | `404`: a gravada é editada pelo id |
 

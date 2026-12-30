@@ -4,7 +4,7 @@ date: 2026-12-29
 scope: [server/src/domain/transaction, server/src/infra/database, server/src/infra/http]
 supersedes:
 superseded-by:
-related: [RN-0059, RN-0063, RN-0066, RN-0067, RN-0101, RN-0110, RN-0200, RN-0201, RN-0204, RNF-0008, DA-0035, DA-0036, ADR-0011, ADR-0015, ADR-0018]
+related: [RN-0059, RN-0063, RN-0066, RN-0067, RN-0101, RN-0110, RN-0200, RN-0201, RN-0204, RNF-0008, DA-0040, DA-0041, ADR-0011, ADR-0015, ADR-0018]
 revisit-when: A edição de uma série com muitos trechos ou com centenas de parcelas aparecer como lenta em uma medição, ou uma consulta precisar mostrar a série inteira como um registro só.
 ---
 

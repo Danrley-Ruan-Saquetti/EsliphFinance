@@ -1,5 +1,5 @@
 {
-  "id": "bb953fbe-f42c-49c3-be50-35ac823f5d83",
+  "id": "d775260e-e6ea-4499-a319-4e937d95ecde",
   "prevId": "49d822a6-b831-4b28-890c-5402e8d01d72",
   "version": "7",
   "dialect": "postgresql",
@@ -756,12 +756,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "origin_id": {
-          "name": "origin_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "type": {
           "name": "type",
           "type": "recurrence_type",
@@ -790,12 +784,6 @@
         },
         "end_date": {
           "name": "end_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "effective_from": {
-          "name": "effective_from",
           "type": "date",
           "primaryKey": false,
           "notNull": false
@@ -856,21 +844,6 @@
           "columns": [
             {
               "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "recurrences_origin_id_index": {
-          "name": "recurrences_origin_id_index",
-          "columns": [
-            {
-              "expression": "origin_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1031,53 +1004,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.recurrence_saved_dates": {
-      "name": "recurrence_saved_dates",
-      "schema": "",
-      "columns": {
-        "recurrence_id": {
-          "name": "recurrence_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "recurrence_saved_dates_recurrence_id_recurrences_id_fk": {
-          "name": "recurrence_saved_dates_recurrence_id_recurrences_id_fk",
-          "tableFrom": "recurrence_saved_dates",
-          "tableTo": "recurrences",
-          "columnsFrom": [
-            "recurrence_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "recurrence_saved_dates_recurrence_id_date_pk": {
-          "name": "recurrence_saved_dates_recurrence_id_date_pk",
-          "columns": [
-            "recurrence_id",
-            "date"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.transactions": {
       "name": "transactions",
       "schema": "",
@@ -1168,19 +1094,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
-        },
-        "occurrence_date": {
-          "name": "occurrence_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_exception": {
-          "name": "is_exception",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -1944,6 +1857,113 @@
           "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.budgets": {
+      "name": "budgets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_month": {
+          "name": "start_month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "limit_amount": {
+          "name": "limit_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "budgets_owner_id_index": {
+          "name": "budgets_owner_id_index",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "budgets_category_id_unique": {
+          "name": "budgets_category_id_unique",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "budgets_owner_id_users_id_fk": {
+          "name": "budgets_owner_id_users_id_fk",
+          "tableFrom": "budgets",
+          "tableTo": "users",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "budgets_category_id_categories_id_fk": {
+          "name": "budgets_category_id_categories_id_fk",
+          "tableFrom": "budgets",
+          "tableTo": "categories",
+          "columnsFrom": [
+            "category_id"
           ],
           "columnsTo": [
             "id"
