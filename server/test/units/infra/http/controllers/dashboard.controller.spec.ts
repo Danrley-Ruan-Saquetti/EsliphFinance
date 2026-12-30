@@ -6,6 +6,7 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { GetCategorySpendingUseCase } from '@domain/dashboard/application/use-cases/get-category-spending'
 import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
+import { GetMonthlyEvolutionUseCase } from '@domain/dashboard/application/use-cases/get-monthly-evolution'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
@@ -47,6 +48,7 @@ describe('DashboardController', () => {
         invoicePaymentsRepository: new InMemoryInvoicePaymentsRepository(new InMemoryInvoicesRepository()),
       }),
       new GetCategorySpendingUseCase(transactionsRepository, refundsRepository, recurrencesRepository, categoriesRepository, usersRepository, clock),
+      new GetMonthlyEvolutionUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
     )
 
     await usersRepository.create(makeUser({}, ownerId))
@@ -64,6 +66,19 @@ describe('DashboardController', () => {
 
     it('deve lançar o erro do caso de uso quando o usuário não existe', async () => {
       await expect(sut.monthlyTotals({}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('monthlyEvolution', () => {
+    it('deve responder os seis meses do usuário do token (RN-0010, RN-0144, RN-0210)', async () => {
+      const response = await sut.monthlyEvolution({ id: 'owner-a' })
+
+      expect(response.monthlyEvolution.map(({ month }) => month)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'])
+      expect(response.monthlyEvolution[4]).toMatchObject({ expenses: { settled: { amountInCents: 4590 } } })
+    })
+
+    it('deve lançar o erro do caso de uso quando o usuário não existe', async () => {
+      await expect(sut.monthlyEvolution({ id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 

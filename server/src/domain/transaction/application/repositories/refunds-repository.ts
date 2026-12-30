@@ -7,6 +7,11 @@ export interface CategoryRefundTotal {
   refunded: Money
 }
 
+export interface MonthlyRefundTotal {
+  month: LocalDate
+  refunded: Money
+}
+
 export abstract class RefundsRepository {
   abstract create(refund: Refund): Promise<void>
   abstract deleteManyByTransactionId(transactionId: string): Promise<void>
@@ -15,5 +20,6 @@ export abstract class RefundsRepository {
   abstract sumAmountsByTransactionId(transactionId: string): Promise<Money>
   abstract sumAmountsByAccountIds(accountIds: string[]): Promise<Money>
   abstract sumAmountsByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<Money>
+  abstract sumAmountsPerMonthByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<MonthlyRefundTotal[]>
   abstract sumAmountsPerCategoryByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryRefundTotal[]>
 }
