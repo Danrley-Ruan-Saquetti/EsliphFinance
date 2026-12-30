@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { LocalDate } from '@core/value-objects/local-date'
 import { DeleteOccurrenceUseCase } from '@domain/transaction/application/use-cases/delete-occurrence'
 import { EditOccurrenceUseCase } from '@domain/transaction/application/use-cases/edit-occurrence'
+import { SettleOccurrenceUseCase } from '@domain/transaction/application/use-cases/settle-occurrence'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
@@ -13,6 +14,8 @@ import type { DeleteTransactionQuery } from '@infra/http/schemas/delete-transact
 import { editTransactionBodySchema } from '@infra/http/schemas/edit-transaction-schema'
 import type { EditTransactionBody } from '@infra/http/schemas/edit-transaction-schema'
 import { localDateSchema } from '@infra/http/schemas/local-date-schema'
+import { settleTransactionBodySchema } from '@infra/http/schemas/settle-transaction-schema'
+import type { SettleTransactionBody } from '@infra/http/schemas/settle-transaction-schema'
 
 const recurrenceIdParamSchema = z.uuid('A repetição deve ser um identificador válido')
 
@@ -20,6 +23,7 @@ const recurrenceIdParamSchema = z.uuid('A repetição deve ser um identificador 
 export class RecurrenceController {
   constructor(
     private readonly editOccurrence: EditOccurrenceUseCase,
+    private readonly settleOccurrence: SettleOccurrenceUseCase,
     private readonly deleteOccurrence: DeleteOccurrenceUseCase,
   ) {}
 
@@ -37,6 +41,22 @@ export class RecurrenceController {
     }
 
     return { transaction: TransactionPresenter.listEntryToHTTP(result.value) }
+  }
+
+  @Patch('/:recurrenceId/occurrences/:occurrenceDate/settle')
+  async settle(
+    @Param('recurrenceId', new ZodValidationPipe(recurrenceIdParamSchema)) recurrenceId: string,
+    @Param('occurrenceDate', new ZodValidationPipe(localDateSchema)) occurrenceDate: LocalDate,
+    @Body(new ZodValidationPipe(settleTransactionBodySchema)) body: SettleTransactionBody,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    const result = await this.settleOccurrence.execute({ ...body, recurrenceId, occurrenceDate, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { transaction: TransactionPresenter.toHTTP(result.value.transaction) }
   }
 
   @Delete('/:recurrenceId/occurrences/:occurrenceDate')

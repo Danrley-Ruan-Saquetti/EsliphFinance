@@ -143,7 +143,7 @@ A criação e a _Transferência_ aceitam `recurrence: { type: "standard", freque
 | `endDate` anterior à `date` | `422 INVARIANT_VIOLATION` |
 | `date` que não é um dia da frequência | `422 RECURRENCE_START_OUTSIDE_FREQUENCY`: recusa provisória, não regra (DA-0014) |
 
-A criação grava só a _Transação_ marcada, com o `recurrenceId` da série. As _Ocorrências_ seguintes são calculadas na leitura e nunca gravadas por ela: a _Ocorrência_ é gravada quando é [editada sozinha](#escopo-na-série) (RN-0063). `Recurrence.listOccurrences` devolve cada uma como uma `Transaction` em memória, "Prevista" também quando a data já passou (RN-0204), com a _Conta_, a categoria, o cartão de débito, o **valor**, a **descrição** e as _Tags_ que a série guarda. Na _Conta_ de cartão, só a _Fatura_ da _Transação_ marcada é aberta.
+A criação grava só a _Transação_ marcada, com o `recurrenceId` da série. As _Ocorrências_ seguintes são calculadas na leitura e nunca gravadas por ela: a _Ocorrência_ é gravada quando é [editada sozinha](#escopo-na-série) ou [efetivada](#efetivação-da-ocorrência-calculada) (RN-0063). `Recurrence.listOccurrences` devolve cada uma como uma `Transaction` em memória, "Prevista" também quando a data já passou (RN-0204), com a _Conta_, a categoria, o cartão de débito, o **valor**, a **descrição** e as _Tags_ que a série guarda. Na _Conta_ de cartão, só a _Fatura_ da _Transação_ marcada é aberta.
 
 A série tem a sua própria cópia desses dados. Efetivar a _Transação_ marcada alcança só ela, e as _Ocorrências_ continuam. A edição e a [exclusão](#exclusão-com-escopo) fazem o mesmo, a não ser que peçam outro [escopo](#escopo-na-série). O porquê está no ADR-0018.
 
@@ -319,6 +319,18 @@ A efetivação aceita, opcionalmente, `date`: a data em que a transação de fat
 
 A RN-0131 vale para a data que a transação terá depois da efetivação: a informada, ou a atual quando nenhuma vem. Por isso a "Prevista" com data futura só é efetivada quando a requisição traz uma data de hoje ou anterior. A data atual é a do fuso do _Usuário_ (RN-0129), e a conferência da situação vem antes da leitura do _Usuário_, então efetivar a transação já `settled` responde `409` sem consultá-lo.
 
+As duas leem a _Transação_ com trava e gravam na mesma `UnitOfWork`: o `save` regrava a linha inteira, e sem a trava ele desfaria a edição simultânea da série. Ver [Persistência](../persistence.md).
+
+### Efetivação da ocorrência calculada
+
+`PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate/settle` efetiva a _Ocorrência_ que ainda não foi gravada, com o mesmo corpo e a mesma resposta da efetivação da _Transação_. O `SettleOccurrenceUseCase` a grava já como `settled`, por `saveOccurrence` (RN-0063). A regra da data é a mesma, em `settleOnDate`: a _Ocorrência_ de data futura só é efetivada com uma `date` de hoje ou anterior (RN-0131).
+
+A `date` vale só para essa _Ocorrência_ (RN-0088). A data original fica em `occurrenceDate`, é ela que a série deixa de calcular, e as outras datas não mudam. Efetivar não cria uma [exceção](#escopo-na-série).
+
+A data que a série não gera, já [excluída](#exclusão-com-escopo), e a _Ocorrência_ já gravada respondem `404`. A gravada é efetivada pelo id, e é nessa rota que a já `settled` responde `409` (RN-0086).
+
+### Reversão
+
 A reversão não mexe na data: a transação volta a `planned` com a data que tinha, inclusive a passada. Ela não é desfeita por nada automático: a efetivação automática do cartão (RN-0187) ainda não existe, e o que fazer com a "Prevista" do cartão cuja data já passou está em aberto na DA-0010.
 
 O conflito de situação responde `409`, e não `422`, porque o pedido é válido e só colide com o estado atual do registro: repetir a efetivação que já aconteceu é o caso típico.
@@ -463,7 +475,6 @@ A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` 
 
 ## O que ainda não existe
 
-- A efetivação da _Ocorrência_ calculada, que a grava (RN-0063). Por enquanto ela precisa ser editada com "Somente esta" antes de ser efetivada.
 - Os **anexos** (RN-0051).
 - A antecipação de parcelas (RN-0068).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.

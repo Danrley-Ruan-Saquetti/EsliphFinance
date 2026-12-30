@@ -9,7 +9,9 @@ import { SeriesRemover } from '@domain/transaction/application/services/series-r
 import { TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
 import { DeleteOccurrenceUseCase } from '@domain/transaction/application/use-cases/delete-occurrence'
 import { EditOccurrenceUseCase } from '@domain/transaction/application/use-cases/edit-occurrence'
+import { SettleOccurrenceUseCase } from '@domain/transaction/application/use-cases/settle-occurrence'
 import { RecurrenceEditScope } from '@domain/transaction/enterprise/entities/recurrence-edit-scope'
+import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryDebitCardsRepository } from '@infra/database/in-memory/in-memory-debit-cards-repository'
@@ -22,6 +24,7 @@ import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { RecurrenceController } from '@infra/http/controllers/recurrence.controller'
 import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
+import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
 
 const JANUARY_10 = LocalDate.parse('2027-01-10')
@@ -34,6 +37,8 @@ describe('RecurrenceController', () => {
   beforeEach(async () => {
     const accountsRepository = new InMemoryAccountsRepository()
     const invoicesRepository = new InMemoryInvoicesRepository()
+    const usersRepository = new InMemoryUsersRepository()
+    const clock = new FakeClock(new Date('2027-01-17T15:00:00Z'))
 
     transactionsRepository = new InMemoryTransactionsRepository()
     recurrencesRepository = new InMemoryRecurrencesRepository()
@@ -44,26 +49,31 @@ describe('RecurrenceController', () => {
       accountsRepository,
       new InMemoryCategoriesRepository(),
       new InMemoryDebitCardsRepository(),
-      new InMemoryUsersRepository(),
-      new FakeClock(new Date('2026-12-17T15:00:00Z')),
+      usersRepository,
+      clock,
       invoicesRepository,
       refundsRepository,
       new InMemoryTagsRepository(),
     )
 
+    const repositories = { transactionsRepository, recurrencesRepository, accountsRepository, invoicesRepository }
+
     sut = new RecurrenceController(
       new EditOccurrenceUseCase(
-        { transactionsRepository, recurrencesRepository, accountsRepository, invoicesRepository },
+        repositories,
         transactionEditor,
         new SeriesEditor(transactionsRepository, recurrencesRepository, accountsRepository, transactionEditor),
         unitOfWork,
       ),
+      new SettleOccurrenceUseCase(repositories, usersRepository, clock, new InMemoryUnitOfWork()),
       new DeleteOccurrenceUseCase(
         { recurrencesRepository, accountsRepository },
         new SeriesRemover(transactionsRepository, recurrencesRepository, refundsRepository, accountsRepository),
         unitOfWork,
       ),
     )
+
+    await usersRepository.create(makeUser({}, new UniqueEntityID('owner-a')))
 
     await recurrencesRepository.create(
       makeStandardRecurrence({ ownerId: new UniqueEntityID('owner-a'), startDate: LocalDate.parse('2026-12-10') }, new UniqueEntityID('recurrence-1')),
@@ -92,6 +102,22 @@ describe('RecurrenceController', () => {
 
     it('deve lançar o erro do caso de uso quando a repetição é de outro usuário (RN-0011)', async () => {
       await expect(sut.edit('recurrence-1', JANUARY_10, {}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('settle', () => {
+    it('deve responder a ocorrência gravada como "Efetivada", com o id dela (RN-0063, RN-0088)', async () => {
+      const response = await sut.settle('recurrence-1', JANUARY_10, { date: LocalDate.parse('2027-01-12') }, { id: 'owner-a' })
+
+      expect(response.transaction).toMatchObject({
+        id: transactionsRepository.items[0].id.toString(),
+        status: TransactionStatus.Settled,
+        date: '2027-01-12',
+      })
+    })
+
+    it('deve lançar o erro do caso de uso quando a repetição é de outro usuário (RN-0011)', async () => {
+      await expect(sut.settle('recurrence-1', JANUARY_10, {}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 

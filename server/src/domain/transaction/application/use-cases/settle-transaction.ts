@@ -8,8 +8,8 @@ import { AccountsRepository } from '@domain/account/application/repositories/acc
 import { InvoicesRepository } from '@domain/invoice/application/repositories/invoices-repository'
 import { openInvoiceForEntry } from '@domain/invoice/application/use-cases/open-invoice-for-entry'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
-import { SettledTransactionWithFutureDateError } from '@domain/transaction/application/use-cases/errors/settled-transaction-with-future-date-error'
 import { TransactionStatusConflictError } from '@domain/transaction/application/use-cases/errors/transaction-status-conflict-error'
+import { settleOnDate, SettleOnDateError } from '@domain/transaction/application/use-cases/settle-on-date'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
@@ -20,9 +20,7 @@ export interface SettleTransactionRequest {
   date?: LocalDate
 }
 
-type SettleTransactionError = ResourceNotFoundError | TransactionStatusConflictError | SettledTransactionWithFutureDateError
-
-export type SettleTransactionResponse = Either<SettleTransactionError, { transaction: Transaction }>
+export type SettleTransactionResponse = Either<SettleOnDateError | TransactionStatusConflictError, { transaction: Transaction }>
 
 export class SettleTransactionUseCase implements UseCase<SettleTransactionRequest, SettleTransactionResponse> {
   constructor(
@@ -34,32 +32,24 @@ export class SettleTransactionUseCase implements UseCase<SettleTransactionReques
     private readonly invoicesRepository: InvoicesRepository,
   ) {}
 
-  async execute({ transactionId, ownerId, date }: SettleTransactionRequest): Promise<SettleTransactionResponse> {
-    const transaction = await this.transactionsRepository.findById(transactionId)
-
-    if (!transaction || !transaction.isOwnedBy(ownerId)) {
-      return left(new ResourceNotFoundError('Transação não encontrada'))
-    }
-
-    if (transaction.status === TransactionStatus.Settled) {
-      return left(new TransactionStatusConflictError('A transação já está efetivada'))
-    }
-
-    const user = await this.usersRepository.findById(ownerId)
-
-    if (!user || user.isDeleted()) {
-      return left(new ResourceNotFoundError('Usuário não encontrado'))
-    }
-
-    const settledOn = date ?? transaction.date
-
-    if (settledOn.isAfter(this.clock.today(user.timeZone))) {
-      return left(new SettledTransactionWithFutureDateError())
-    }
-
-    transaction.settle(settledOn)
-
+  execute({ transactionId, ownerId, date }: SettleTransactionRequest): Promise<SettleTransactionResponse> {
     return this.unitOfWork.run(async () => {
+      const transaction = await this.transactionsRepository.findByIdForUpdate(transactionId)
+
+      if (!transaction || !transaction.isOwnedBy(ownerId)) {
+        return left(new ResourceNotFoundError('Transação não encontrada'))
+      }
+
+      if (transaction.status === TransactionStatus.Settled) {
+        return left(new TransactionStatusConflictError('A transação já está efetivada'))
+      }
+
+      const error = await settleOnDate(this.usersRepository, this.clock, transaction, date)
+
+      if (error) {
+        return left(error)
+      }
+
       if (date !== undefined) {
         await openInvoiceForEntry(this.accountsRepository, this.invoicesRepository, transaction.accountId.toString(), date)
       }

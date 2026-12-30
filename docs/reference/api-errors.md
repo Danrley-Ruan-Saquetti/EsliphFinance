@@ -83,7 +83,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `TAG_NAME_ALREADY_IN_USE` | 409 | `TagNameAlreadyInUseError`, no `CreateTagUseCase` e no `EditTagUseCase` |
 | `TRANSACTION_STATUS_CONFLICT` | 409 | `TransactionStatusConflictError`, no `SettleTransactionUseCase`, no `RevertTransactionUseCase` (inclusive para a transação que tem estornos) e no `RegisterRefundUseCase`, para a despesa prevista |
 | `TRANSACTION_TYPE_CHANGE_NOT_ALLOWED` | 422 | `TransactionTypeChangeNotAllowedError`, no `EditTransactionUseCase`, de ou para transferência e na transação que tem estornos |
-| `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | 422 | `SettledTransactionWithFutureDateError`, no `EditTransactionUseCase` e no `SettleTransactionUseCase` |
+| `SETTLED_TRANSACTION_WITH_FUTURE_DATE` | 422 | `SettledTransactionWithFutureDateError`, no `EditTransactionUseCase`, no `SettleTransactionUseCase` e no `SettleOccurrenceUseCase` |
 | `INCOMPATIBLE_DEBIT_CARD` | 422 | `IncompatibleDebitCardError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase`, pelo cartão de débito numa "Receita" ou vinculado a outra conta |
 | `TRANSACTION_NOT_REFUNDABLE` | 422 | `TransactionNotRefundableError`, no `RegisterRefundUseCase`, para a transação que não é "Despesa" |
 | `RECURRENCE_START_OUTSIDE_FREQUENCY` | 422 | `RecurrenceStartOutsideFrequencyError`, no `CreateTransactionUseCase` e no `CreateTransferUseCase`, para a data que não é um dia da frequência da repetição "Padrão"; recusa provisória (DA-0014) |

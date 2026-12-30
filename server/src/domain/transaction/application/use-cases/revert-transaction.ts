@@ -22,26 +22,26 @@ export class RevertTransactionUseCase implements UseCase<RevertTransactionReques
     private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  async execute({ transactionId, ownerId }: RevertTransactionRequest): Promise<RevertTransactionResponse> {
-    const transaction = await this.transactionsRepository.findById(transactionId)
-
-    if (!transaction || !transaction.isOwnedBy(ownerId)) {
-      return left(new ResourceNotFoundError('Transação não encontrada'))
-    }
-
-    if (transaction.status === TransactionStatus.Planned) {
-      return left(new TransactionStatusConflictError('A transação já está prevista'))
-    }
-
-    const refunded = await this.refundsRepository.sumAmountsByTransactionId(transactionId)
-
-    if (refunded.amountInCents > 0) {
-      return left(new TransactionStatusConflictError('A transação que possui estornos não pode ser revertida para prevista'))
-    }
-
-    transaction.revert()
-
+  execute({ transactionId, ownerId }: RevertTransactionRequest): Promise<RevertTransactionResponse> {
     return this.unitOfWork.run(async () => {
+      const transaction = await this.transactionsRepository.findByIdForUpdate(transactionId)
+
+      if (!transaction || !transaction.isOwnedBy(ownerId)) {
+        return left(new ResourceNotFoundError('Transação não encontrada'))
+      }
+
+      if (transaction.status === TransactionStatus.Planned) {
+        return left(new TransactionStatusConflictError('A transação já está prevista'))
+      }
+
+      const refunded = await this.refundsRepository.sumAmountsByTransactionId(transactionId)
+
+      if (refunded.amountInCents > 0) {
+        return left(new TransactionStatusConflictError('A transação que possui estornos não pode ser revertida para prevista'))
+      }
+
+      transaction.revert()
+
       await this.transactionsRepository.save(transaction)
 
       return right({ transaction })
