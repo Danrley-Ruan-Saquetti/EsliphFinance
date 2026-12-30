@@ -92,7 +92,7 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
       .from(recurrences)
       .where(and(eq(recurrences.type, 'standard'), eq(recurrences.categoryId, categoryId)))
 
-    return this.toDomainWithTags(records)
+    return this.toDomainWithDetails(records)
   }
 
   async existsByDebitCardId(debitCardId: string): Promise<boolean> {
