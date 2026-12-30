@@ -245,6 +245,17 @@ describe('Listar consumo dos orçamentos', () => {
     expect(await consumedInCents(DECEMBER)).toEqual([2500, 2500])
   })
 
+  it('deve deixar o consumo negativo quando o estorno supera as despesas do mês (RN-0100, DA-0042)', async () => {
+    const foodId = await addBudgetedCategory()
+    const restaurantsId = await addBudgetedCategory({ parentId: foodId })
+    const purchaseId = await addExpense(restaurantsId, 30000, '2026-11-20')
+
+    await addExpense(restaurantsId, 10000)
+    await addRefund(purchaseId, 30000, '2026-12-05')
+
+    expect(await consumedInCents(DECEMBER)).toEqual([-20000, -20000])
+  })
+
   it('não deve transferir a sobra nem o excesso de um mês para o seguinte (RN-0124)', async () => {
     const exceededId = await addBudgetedCategory()
     const unusedId = await addBudgetedCategory()
