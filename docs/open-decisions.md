@@ -665,3 +665,74 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. Sem ela, um engano num mês futuro só se corrige com o cuidado de repetir naquele mês cada alteração geral.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema não oferece a remoção, como na alternativa 2, de forma provisória.
+
+## DA-0040 — Alteração da data na edição da série
+
+- **status:** open
+
+**Contexto**: A edição de uma _Ocorrência_ tem três escopos (RN-0066), e a RN-0201 define o que acontece com o **valor** nos escopos que alcançam mais de uma. Nenhuma regra define o que acontece com a **data**. Uma data única não serve a todas as _Ocorrências_, e a data delas sai da data inicial e da **frequência** (RN-0061, RN-0200) ou, nas parcelas, do mesmo dia dos meses seguintes (RN-0197). O caso típico é o aluguel que passa do dia 5 para o dia 10. O que deve acontecer quando o _Usuário_ altera a **data** com o escopo "Esta e as futuras" ou "Todas"?
+
+**Impacto**: RN-0053, RN-0061, RN-0063, RN-0066, RN-0131, RN-0197, RN-0200, DA-0014.
+
+**Alternativas**:
+
+1. Levar a série para a nova data: a _Ocorrência_ editada vai para ela, e as demais do escopo seguem a **frequência** a partir dela.
+2. Deslocar cada item do escopo pela mesma quantidade de dias.
+3. Não permitir: a **data** só muda com "Somente esta", e para mudar o dia da série o _Usuário_ a encerra e cria outra.
+
+**Recomendação do analista**: Alternativa 1. É o que o _Usuário_ espera ao mudar o dia do aluguel, e mantém o mesmo dia em todos os meses, o que a 2 não garante, porque os meses têm tamanhos diferentes. A decisão precisa dizer também o que fazer em "Todas" com as _Transações_ "Efetivadas", que não podem ter **data** futura (RN-0131), e com a data fora da **frequência** (DA-0014).
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 3, de forma provisória, porque ela não altera nenhum registro.
+
+## DA-0041 — Edição da série a partir de uma ocorrência que é exceção
+
+- **status:** open
+
+**Contexto**: A ocorrência editada individualmente é uma exceção e não deve ser sobrescrita por alterações posteriores na série (RN-0067). O _Usuário_ pode abrir essa mesma ocorrência e editá-la com o escopo "Esta e as futuras" ou "Todas" (RN-0066). A RN-0066 inclui no escopo a ocorrência de onde a edição parte, e a RN-0067 não prevê ressalva para ela. A edição da série que parte de uma exceção altera também essa exceção?
+
+**Impacto**: RN-0066, RN-0067.
+
+**Alternativas**:
+
+1. Alterar a exceção de onde a edição parte, que continua exceção, e preservar as demais.
+2. Preservar também a exceção de onde a edição parte: só as outras ocorrências do escopo mudam.
+3. Alterar a exceção de onde a edição parte, que deixa de ser exceção e volta a acompanhar a série.
+
+**Recomendação do analista**: Alternativa 1. O _Usuário_ está vendo a ocorrência e pediu "Esta" ou "Todas", então deixá-la como estava pareceria falha. A 2 segue a RN-0067 ao pé da letra, mas contradiz o nome do escopo. A 3 perde a proteção dos outros campos que o _Usuário_ ajustou só nela.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória.
+
+## DA-0042 — Consumo do Orçamento quando os Estornos superam as Despesas do mês
+
+- **status:** open
+
+**Contexto**: O _Estorno_ abate o consumo do _Orçamento_ no mês da sua **data** (RN-0100), que pode ser posterior ao da _Despesa_ estornada. Quando os _Estornos_ do mês superam as _Despesas_ dele, a conta dá um consumo negativo. Uma compra de R$ 300,00 em novembro, estornada em dezembro, num mês com R$ 100,00 de _Despesas_, resulta em consumo de -R$ 200,00. Nenhuma regra diz se o consumo pode ser negativo, o que deixaria o _Usuário_ gastar no mês mais que o **valor limite** sem ultrapassá-lo, nem se ele para em zero.
+
+**Impacto**: RF-0010, RN-0070, RN-0072, RN-0100, RN-0124.
+
+**Alternativas**:
+
+1. O consumo pode ser negativo, e o que o _Estorno_ devolveu a mais aumenta o que ainda se pode gastar naquele mês.
+2. O consumo é no mínimo zero, e o que o _Estorno_ excede não tem efeito em mês nenhum.
+
+**Recomendação do analista**: Alternativa 1. A soma fecha com a dos gastos por _Categoria_ do painel (RN-0143), que também fica negativa, e o _Usuário_ encontra no _Orçamento_ todo o valor que foi devolvido. A alternativa 2 evita um número que estranha à primeira vista, mas esconde parte do _Estorno_ e faz o painel e o _Orçamento_ divergirem no mesmo mês.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque ela só aplica a RN-0100, sem acrescentar um piso que nenhuma regra pede.
+
+## DA-0043 — Exclusão da Categoria de uma repetição cuja Transação mudou de Categoria
+
+- **status:** open
+
+**Contexto**: A _Categoria_ com _Transações_, subcategorias ou _Orçamentos_ vinculados não pode ser excluída (RN-0034), e a _Ocorrência_ não gravada conta como _Transação_ (RN-0204). Uma repetição "Padrão" encerrada pode não ter mais nenhuma _Ocorrência_ não gravada e ainda apontar para a _Categoria_, enquanto a _Transação_ que saiu dela foi movida para outra. A _Categoria_ fica sem nenhum dos vínculos da RN-0034, mas excluí-la exige decidir o que fazer com a repetição, à qual a _Transação_ ainda pertence. A _Categoria_ pode ser excluída nesse caso?
+
+**Impacto**: RF-0006, RN-0034, RN-0204.
+
+**Alternativas**:
+
+1. Recusar a exclusão, como se a _Transação_ ainda estivesse vinculada. A _Categoria_ pode ser arquivada.
+2. Excluir a _Categoria_ e a repetição, e a _Transação_ deixa de pertencer a uma série.
+3. Excluir a _Categoria_ e manter a repetição encerrada sem **categoria**.
+
+**Recomendação do analista**: Alternativa 1. O caso é raro, o arquivamento já tira a _Categoria_ de uso, e nenhuma informação se perde. A alternativa 2 apaga o histórico da série por causa de uma _Categoria_ que a _Transação_ não usa mais, e a 3 cria uma repetição de _Receita_ ou _Despesa_ sem **categoria**.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque ela não apaga nenhum registro.

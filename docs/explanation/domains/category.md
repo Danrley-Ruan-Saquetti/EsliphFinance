@@ -1,6 +1,6 @@
 # Categorias
 
-> **Cobre** `server/src/domain/category` · **Requisitos** RF-0006 · RN-0010 · RN-0011 · RN-0029–RN-0035 · RN-0083 · RN-0141 · RN-0184 · **Em aberto** DA-0035 · DA-0044
+> **Cobre** `server/src/domain/category` · **Requisitos** RF-0006 · RN-0010 · RN-0011 · RN-0029–RN-0035 · RN-0083 · RN-0141 · RN-0184 · **Em aberto** DA-0035 · DA-0043
 
 A _Categoria_ classifica os lançamentos de Receita e Despesa e é a espinha dos relatórios. Ela tem nome, natureza, ícone e cor (RN-0029), e pode estar vinculada a outra _Categoria_, como subcategoria (RN-0031). Toda _Categoria_ pertence a um _Usuário_ (RN-0010).
 
@@ -78,6 +78,6 @@ A _Categoria_ com vínculo não é excluída (RN-0034) e responde `409 CATEGORY_
 A _Repetição_ "Padrão" sem nenhuma _Ocorrência_ não gravada também aponta para `categories`, e não é vínculo da RN-0034:
 
 - se nenhuma _Transação_ pertence mais a ela, ela é apagada junto com a _Categoria_;
-- se a _Transação_ que pertence a ela mudou para outra _Categoria_, a exclusão é recusada com o mesmo `409`, de forma provisória (DA-0044).
+- se a _Transação_ que pertence a ela mudou para outra _Categoria_, a exclusão é recusada com o mesmo `409`, de forma provisória (DA-0043).
 
 A leitura com trava, as conferências e as exclusões ficam na mesma `UnitOfWork`, para que um lançamento simultâneo não passe entre elas. Ver [Persistência](../persistence.md#transação-entre-repositórios).

@@ -138,7 +138,7 @@ describe('Excluir categoria', () => {
     expect(recurrencesRepository.items).toHaveLength(0)
   })
 
-  it('deve recusar, de forma provisória, a categoria cuja repetição sem ocorrências é a de uma transação de outra categoria (DA-0044)', async () => {
+  it('deve recusar, de forma provisória, a categoria cuja repetição sem ocorrências é a de uma transação de outra categoria (DA-0043)', async () => {
     await recurrencesRepository.create(makeStandardRecurrence({ ownerId, categoryId, startDate: START_DATE, endDate: START_DATE }, recurrenceId))
     await transactionsRepository.create(makeTransaction({ ownerId, categoryId: otherCategoryId, recurrenceId }))
 

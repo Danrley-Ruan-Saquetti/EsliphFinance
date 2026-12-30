@@ -32,6 +32,7 @@ import { CreateBudgetUseCase } from '@domain/budget/application/use-cases/create
 import { DeleteBudgetUseCase } from '@domain/budget/application/use-cases/delete-budget'
 import { EditBudgetUseCase } from '@domain/budget/application/use-cases/edit-budget'
 import { GetBudgetUseCase } from '@domain/budget/application/use-cases/get-budget'
+import { ListBudgetConsumptionUseCase } from '@domain/budget/application/use-cases/list-budget-consumption'
 import { ListBudgetsUseCase } from '@domain/budget/application/use-cases/list-budgets'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
@@ -70,11 +71,14 @@ import { BalanceAdjustmentsRepository } from '@domain/transaction/application/re
 import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { SeriesEditor } from '@domain/transaction/application/services/series-editor'
+import { TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { DeleteBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/delete-balance-adjustment'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/edit-balance-adjustment'
+import { EditOccurrenceUseCase } from '@domain/transaction/application/use-cases/edit-occurrence'
 import { EditTransactionUseCase } from '@domain/transaction/application/use-cases/edit-transaction'
 import { EndAccountRecurrencesUseCase } from '@domain/transaction/application/use-cases/end-account-recurrences'
 import { GetAccountBalanceUseCase } from '@domain/transaction/application/use-cases/get-account-balance'
@@ -112,6 +116,7 @@ import { GoalController } from '@infra/http/controllers/goal.controller'
 import { HealthController } from '@infra/http/controllers/health.controller'
 import { InvoicePaymentController } from '@infra/http/controllers/invoice-payment.controller'
 import { InvoiceController } from '@infra/http/controllers/invoice.controller'
+import { RecurrenceController } from '@infra/http/controllers/recurrence.controller'
 import { RefundController } from '@infra/http/controllers/refund.controller'
 import { SessionController } from '@infra/http/controllers/session.controller'
 import { TagController } from '@infra/http/controllers/tag.controller'
@@ -135,6 +140,7 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
     CategoryController,
     TagController,
     TransactionController,
+    RecurrenceController,
     RefundController,
     BalanceAdjustmentController,
     GoalController,
@@ -530,42 +536,83 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       inject: [TransactionsRepository, AccountsRepository, RecurrencesRepository],
     },
     {
-      provide: EditTransactionUseCase,
+      provide: TransactionEditor,
       useFactory: (
-        transactionsRepository: TransactionsRepository,
         accountsRepository: AccountsRepository,
         categoriesRepository: CategoriesRepository,
         debitCardsRepository: DebitCardsRepository,
         usersRepository: UsersRepository,
         clock: Clock,
         invoicesRepository: InvoicesRepository,
-        unitOfWork: UnitOfWork,
         refundsRepository: RefundsRepository,
         tagsRepository: TagsRepository,
       ) =>
-        new EditTransactionUseCase(
-          transactionsRepository,
+        new TransactionEditor(
           accountsRepository,
           categoriesRepository,
           debitCardsRepository,
           usersRepository,
           clock,
           invoicesRepository,
-          unitOfWork,
           refundsRepository,
           tagsRepository,
         ),
       inject: [
-        TransactionsRepository,
         AccountsRepository,
         CategoriesRepository,
         DebitCardsRepository,
         UsersRepository,
         Clock,
         InvoicesRepository,
-        UnitOfWork,
         RefundsRepository,
         TagsRepository,
+      ],
+    },
+    {
+      provide: SeriesEditor,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        accountsRepository: AccountsRepository,
+        transactionEditor: TransactionEditor,
+      ) => new SeriesEditor(transactionsRepository, recurrencesRepository, accountsRepository, transactionEditor),
+      inject: [TransactionsRepository, RecurrencesRepository, AccountsRepository, TransactionEditor],
+    },
+    {
+      provide: EditTransactionUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        transactionEditor: TransactionEditor,
+        seriesEditor: SeriesEditor,
+        unitOfWork: UnitOfWork,
+      ) => new EditTransactionUseCase(transactionsRepository, transactionEditor, seriesEditor, unitOfWork),
+      inject: [TransactionsRepository, TransactionEditor, SeriesEditor, UnitOfWork],
+    },
+    {
+      provide: EditOccurrenceUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        accountsRepository: AccountsRepository,
+        invoicesRepository: InvoicesRepository,
+        transactionEditor: TransactionEditor,
+        seriesEditor: SeriesEditor,
+        unitOfWork: UnitOfWork,
+      ) =>
+        new EditOccurrenceUseCase(
+          { transactionsRepository, recurrencesRepository, accountsRepository, invoicesRepository },
+          transactionEditor,
+          seriesEditor,
+          unitOfWork,
+        ),
+      inject: [
+        TransactionsRepository,
+        RecurrencesRepository,
+        AccountsRepository,
+        InvoicesRepository,
+        TransactionEditor,
+        SeriesEditor,
+        UnitOfWork,
       ],
     },
     {
@@ -737,6 +784,26 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       useFactory: (budgetsRepository: BudgetsRepository, usersRepository: UsersRepository, clock: Clock) =>
         new ListBudgetsUseCase(budgetsRepository, usersRepository, clock),
       inject: [BudgetsRepository, UsersRepository, Clock],
+    },
+    {
+      provide: ListBudgetConsumptionUseCase,
+      useFactory: (
+        budgetsRepository: BudgetsRepository,
+        categoriesRepository: CategoriesRepository,
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+      ) =>
+        new ListBudgetConsumptionUseCase(
+          budgetsRepository,
+          categoriesRepository,
+          { transactionsRepository, refundsRepository, recurrencesRepository },
+          usersRepository,
+          clock,
+        ),
+      inject: [BudgetsRepository, CategoriesRepository, TransactionsRepository, RefundsRepository, RecurrencesRepository, UsersRepository, Clock],
     },
     {
       provide: GetBudgetUseCase,

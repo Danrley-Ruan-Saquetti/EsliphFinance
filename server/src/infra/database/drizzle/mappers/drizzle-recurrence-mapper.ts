@@ -5,26 +5,27 @@ import { OccurrenceTemplate, Recurrence, RecurrenceSeries } from '@domain/transa
 import { RecurrenceFrequency } from '@domain/transaction/enterprise/entities/recurrence-frequency'
 import { RecurrenceType } from '@domain/transaction/enterprise/entities/recurrence-type'
 import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
-import { recurrences, recurrenceTags } from '@infra/database/drizzle/schemas'
+import { recurrenceSavedDates, recurrences, recurrenceTags } from '@infra/database/drizzle/schemas'
 
 export type RecurrenceRecord = typeof recurrences.$inferSelect
 
 export class DrizzleRecurrenceMapper {
-  static toDomain(record: RecurrenceRecord, tagIds: string[] = []): Recurrence {
+  static toDomain(record: RecurrenceRecord, tagIds: string[] = [], savedDates: string[] = []): Recurrence {
     return Recurrence.create(
       {
         ownerId: new UniqueEntityID(record.ownerId),
+        originId: record.originId === null ? null : new UniqueEntityID(record.originId),
         type: record.type as RecurrenceType,
         installmentCount: record.installmentCount,
-        series: DrizzleRecurrenceMapper.toSeries(record, tagIds),
+        series: DrizzleRecurrenceMapper.toSeries(record, tagIds, savedDates),
         createdAt: record.createdAt,
       },
       new UniqueEntityID(record.id),
     )
   }
 
-  private static toSeries(record: RecurrenceRecord, tagIds: string[]): RecurrenceSeries | null {
-    const { frequency, startDate, endDate } = record
+  private static toSeries(record: RecurrenceRecord, tagIds: string[], savedDates: string[]): RecurrenceSeries | null {
+    const { frequency, startDate, endDate, effectiveFrom } = record
     const template = DrizzleRecurrenceMapper.toTemplate(record, tagIds)
 
     if (frequency === null || startDate === null || template === null) {
@@ -35,6 +36,8 @@ export class DrizzleRecurrenceMapper {
       startDate: LocalDate.parse(startDate),
       frequency: frequency as RecurrenceFrequency,
       endDate: endDate === null ? null : LocalDate.parse(endDate),
+      effectiveFrom: effectiveFrom === null ? null : LocalDate.parse(effectiveFrom),
+      savedDates: savedDates.map(date => LocalDate.parse(date)),
       template,
     }
   }
@@ -64,6 +67,7 @@ export class DrizzleRecurrenceMapper {
     return {
       id: recurrence.id.toString(),
       ownerId: recurrence.ownerId.toString(),
+      originId: recurrence.originId.equals(recurrence.id) ? null : recurrence.originId.toString(),
       type: recurrence.type,
       installmentCount: recurrence.installmentCount,
       ...(series && DrizzleRecurrenceMapper.seriesToPersistence(series)),
@@ -71,11 +75,12 @@ export class DrizzleRecurrenceMapper {
     }
   }
 
-  private static seriesToPersistence({ startDate, frequency, endDate, template }: RecurrenceSeries): Partial<typeof recurrences.$inferInsert> {
+  private static seriesToPersistence({ startDate, frequency, endDate, effectiveFrom, template }: RecurrenceSeries): Partial<typeof recurrences.$inferInsert> {
     return {
       frequency,
       startDate: startDate.toString(),
       endDate: endDate?.toString() ?? null,
+      effectiveFrom: effectiveFrom?.toString() ?? null,
       accountId: template.accountId.toString(),
       destinationAccountId: template.destinationAccountId?.toString() ?? null,
       categoryId: template.categoryId?.toString() ?? null,
@@ -90,5 +95,9 @@ export class DrizzleRecurrenceMapper {
     const tagIds = new Set(series?.template.tagIds.map(tagId => tagId.toString()))
 
     return [...tagIds].map(tagId => ({ recurrenceId: id.toString(), tagId }))
+  }
+
+  static toSavedDatesPersistence({ id, series }: Recurrence): (typeof recurrenceSavedDates.$inferInsert)[] {
+    return (series?.savedDates ?? []).map(date => ({ recurrenceId: id.toString(), date: date.toString() }))
   }
 }

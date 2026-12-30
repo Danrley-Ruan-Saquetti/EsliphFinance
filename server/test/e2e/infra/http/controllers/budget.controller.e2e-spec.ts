@@ -150,6 +150,61 @@ describe('BudgetController (e2e)', () => {
     })
   })
 
+  describe('List budget consumption', () => {
+    let subcategoryId: string
+
+    beforeAll(async () => {
+      await resetDataWithBudget()
+
+      const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Bancos', type: 'default' })
+      const accountId = await createResource('/accounts', 'account', { groupId, name: 'Nubank', icon: 'bank', color: '#8a05be', initialBalance: 100000 })
+      const subcategory = { name: 'Restaurantes', nature: 'expense', icon: 'utensils', color: '#ff8800', parentId: categoryId }
+
+      subcategoryId = await createResource('/categories', 'category', subcategory)
+
+      const expense = { type: 'expense', accountId, date: '2026-03-10' }
+      const recurrence = { type: 'standard', frequency: 'monthly' }
+
+      await createResource('/budgets', 'budget', { categoryId: subcategoryId, startMonth: '2026-03', limitAmount: 20000 })
+      await createResource('/transactions', 'transaction', { ...expense, categoryId, amount: 5000 })
+      await createResource('/transactions', 'transaction', { ...expense, categoryId, amount: 1200, date: '2026-02-20', recurrence })
+
+      const purchaseId = await createResource('/transactions', 'transaction', { ...expense, categoryId: subcategoryId, amount: 3000 })
+
+      await createResource(`/transactions/${purchaseId}/refunds`, 'refund', { amount: 700, date: '2026-03-31' })
+    })
+
+    function listConsumption(query: string, token = accessToken) {
+      return request(app.getHttpServer()).get(`/budgets/consumption${query}`).set('authorization', `Bearer ${token}`)
+    }
+
+    it('GET /budgets/consumption?month= responde o valor limite e o consumo de cada orçamento no mês', async () => {
+      const response = await listConsumption('?month=2026-03')
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.budgetConsumption).toMatchObject({
+        month: '2026-03',
+        budgets: [
+          { categoryId, limitAmount: { amountInCents: 80000 }, consumedAmount: { amountInCents: 8500, formatted: '85.00' } },
+          { categoryId: subcategoryId, limitAmount: { amountInCents: 20000 }, consumedAmount: { amountInCents: 2300, formatted: '23.00' } },
+        ],
+      })
+    })
+
+    it('GET /budgets/consumption não traz os orçamentos de outro usuário', async () => {
+      const response = await listConsumption('?month=2026-03', otherAccessToken)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body).toEqual({ budgetConsumption: { month: '2026-03', budgets: [] } })
+    })
+
+    it('GET /budgets/consumption responde 422 para o mês inexistente', async () => {
+      const response = await listConsumption('?month=2026-13')
+
+      expect(response.statusCode).toBe(422)
+    })
+  })
+
   describe('Get budget', () => {
     let budgetId: string
 
