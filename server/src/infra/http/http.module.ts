@@ -42,6 +42,7 @@ import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-c
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
+import { GetCashFlowProjectionUseCase } from '@domain/dashboard/application/use-cases/get-cash-flow-projection'
 import { GetCategorySpendingUseCase } from '@domain/dashboard/application/use-cases/get-category-spending'
 import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
@@ -1024,6 +1025,42 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         clock: Clock,
       ) => new GetMonthlyTotalsUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
       inject: [TransactionsRepository, RefundsRepository, RecurrencesRepository, UsersRepository, Clock],
+    },
+    {
+      provide: GetCashFlowProjectionUseCase,
+      useFactory: (
+        accountsRepository: AccountsRepository,
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        balanceAdjustmentsRepository: BalanceAdjustmentsRepository,
+        invoicePaymentsRepository: InvoicePaymentsRepository,
+        invoicesRepository: InvoicesRepository,
+        invoiceTotalsRepository: InvoiceTotalsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+      ) =>
+        new GetCashFlowProjectionUseCase(
+          accountsRepository,
+          transactionsRepository,
+          { transactionsRepository, refundsRepository, balanceAdjustmentsRepository, invoicePaymentsRepository },
+          invoicesRepository,
+          { invoiceTotalsRepository, invoicePaymentsRepository, recurrencesRepository },
+          usersRepository,
+          clock,
+        ),
+      inject: [
+        AccountsRepository,
+        TransactionsRepository,
+        RefundsRepository,
+        BalanceAdjustmentsRepository,
+        InvoicePaymentsRepository,
+        InvoicesRepository,
+        InvoiceTotalsRepository,
+        RecurrencesRepository,
+        UsersRepository,
+        Clock,
+      ],
     },
     {
       provide: GetCategorySpendingUseCase,

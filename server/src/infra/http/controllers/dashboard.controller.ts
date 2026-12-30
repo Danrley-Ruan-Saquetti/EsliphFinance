@@ -1,12 +1,14 @@
 import { Controller, Get, Query } from '@nestjs/common'
 import { z } from 'zod'
 
+import { GetCashFlowProjectionUseCase } from '@domain/dashboard/application/use-cases/get-cash-flow-projection'
 import { GetCategorySpendingUseCase } from '@domain/dashboard/application/use-cases/get-category-spending'
 import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
+import { CashFlowProjectionPresenter } from '@infra/http/presenters/cash-flow-projection-presenter'
 import { CategorySpendingPresenter } from '@infra/http/presenters/category-spending-presenter'
 import { MoneyPresenter } from '@infra/http/presenters/money-presenter'
 import { MonthlyTotalsPresenter } from '@infra/http/presenters/monthly-totals-presenter'
@@ -24,6 +26,7 @@ export class DashboardController {
     private readonly getMonthlyTotals: GetMonthlyTotalsUseCase,
     private readonly getConsolidatedBalance: GetConsolidatedBalanceUseCase,
     private readonly getCategorySpending: GetCategorySpendingUseCase,
+    private readonly getCashFlowProjection: GetCashFlowProjectionUseCase,
   ) {}
 
   @Get('/monthly-totals')
@@ -46,6 +49,17 @@ export class DashboardController {
     }
 
     return { categorySpending: CategorySpendingPresenter.toHTTP(result.value) }
+  }
+
+  @Get('/cash-flow-projection')
+  async cashFlowProjection(@CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.getCashFlowProjection.execute({ ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { cashFlowProjection: CashFlowProjectionPresenter.toHTTP(result.value) }
   }
 
   @Get('/consolidated-balance')

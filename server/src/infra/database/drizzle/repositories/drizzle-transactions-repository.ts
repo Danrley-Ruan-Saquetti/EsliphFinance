@@ -127,6 +127,14 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     return this.toDomainListWithTags(records)
   }
 
+  async findPlannedByAccountIds(accountIds: string[], until: LocalDate): Promise<Transaction[]> {
+    const records = await this.selectRecords().where(
+      and(involvesAnyAccount(accountIds), eq(transactions.status, TransactionStatus.Planned), lte(transactions.date, until.toString())),
+    )
+
+    return this.toDomainListWithTags(records)
+  }
+
   async findDatesByAccountIdAfter(accountId: string, date: LocalDate): Promise<LocalDate[]> {
     const records = await this.txHost.tx
       .selectDistinct({ date: transactions.date })

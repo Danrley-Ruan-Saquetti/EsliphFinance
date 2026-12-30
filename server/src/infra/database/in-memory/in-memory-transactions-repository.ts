@@ -71,6 +71,17 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve(matches.sort(compareByDateThenCreationThenId))
   }
 
+  findPlannedByAccountIds(accountIds: string[], until: LocalDate): Promise<Transaction[]> {
+    const ids = new Set(accountIds)
+
+    const planned = this.items.filter(
+      ({ accountId, destinationAccountId, status, date }) =>
+        status === TransactionStatus.Planned && !date.isAfter(until) && [accountId, destinationAccountId].some(id => id !== null && ids.has(id.toString())),
+    )
+
+    return Promise.resolve(planned)
+  }
+
   findDatesByAccountIdAfter(accountId: string, date: LocalDate): Promise<LocalDate[]> {
     const dates = this.items
       .filter(transaction => transaction.accountId.toString() === accountId && transaction.date.isAfter(date))
