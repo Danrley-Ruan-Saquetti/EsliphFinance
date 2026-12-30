@@ -4,6 +4,7 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { AccountsRepository } from '@domain/account/application/repositories/accounts-repository'
 import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { findCalculatedOccurrence, findSeriesTarget, SeriesTarget } from '@domain/transaction/application/services/find-series-target'
 import { TransactionChanges, TransactionChangesError, TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
 import { SeriesDateChangeNotAllowedError } from '@domain/transaction/application/use-cases/errors/series-date-change-not-allowed-error'
 import { TransactionListEntry } from '@domain/transaction/application/use-cases/find-transaction-entries'
@@ -11,8 +12,6 @@ import { lockRecurrenceSeries } from '@domain/transaction/application/use-cases/
 import { Recurrence } from '@domain/transaction/enterprise/entities/recurrence'
 import { RecurrenceEditScope } from '@domain/transaction/enterprise/entities/recurrence-edit-scope'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
-
-export type SeriesTarget = { transactionId: string } | { occurrenceDate: LocalDate }
 
 export interface EditSeriesRequest {
   recurrenceId: string
@@ -46,7 +45,7 @@ export class SeriesEditor {
     const newAccountIds = [changes.accountId, changes.destinationAccountId].filter(id => id !== undefined)
     const segments = await lockRecurrenceSeries(repositories, { recurrenceId, ownerId, newAccountIds })
     const saved = await this.transactionsRepository.findManyByRecurrenceIdsForUpdate(segments.map(({ id }) => id.toString()))
-    const start = findTarget(target, segments, saved)
+    const start = findSeriesTarget(target, segments, saved)
 
     if (!start) {
       return left(new ResourceNotFoundError('Ocorrência não encontrada'))
@@ -124,16 +123,8 @@ export class SeriesEditor {
 
     const segments = await this.recurrencesRepository.findManyByOriginId(originId.toString())
 
-    return { transaction: findOccurrence(segments, target.occurrenceDate) ?? start, isCalculatedOccurrence: true }
+    return { transaction: findCalculatedOccurrence(segments, target.occurrenceDate) ?? start, isCalculatedOccurrence: true }
   }
-}
-
-function findTarget(target: SeriesTarget, segments: Recurrence[], saved: Transaction[]): Transaction | undefined {
-  return 'transactionId' in target ? saved.find(({ id }) => id.toString() === target.transactionId) : findOccurrence(segments, target.occurrenceDate)
-}
-
-function findOccurrence(segments: Recurrence[], date: LocalDate): Transaction | undefined {
-  return segments.map(segment => segment.findOccurrence(date)).find(occurrence => occurrence !== null)
 }
 
 function toSegmentEdit(segment: Recurrence): SegmentEdit[] {

@@ -736,3 +736,20 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. O caso é raro, o arquivamento já tira a _Categoria_ de uso, e nenhuma informação se perde. A alternativa 2 apaga o histórico da série por causa de uma _Categoria_ que a _Transação_ não usa mais, e a 3 cria uma repetição de _Receita_ ou _Despesa_ sem **categoria**.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque ela não apaga nenhum registro.
+
+## DA-0044 — Exclusão da série que alcança uma ocorrência que é exceção
+
+- **status:** open
+
+**Contexto**: A ocorrência editada individualmente é uma exceção e não deve ser sobrescrita por alterações posteriores na série (RN-0067). A exclusão com o escopo "Esta e as futuras" ou "Todas" (RN-0066) pode alcançar uma dessas exceções. A RN-0067 fala em sobrescrever, e não diz se a exclusão da série conta como alteração. O _Usuário_ que ajustou o aluguel de março e depois exclui a série inteira perde também a _Transação_ de março?
+
+**Impacto**: RN-0066, RN-0067, RN-0101.
+
+**Alternativas**:
+
+1. Excluir as exceções do escopo junto com as outras ocorrências.
+2. Preservar as exceções, que continuam gravadas depois que a série é excluída ou encerrada.
+
+**Recomendação do analista**: Alternativa 1. A RN-0067 protege os dados ajustados de serem trocados pelos da série, e quem pede "Todas" espera que nada da série permaneça. A 2 deixaria lançamentos de uma série que não existe mais, e o _Usuário_ teria de excluí-los um a um.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque é a leitura literal do escopo da RN-0066. A exclusão é definitiva: se a decisão for a 2, as exceções já excluídas não voltam.

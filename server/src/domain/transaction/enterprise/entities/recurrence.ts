@@ -173,13 +173,34 @@ export class Recurrence extends Entity<RecurrenceProps> {
   }
 
   markAsSaved({ occurrenceDate }: Transaction): void {
-    const { series } = this.props
-
-    if (series === null || occurrenceDate === null || this.findOccurrence(occurrenceDate) === null) {
+    if (occurrenceDate === null) {
       throw new InvariantError('Somente a ocorrência ainda não gravada da repetição pode ser gravada')
     }
 
-    this.props = { ...this.props, series: { ...series, savedDates: [...series.savedDates, occurrenceDate] } }
+    this.skipOccurrence(occurrenceDate)
+  }
+
+  skipOccurrence(date: LocalDate): void {
+    const { series } = this.props
+
+    if (series === null || this.findOccurrence(date) === null) {
+      throw new InvariantError('Somente a ocorrência ainda não gravada da repetição pode deixar de ser calculada')
+    }
+
+    this.props = { ...this.props, series: { ...series, savedDates: [...series.savedDates, date] } }
+  }
+
+  endBefore(date: LocalDate): void {
+    const { series } = this.props
+
+    if (series === null || !this.spans(date)) {
+      throw new InvariantError('A repetição só pode terminar antes de uma data depois do seu início e até a sua data final')
+    }
+
+    const lastOccurrenceDate = this.occurrenceDates(series, { to: date.addDays(-1) }).at(-1)
+    const savedDates = series.savedDates.filter(savedDate => savedDate.isBefore(date))
+
+    this.props = { ...this.props, series: { ...series, endDate: lastOccurrenceDate ?? series.startDate, savedDates } }
   }
 
   splitAt(date: LocalDate): Recurrence {
@@ -189,15 +210,12 @@ export class Recurrence extends Entity<RecurrenceProps> {
       throw new InvariantError('A repetição só pode ser dividida em uma data depois do seu início e até a sua data final')
     }
 
-    const lastOccurrenceDate = this.occurrenceDates(series, { to: date.addDays(-1) }).at(-1)
-    const isBeforeSplit = (savedDate: LocalDate) => savedDate.isBefore(date)
-
-    this.props = { ...this.props, series: { ...series, endDate: lastOccurrenceDate ?? series.startDate, savedDates: series.savedDates.filter(isBeforeSplit) } }
+    this.endBefore(date)
 
     return new Recurrence({
       ...this.props,
       originId: this.originId,
-      series: { ...series, effectiveFrom: date, savedDates: series.savedDates.filter(savedDate => !isBeforeSplit(savedDate)) },
+      series: { ...series, effectiveFrom: date, savedDates: series.savedDates.filter(savedDate => !savedDate.isBefore(date)) },
     })
   }
 

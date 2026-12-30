@@ -7,6 +7,7 @@ import { Money } from '@core/value-objects/money'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { SeriesEditor } from '@domain/transaction/application/services/series-editor'
+import { SeriesRemover } from '@domain/transaction/application/services/series-remover'
 import { TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
@@ -61,13 +62,14 @@ describe('TransactionController', () => {
 
     const transactionEditor = new TransactionEditor(accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, refundsRepository, tagsRepository)
     const seriesEditor = new SeriesEditor(transactionsRepository, recurrencesRepository, accountsRepository, transactionEditor)
+    const seriesRemover = new SeriesRemover(transactionsRepository, recurrencesRepository, refundsRepository, accountsRepository)
 
     sut = new TransactionController(
       new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, tagsRepository, recurrencesRepository),
       new GetTransactionUseCase(transactionsRepository),
       new ListTransactionsUseCase(transactionsRepository, accountsRepository, recurrencesRepository),
       new EditTransactionUseCase(transactionsRepository, transactionEditor, seriesEditor, unitOfWork),
-      new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
+      new DeleteTransactionUseCase(transactionsRepository, refundsRepository, seriesRemover, unitOfWork),
       new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork, accountsRepository, invoicesRepository),
       new RevertTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
       new CreateTransferUseCase(transactionsRepository, accountsRepository, usersRepository, clock, unitOfWork, tagsRepository, recurrencesRepository),
@@ -250,13 +252,13 @@ describe('TransactionController', () => {
     })
 
     it('deve excluir a transação do usuário do token (RN-0101)', async () => {
-      await sut.delete('transaction-1', { id: 'owner-a' })
+      await sut.delete('transaction-1', {}, { id: 'owner-a' })
 
       expect(transactionsRepository.items).toHaveLength(0)
     })
 
     it('deve lançar o erro do caso de uso quando a transação é de outro usuário (RN-0011)', async () => {
-      await expect(sut.delete('transaction-1', { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+      await expect(sut.delete('transaction-1', {}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 })

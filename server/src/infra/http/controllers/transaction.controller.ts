@@ -15,6 +15,8 @@ import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
 import { TransactionPresenter } from '@infra/http/presenters/transaction-presenter'
+import { deleteTransactionQuerySchema } from '@infra/http/schemas/delete-transaction-schema'
+import type { DeleteTransactionQuery } from '@infra/http/schemas/delete-transaction-schema'
 import { editTransactionBodySchema } from '@infra/http/schemas/edit-transaction-schema'
 import type { EditTransactionBody } from '@infra/http/schemas/edit-transaction-schema'
 import { localDateSchema } from '@infra/http/schemas/local-date-schema'
@@ -179,9 +181,10 @@ export class TransactionController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async delete(
     @Param('transactionId', new ZodValidationPipe(transactionIdParamSchema)) transactionId: string,
+    @Query(new ZodValidationPipe(deleteTransactionQuerySchema)) query: DeleteTransactionQuery,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<void> {
-    const result = await this.deleteTransaction.execute({ transactionId, ownerId: currentUser.id })
+    const result = await this.deleteTransaction.execute({ ...query, transactionId, ownerId: currentUser.id })
 
     if (result.isLeft()) {
       throw result.value
