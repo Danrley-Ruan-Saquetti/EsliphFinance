@@ -208,7 +208,7 @@ export class TransactionEditor {
       return null
     }
 
-    const category = await this.categoriesRepository.findById(targetCategoryId)
+    const category = await this.categoriesRepository.findByIdForKeyShare(targetCategoryId)
 
     if (!category || !category.isOwnedBy(ownerId)) {
       return new ResourceNotFoundError('Categoria não encontrada')

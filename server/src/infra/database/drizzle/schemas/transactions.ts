@@ -37,6 +37,7 @@ export const transactions = pgTable(
     index('transactions_account_id_index').on(table.accountId),
     index('transactions_destination_account_id_index').on(table.destinationAccountId),
     index('transactions_debit_card_id_index').on(table.debitCardId),
+    index('transactions_category_id_index').on(table.categoryId),
     uniqueIndex('transactions_recurrence_id_installment_number_unique').on(table.recurrenceId, table.installmentNumber),
   ],
 )

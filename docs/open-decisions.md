@@ -718,3 +718,21 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. A soma fecha com a dos gastos por _Categoria_ do painel (RN-0143), que também fica negativa, e o _Usuário_ encontra no _Orçamento_ todo o valor que foi devolvido. A alternativa 2 evita um número que estranha à primeira vista, mas esconde parte do _Estorno_ e faz o painel e o _Orçamento_ divergirem no mesmo mês.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque ela só aplica a RN-0100, sem acrescentar um piso que nenhuma regra pede.
+
+## DA-0043 — Exclusão da Categoria de uma repetição cuja Transação mudou de Categoria
+
+- **status:** open
+
+**Contexto**: A _Categoria_ com _Transações_, subcategorias ou _Orçamentos_ vinculados não pode ser excluída (RN-0034), e a _Ocorrência_ não gravada conta como _Transação_ (RN-0204). Uma repetição "Padrão" encerrada pode não ter mais nenhuma _Ocorrência_ não gravada e ainda apontar para a _Categoria_, enquanto a _Transação_ que saiu dela foi movida para outra. A _Categoria_ fica sem nenhum dos vínculos da RN-0034, mas excluí-la exige decidir o que fazer com a repetição, à qual a _Transação_ ainda pertence. A _Categoria_ pode ser excluída nesse caso?
+
+**Impacto**: RF-0006, RN-0034, RN-0204.
+
+**Alternativas**:
+
+1. Recusar a exclusão, como se a _Transação_ ainda estivesse vinculada. A _Categoria_ pode ser arquivada.
+2. Excluir a _Categoria_ e a repetição, e a _Transação_ deixa de pertencer a uma série.
+3. Excluir a _Categoria_ e manter a repetição encerrada sem **categoria**.
+
+**Recomendação do analista**: Alternativa 1. O caso é raro, o arquivamento já tira a _Categoria_ de uso, e nenhuma informação se perde. A alternativa 2 apaga o histórico da série por causa de uma _Categoria_ que a _Transação_ não usa mais, e a 3 cria uma repetição de _Receita_ ou _Despesa_ sem **categoria**.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque ela não apaga nenhum registro.

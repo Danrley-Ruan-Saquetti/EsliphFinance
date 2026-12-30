@@ -22,8 +22,24 @@ export class DrizzleCategoriesRepository extends CategoriesRepository {
     await this.txHost.tx.update(categories).set(DrizzleCategoryMapper.toPersistence(category)).where(eq(categories.id, category.id.toString()))
   }
 
+  async delete(category: Category): Promise<void> {
+    await this.txHost.tx.delete(categories).where(eq(categories.id, category.id.toString()))
+  }
+
   async findById(id: string): Promise<Category | null> {
     const [record] = await this.txHost.tx.select().from(categories).where(eq(categories.id, id))
+
+    return record ? DrizzleCategoryMapper.toDomain(record) : null
+  }
+
+  async findByIdForUpdate(id: string): Promise<Category | null> {
+    const [record] = await this.txHost.tx.select().from(categories).where(eq(categories.id, id)).for('update')
+
+    return record ? DrizzleCategoryMapper.toDomain(record) : null
+  }
+
+  async findByIdForKeyShare(id: string): Promise<Category | null> {
+    const [record] = await this.txHost.tx.select().from(categories).where(eq(categories.id, id)).for('key share')
 
     return record ? DrizzleCategoryMapper.toDomain(record) : null
   }

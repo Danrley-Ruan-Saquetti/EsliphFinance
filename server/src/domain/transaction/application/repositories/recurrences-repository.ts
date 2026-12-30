@@ -17,6 +17,7 @@ export abstract class RecurrencesRepository {
   abstract findManyByOriginIdForUpdate(originId: string): Promise<Recurrence[]>
   abstract findManyStandard(filter: StandardRecurrencesFilter): Promise<Recurrence[]>
   abstract findManyStandardByAccountId(accountId: string): Promise<Recurrence[]>
+  abstract findManyStandardByCategoryId(categoryId: string): Promise<Recurrence[]>
   abstract existsByDebitCardId(debitCardId: string): Promise<boolean>
   abstract endAllStandardByAccountId(accountId: string, date: LocalDate): Promise<void>
   abstract removeTagFromAll(tagId: string): Promise<void>

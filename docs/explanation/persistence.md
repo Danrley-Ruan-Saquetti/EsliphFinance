@@ -58,7 +58,7 @@ Há um segundo motivo para usar a porta: **manter uma trava até o fim da grava�
 - o `DeleteTransactionUseCase` também: trava a _Transação_ e apaga linhas de `refunds`, `transaction_tags` e `transactions`;
 - o `ArchiveAccountUseCase` e o `UnarchiveAccountUseCase` gravam só `accounts`, e a usam apenas pela trava;
 - o `EditBudgetUseCase`, o `ChangeBudgetLimitUseCase`, o `ChangeBudgetMonthLimitUseCase` e o `DeleteBudgetUseCase` também: travam o _Orçamento_ e gravam `budgets` e `budget_limits`;
-- o `CreateTransactionUseCase`, o `CreateTransferUseCase`, o `EditTransactionUseCase`, o `EditOccurrenceUseCase`, o `UpdateAccountUseCase` e o `DeleteAccountUseCase` a usam pelos dois motivos.
+- o `CreateTransactionUseCase`, o `CreateTransferUseCase`, o `EditTransactionUseCase`, o `EditOccurrenceUseCase`, o `UpdateAccountUseCase`, o `DeleteAccountUseCase` e o `DeleteCategoryUseCase` a usam pelos dois motivos.
 
 O caso de uso com uma gravação só, numa tabela só, e sem trava não precisa da porta.
 
@@ -79,7 +79,8 @@ Atomicidade não é isolamento: o `run` sozinho não impede que duas operações
 - a edição da série e a gravação de uma _Ocorrência_ travam as _Contas_ da série, em ordem de id, e depois os trechos dela (`lockRecurrenceSeries`). Dois pedidos simultâneos não gravam a mesma _Ocorrência_ nem dividem a série duas vezes (RN-0063, RN-0066). A ordem é a do encerramento, que também trava a _Conta_ antes das repetições. As _Transações_ da série vêm por último, em ordem de id, a mesma em que o encerramento trava as parcelas: a edição de um parcelamento não trava a _Conta_, e em ordens diferentes os dois esperariam um pelo outro. A edição de uma _Transação_ gravada com "Somente esta" não trava a série: ela trava as _Contas_ novas e depois lê a _Transação_ com `FOR UPDATE`. Se uma divisão da série a moveu para outro trecho nesse meio-tempo, a gravação mantém o trecho novo;
 - a exclusão da _Transação_ a trava antes de apagar o que depende dela. O encerramento das repetições trava as parcelas e só depois apaga os vínculos com _Tags_; na ordem inversa, os dois esperariam um pelo outro na mesma parcela;
 - a edição, a alteração do **valor limite** e a exclusão do _Orçamento_ o travam, porque o `save` regrava todos os **valores limite**, e a alteração que leu antes apagaria a outra (RN-0121, RN-0122);
-- a exclusão da _Conta_ (RN-0024) a trava com `FOR NO KEY UPDATE`, trava as _Faturas_ dela e só então passa a `FOR UPDATE`, antes de conferir os vínculos.
+- a exclusão da _Conta_ (RN-0024) a trava com `FOR NO KEY UPDATE`, trava as _Faturas_ dela e só então passa a `FOR UPDATE`, antes de conferir os vínculos;
+- a exclusão da _Categoria_ (RN-0034) a trava com `FOR UPDATE` antes de conferir os vínculos, e a criação de _Transação_ e a edição que muda a **categoria** ou o **tipo** a leem com `FOR KEY SHARE`. Quem chega depois espera: ou o lançamento encontra a _Categoria_ apagada e responde `404`, ou a exclusão encontra o lançamento e responde `409`. O e2e prova isso com pedidos simultâneos.
 
 A diferença entre as duas travas é a chave estrangeira. O registro que aponta para a _Conta_ pede `FOR KEY SHARE` na linha dela, que o `FOR UPDATE` bloqueia e o `FOR NO KEY UPDATE` não. O arquivamento e o **ajuste de saldo** precisam desse bloqueio, para que também o **pagamento** debitado na _Conta_ espere, e não travam mais nenhuma linha. A alteração dos dias da _Conta_ não pode tê-lo: ela espera pela _Fatura_ que o registro do **pagamento** travou, e o **pagamento** esperaria pela _Conta_, num impasse. O encerramento das repetições também não pode: depois da _Conta_ ele trava as parcelas, e a edição que inverte a origem e o destino de uma _Transferência_ parcelada grava a parcela primeiro e só então pede `FOR KEY SHARE` na _Conta_. O e2e prova os dois casos do encerramento, este e o da exclusão, com os pedidos postos em ordem por uma trava do próprio teste.
 
@@ -90,6 +91,8 @@ As outras operações que mudam o saldo não esperam por essa trava: a edição 
 A exclusão precisa das duas travas. O `FOR UPDATE` faz esperar todo registro que aponte para a _Conta_, e a conferência seguinte vê os que confirmaram antes dele. Mas, se ele viesse primeiro numa _Conta_ de cartão, haveria impasse: o registro do **pagamento** já teria travado a _Fatura_ e esperaria pela _Conta_, e a exclusão esperaria pela _Fatura_. O `FOR NO KEY UPDATE` deixa esse **pagamento** terminar e ainda segura a alteração dos dias da _Conta_, que também mexe nas _Faturas_. O e2e prova as duas corridas com pedidos simultâneos.
 
 Quem espera pela exclusão encontra a _Conta_ apagada. A criação de _Transação_, a de _Transferência_, a edição que leva uma _Transação_ para a _Conta_, o **ajuste de saldo**, o arquivamento, a edição da _Conta_ e o encerramento das repetições dela a releem com trava e respondem `404`, assim como o **pagamento** de uma _Fatura_ apagada com ela. O cadastro e a edição de _Cartão de Débito_ e de _Meta_ e o **pagamento** debitado na _Conta_ a leram sem trava: a chave estrangeira impede a gravação, mas a resposta é 500, e não 404.
+
+Na _Categoria_, o lançamento usa `FOR KEY SHARE`, e não `FOR NO KEY UPDATE`, porque só precisa impedir que ela seja apagada: dois lançamentos na mesma _Categoria_ não esperam um pelo outro, nem pela edição ou pelo arquivamento dela. O cadastro e a edição de subcategoria e de _Orçamento_ leem a _Categoria_ sem trava. Se ela é apagada nesse intervalo, a chave estrangeira impede a gravação e a resposta é 500, como no _Cartão de Débito_ e na _Meta_.
 
 ## O que ainda não existe
 

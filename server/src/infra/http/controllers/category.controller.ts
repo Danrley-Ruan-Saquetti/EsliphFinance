@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
 import { z } from 'zod'
 
 import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
+import { DeleteCategoryUseCase } from '@domain/category/application/use-cases/delete-category'
 import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
@@ -44,6 +45,7 @@ export class CategoryController {
     private readonly updateCategory: UpdateCategoryUseCase,
     private readonly archiveCategory: ArchiveCategoryUseCase,
     private readonly unarchiveCategory: UnarchiveCategoryUseCase,
+    private readonly deleteCategory: DeleteCategoryUseCase,
   ) {}
 
   @Post()
@@ -111,5 +113,18 @@ export class CategoryController {
     }
 
     return { category: CategoryPresenter.toHTTP(result.value.category) }
+  }
+
+  @Delete('/:categoryId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async delete(
+    @Param('categoryId', new ZodValidationPipe(categoryIdParamSchema)) categoryId: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<void> {
+    const result = await this.deleteCategory.execute({ categoryId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
   }
 }
