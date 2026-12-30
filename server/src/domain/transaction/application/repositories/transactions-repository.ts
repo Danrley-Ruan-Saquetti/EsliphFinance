@@ -39,6 +39,7 @@ export abstract class TransactionsRepository {
   abstract findMany(filter: TransactionsListFilter): Promise<Transaction[]>
   abstract findDatesByAccountIdAfter(accountId: string, date: LocalDate): Promise<LocalDate[]>
   abstract existsByAccountId(accountId: string): Promise<boolean>
+  abstract existsByCategoryId(categoryId: string): Promise<boolean>
   abstract existsByRecurrenceId(recurrenceId: string): Promise<boolean>
   abstract existsByDebitCardId(debitCardId: string): Promise<boolean>
   abstract existsPlannedByAccountId(accountId: string): Promise<boolean>

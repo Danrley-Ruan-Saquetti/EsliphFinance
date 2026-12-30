@@ -76,6 +76,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `ACCOUNT_HAS_LINKED_RECORDS` | 409 | `AccountHasLinkedRecordsError`, no `DeleteAccountUseCase`, para a conta com transações, pagamentos de fatura, ajustes de saldo, cartões de débito ou meta |
 | `ACCOUNT_WITHOUT_BALANCE` | 422 | `AccountWithoutBalanceError`, no `GetAccountBalanceUseCase` e no `RegisterBalanceAdjustmentUseCase` |
 | `CATEGORY_NAME_ALREADY_IN_USE` | 409 | `CategoryNameAlreadyInUseError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
+| `CATEGORY_HAS_LINKED_RECORDS` | 409 | `CategoryHasLinkedRecordsError`, no `DeleteCategoryUseCase`, para a categoria com transações, subcategorias ou orçamento |
 | `CATEGORY_DEPTH_EXCEEDED` | 422 | `CategoryDepthExceededError`, no `CreateCategoryUseCase` e no `UpdateCategoryUseCase` |
 | `INCOMPATIBLE_CATEGORY_NATURE` | 422 | `IncompatibleCategoryNatureError`, no `CreateCategoryUseCase`, no `UpdateCategoryUseCase`, no `CreateTransactionUseCase`, no `EditTransactionUseCase`, no `CreateBudgetUseCase` e no `EditBudgetUseCase` |
 | `ARCHIVED_CATEGORY` | 422 | `ArchivedCategoryError`, no `CreateTransactionUseCase` e no `EditTransactionUseCase` |
@@ -126,6 +127,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `AccountHasLinkedRecordsError` | `src/domain/account/application/use-cases/errors/account-has-linked-records-error.ts` | `ACCOUNT_HAS_LINKED_RECORDS` | `A conta possui registros vinculados`; o caso de uso informa o vínculo, como em `A conta não pode ser excluída porque possui transações vinculadas; ela pode ser arquivada` |
 | `AccountWithoutBalanceError` | `src/domain/account/application/use-cases/errors/account-without-balance-error.ts` | `ACCOUNT_WITHOUT_BALANCE` | `A conta de cartão de crédito não possui saldo, e sim limite e faturas` |
 | `CategoryNameAlreadyInUseError` | `src/domain/category/application/use-cases/errors/category-name-already-in-use-error.ts` | `CATEGORY_NAME_ALREADY_IN_USE` | `Já existe uma categoria com este nome no mesmo nível` |
+| `CategoryHasLinkedRecordsError` | `src/domain/category/application/use-cases/errors/category-has-linked-records-error.ts` | `CATEGORY_HAS_LINKED_RECORDS` | `A categoria possui registros vinculados`; o caso de uso informa o vínculo, como em `A categoria não pode ser excluída porque possui transações vinculadas; ela pode ser arquivada` |
 | `CategoryDepthExceededError` | `src/domain/category/application/use-cases/errors/category-depth-exceeded-error.ts` | `CATEGORY_DEPTH_EXCEEDED` | `Uma subcategoria não pode ter subcategorias` |
 | `IncompatibleCategoryNatureError` | `src/domain/category/application/use-cases/errors/incompatible-category-nature-error.ts` | `INCOMPATIBLE_CATEGORY_NATURE` | `A natureza da subcategoria deve ser igual à da categoria à qual está vinculada`; o orçamento informa `O orçamento não aceita categoria de natureza "Receita"` |
 | `ArchivedCategoryError` | `src/domain/category/application/use-cases/errors/archived-category-error.ts` | `ARCHIVED_CATEGORY` | `A categoria arquivada não pode ser usada na transação` |
