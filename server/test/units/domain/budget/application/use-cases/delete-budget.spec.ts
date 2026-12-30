@@ -4,6 +4,7 @@ import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { DeleteBudgetUseCase } from '@domain/budget/application/use-cases/delete-budget'
 import { InMemoryBudgetsRepository } from '@infra/database/in-memory/in-memory-budgets-repository'
+import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { makeBudget } from '@tests/factories/make-budget'
 
 const ownerId = new UniqueEntityID('owner-a')
@@ -14,7 +15,7 @@ let sut: DeleteBudgetUseCase
 describe('Excluir orçamento', () => {
   beforeEach(async () => {
     budgetsRepository = new InMemoryBudgetsRepository()
-    sut = new DeleteBudgetUseCase(budgetsRepository)
+    sut = new DeleteBudgetUseCase(budgetsRepository, new InMemoryUnitOfWork())
 
     await budgetsRepository.create(makeBudget({ ownerId }, new UniqueEntityID('budget-1')))
     await budgetsRepository.create(makeBudget({ ownerId }, new UniqueEntityID('budget-2')))

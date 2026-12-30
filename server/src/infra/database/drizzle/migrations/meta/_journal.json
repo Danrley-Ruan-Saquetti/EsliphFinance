@@ -169,6 +169,13 @@
       "when": 1798584965776,
       "tag": "0023_create_budgets",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798586928478,
+      "tag": "0024_create_budget_limits",
+      "breakpoints": true
     }
   ]
 }
