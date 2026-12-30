@@ -14,6 +14,8 @@ import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memo
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeCreditCardAccount } from '@tests/factories/make-account'
+import { makeCategory } from '@tests/factories/make-category'
+import { makeDebitCard } from '@tests/factories/make-debit-card'
 import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -24,6 +26,7 @@ const ownerId = new UniqueEntityID(OWNER_ID)
 const JANUARY_10 = LocalDate.parse('2027-01-10')
 const FEBRUARY_10 = LocalDate.parse('2027-02-10')
 const MARCH_10 = LocalDate.parse('2027-03-10')
+const ARCHIVED_AT = new Date('2027-01-05T12:00:00Z')
 
 let transactionsRepository: InMemoryTransactionsRepository
 let recurrencesRepository: InMemoryRecurrencesRepository
@@ -56,7 +59,7 @@ describe('Efetivar ocorrência', () => {
     await addSeries('recurrence-1', 'account-1')
   })
 
-  async function addSeries(id: string, accountId: string): Promise<void> {
+  async function addSeries(id: string, accountId: string, override: Parameters<typeof makeStandardRecurrence>[0] = {}): Promise<void> {
     await recurrencesRepository.create(
       makeStandardRecurrence(
         {
@@ -65,6 +68,7 @@ describe('Efetivar ocorrência', () => {
           startDate: LocalDate.parse('2026-12-10'),
           amount: Money.fromCents(1000),
           tagIds: [new UniqueEntityID('tag-1')],
+          ...override,
         },
         new UniqueEntityID(id),
       ),
@@ -75,8 +79,8 @@ describe('Efetivar ocorrência', () => {
     return { recurrenceId: 'recurrence-1', occurrenceDate: JANUARY_10, ownerId: OWNER_ID, ...override }
   }
 
-  function calculatedDates(): string[] {
-    return recurrencesRepository.items[0].listOccurrences({ to: MARCH_10 }).map(({ date }) => date.toString())
+  function calculatedDates(segmentIndex = 0): string[] {
+    return recurrencesRepository.items[segmentIndex].listOccurrences({ to: MARCH_10 }).map(({ date }) => date.toString())
   }
 
   it('deve gravar a ocorrência como "Efetivada", com os dados da série, que deixa de calculá-la (RN-0063, RN-0086)', async () => {
@@ -113,6 +117,47 @@ describe('Efetivar ocorrência', () => {
     await sut.execute(request())
 
     expect(transactionsRepository.items[0].isException).toBe(false)
+  })
+
+  it.each([
+    { segment: 'primeiro', segmentIndex: 0, occurrenceDate: JANUARY_10, remainingDates: [[], ['2027-02-10', '2027-03-10']] },
+    { segment: 'segundo', segmentIndex: 1, occurrenceDate: FEBRUARY_10, remainingDates: [['2027-01-10'], ['2027-03-10']] },
+  ])(
+    'deve tirar do cálculo só a data do $segment trecho quando a série está dividida (RN-0063, RN-0066)',
+    async ({ segmentIndex, occurrenceDate, remainingDates }) => {
+      await recurrencesRepository.create(recurrencesRepository.items[0].splitAt(FEBRUARY_10))
+
+      const result = await sut.execute(request({ occurrenceDate }))
+
+      expect(result.isRight()).toBe(true)
+      expect(transactionsRepository.items).toHaveLength(1)
+      expect(transactionsRepository.items[0].recurrenceId?.equals(recurrencesRepository.items[segmentIndex].id)).toBe(true)
+      expect([calculatedDates(0), calculatedDates(1)]).toEqual(remainingDates)
+    },
+  )
+
+  it('deve efetivar com a categoria arquivada que a repetição já usava (RN-0216)', async () => {
+    const category = makeCategory({ ownerId, archivedAt: ARCHIVED_AT })
+
+    await addSeries('archived-category-recurrence', 'account-1', { categoryId: category.id })
+
+    const result = await sut.execute(request({ recurrenceId: 'archived-category-recurrence' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[0].status).toBe(TransactionStatus.Settled)
+    expect(transactionsRepository.items[0].categoryId?.equals(category.id)).toBe(true)
+  })
+
+  it('deve efetivar com o cartão de débito arquivado que a repetição já usava (RN-0216)', async () => {
+    const debitCard = makeDebitCard({ ownerId, accountId: new UniqueEntityID('account-1'), archivedAt: ARCHIVED_AT })
+
+    await addSeries('archived-card-recurrence', 'account-1', { debitCardId: debitCard.id })
+
+    const result = await sut.execute(request({ recurrenceId: 'archived-card-recurrence' }))
+
+    expect(result.isRight()).toBe(true)
+    expect(transactionsRepository.items[0].status).toBe(TransactionStatus.Settled)
+    expect(transactionsRepository.items[0].debitCardId?.equals(debitCard.id)).toBe(true)
   })
 
   it('deve efetivar a ocorrência de hoje sem data informada (RN-0131)', async () => {
