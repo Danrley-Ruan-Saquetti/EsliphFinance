@@ -1,30 +1,33 @@
 import { Controller, Get, Query } from '@nestjs/common'
 import { z } from 'zod'
 
+import { GetCategorySpendingUseCase } from '@domain/dashboard/application/use-cases/get-category-spending'
 import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
+import { CategorySpendingPresenter } from '@infra/http/presenters/category-spending-presenter'
 import { MoneyPresenter } from '@infra/http/presenters/money-presenter'
 import { MonthlyTotalsPresenter } from '@infra/http/presenters/monthly-totals-presenter'
 import { monthSchema } from '@infra/http/schemas/month-schema'
 
-const monthlyTotalsQuerySchema = z.object({
+const selectedMonthQuerySchema = z.object({
   month: monthSchema.optional(),
 })
 
-type MonthlyTotalsQuery = z.infer<typeof monthlyTotalsQuerySchema>
+type SelectedMonthQuery = z.infer<typeof selectedMonthQuerySchema>
 
 @Controller('/dashboard')
 export class DashboardController {
   constructor(
     private readonly getMonthlyTotals: GetMonthlyTotalsUseCase,
     private readonly getConsolidatedBalance: GetConsolidatedBalanceUseCase,
+    private readonly getCategorySpending: GetCategorySpendingUseCase,
   ) {}
 
   @Get('/monthly-totals')
-  async monthlyTotals(@Query(new ZodValidationPipe(monthlyTotalsQuerySchema)) query: MonthlyTotalsQuery, @CurrentUser() currentUser: AuthenticatedUser) {
+  async monthlyTotals(@Query(new ZodValidationPipe(selectedMonthQuerySchema)) query: SelectedMonthQuery, @CurrentUser() currentUser: AuthenticatedUser) {
     const result = await this.getMonthlyTotals.execute({ ...query, ownerId: currentUser.id })
 
     if (result.isLeft()) {
@@ -32,6 +35,17 @@ export class DashboardController {
     }
 
     return { monthlyTotals: MonthlyTotalsPresenter.toHTTP(result.value) }
+  }
+
+  @Get('/category-spending')
+  async categorySpending(@Query(new ZodValidationPipe(selectedMonthQuerySchema)) query: SelectedMonthQuery, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.getCategorySpending.execute({ ...query, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { categorySpending: CategorySpendingPresenter.toHTTP(result.value) }
   }
 
   @Get('/consolidated-balance')

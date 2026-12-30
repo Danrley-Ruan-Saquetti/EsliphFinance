@@ -3,6 +3,7 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import {
   AccountTransactionTotals,
+  CategoryExpenseTotals,
   IncomeAndExpenseTotals,
   TransactionsListFilter,
   TransactionsRepository,
@@ -138,6 +139,22 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
         planned: sumAmountsWhere(transactions, TransactionType.Expense, TransactionStatus.Planned),
       },
     }
+  }
+
+  async sumExpensesPerCategoryByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryExpenseTotals[]> {
+    const transactions = await this.findMany({ ownerId, from, to })
+    const expenses = transactions.filter(transaction => transaction.type === TransactionType.Expense)
+    const categoryIds = new Set(expenses.map(expense => expense.categoryId!.toString()))
+
+    return [...categoryIds].map(categoryId => {
+      const categoryExpenses = expenses.filter(expense => expense.categoryId!.toString() === categoryId)
+
+      return {
+        categoryId,
+        settled: sumAmountsWhere(categoryExpenses, TransactionType.Expense, TransactionStatus.Settled),
+        planned: sumAmountsWhere(categoryExpenses, TransactionType.Expense, TransactionStatus.Planned),
+      }
+    })
   }
 
   sumSettledAmountsByAccountIds(accountIds: string[]): Promise<Money> {

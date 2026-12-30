@@ -40,6 +40,7 @@ import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-c
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
+import { GetCategorySpendingUseCase } from '@domain/dashboard/application/use-cases/get-category-spending'
 import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import { GoalsRepository } from '@domain/goal/application/repositories/goals-repository'
@@ -944,6 +945,19 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         clock: Clock,
       ) => new GetMonthlyTotalsUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
       inject: [TransactionsRepository, RefundsRepository, RecurrencesRepository, UsersRepository, Clock],
+    },
+    {
+      provide: GetCategorySpendingUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        categoriesRepository: CategoriesRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+      ) =>
+        new GetCategorySpendingUseCase(transactionsRepository, refundsRepository, recurrencesRepository, categoriesRepository, usersRepository, clock),
+      inject: [TransactionsRepository, RefundsRepository, RecurrencesRepository, CategoriesRepository, UsersRepository, Clock],
     },
     {
       provide: GetConsolidatedBalanceUseCase,

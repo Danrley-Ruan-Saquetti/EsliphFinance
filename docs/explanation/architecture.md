@@ -46,7 +46,7 @@ A fundação está pronta e o domínio não. Esta versão tem:
 - o contexto de faturas, com o período e o vencimento da _Fatura_, a atribuição do lançamento em _Conta_ de cartão e a consulta em `/invoices`, com o saldo anterior, o valor total, o saldo devedor e a situação, o **pagamento** em `/invoices/:invoiceId/payments` e `/invoice-payments`, e o **limite disponível** do cartão em `/accounts/:accountId/available-limit`. Ver [Faturas](domains/invoice.md).
 - o contexto de metas, com o cadastro, a consulta, a listagem, a edição e a exclusão da _Meta_ e o progresso dela pelo saldo da conta vinculada, em `/goals`. Ver [Metas](domains/goal.md).
 - o contexto de orçamentos, com o cadastro, a consulta, a listagem por mês, a edição, a alteração do **valor limite**, geral ou de um mês, e a exclusão do _Orçamento_ de uma _Categoria_, em `/budgets`. Ver [Orçamentos](domains/budget.md).
-- o contexto do painel, com o saldo consolidado em `/dashboard/consolidated-balance` e os totais de receitas e despesas do mês em `/dashboard/monthly-totals`. Ver [Painel](domains/dashboard.md).
+- o contexto do painel, com o saldo consolidado em `/dashboard/consolidated-balance`, os totais de receitas e despesas do mês em `/dashboard/monthly-totals` e os gastos por _Categoria_ em `/dashboard/category-spending`. Ver [Painel](domains/dashboard.md).
 
 Os outros contextos (lançamentos favoritos…) vão ser construídos a partir dos requisitos em `docs/requirements/`.
 

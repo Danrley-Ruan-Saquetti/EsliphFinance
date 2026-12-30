@@ -6,12 +6,14 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import {
   AccountTransactionTotals,
+  CategoryExpenseTotals,
   IncomeAndExpenseTotals,
   TransactionsListFilter,
   TransactionsRepository,
 } from '@domain/transaction/application/repositories/transactions-repository'
 import { Transaction } from '@domain/transaction/enterprise/entities/transaction'
 import { TransactionStatus } from '@domain/transaction/enterprise/entities/transaction-status'
+import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleTransactionMapper, TransactionRecord } from '@infra/database/drizzle/mappers/drizzle-transaction-mapper'
 import { recurrences, transactions, transactionTags } from '@infra/database/drizzle/schemas'
@@ -196,6 +198,31 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
       income: { settled: Money.fromCents(totals.settledIncome), planned: Money.fromCents(totals.plannedIncome) },
       expenses: { settled: Money.fromCents(totals.settledExpenses), planned: Money.fromCents(totals.plannedExpenses) },
     }
+  }
+
+  async sumExpensesPerCategoryByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryExpenseTotals[]> {
+    const records = await this.txHost.tx
+      .select({
+        categoryId: sql<string>`${transactions.categoryId}`,
+        settled: sumAmountsWhere('expense', 'settled'),
+        planned: sumAmountsWhere('expense', 'planned'),
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.ownerId, ownerId),
+          eq(transactions.type, TransactionType.Expense),
+          gte(transactions.date, from.toString()),
+          lte(transactions.date, to.toString()),
+        ),
+      )
+      .groupBy(transactions.categoryId)
+
+    return records.map(({ categoryId, settled, planned }) => ({
+      categoryId,
+      settled: Money.fromCents(settled),
+      planned: Money.fromCents(planned),
+    }))
   }
 
   async sumSettledAmountsByAccountIds(accountIds: string[]): Promise<Money> {
