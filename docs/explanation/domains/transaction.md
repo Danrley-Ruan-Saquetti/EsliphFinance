@@ -130,7 +130,7 @@ O resto é igual em todas: _Contas_, categoria, cartão de débito, descrição 
 
 A repetição, as parcelas e as _Faturas_ são gravadas na mesma `UnitOfWork`: se uma falha, nenhuma fica (RNF-0008).
 
-Cada parcela é uma _Transação_ comum, com `installment: { recurrenceId, number, total }` na resposta de toda rota que a devolve, e `installment: null` nas outras. Efetivar, reverter, estornar ou excluir uma parcela alcança só ela, e as demais mantêm o número e o total. A edição alcança o [escopo](#escopo-na-série) pedido. O porquê da tabela própria está no ADR-0015.
+Cada parcela é uma _Transação_ comum, com `installment: { recurrenceId, number, total }` na resposta de toda rota que a devolve, e `installment: null` nas outras. Efetivar, reverter ou estornar uma parcela alcança só ela, e as demais mantêm o número e o total. A edição e a [exclusão](#exclusão-com-escopo) alcançam o [escopo](#escopo-na-série) pedido. O porquê da tabela própria está no ADR-0015.
 
 ## Repetição Padrão
 
@@ -145,7 +145,7 @@ A criação e a _Transferência_ aceitam `recurrence: { type: "standard", freque
 
 A criação grava só a _Transação_ marcada, com o `recurrenceId` da série. As _Ocorrências_ seguintes são calculadas na leitura e nunca gravadas por ela: a _Ocorrência_ é gravada quando é [editada sozinha](#escopo-na-série) (RN-0063). `Recurrence.listOccurrences` devolve cada uma como uma `Transaction` em memória, "Prevista" também quando a data já passou (RN-0204), com a _Conta_, a categoria, o cartão de débito, o **valor**, a **descrição** e as _Tags_ que a série guarda. Na _Conta_ de cartão, só a _Fatura_ da _Transação_ marcada é aberta.
 
-A série tem a sua própria cópia desses dados. Efetivar ou excluir a _Transação_ marcada alcança só ela, e as _Ocorrências_ continuam. A edição faz o mesmo, a não ser que peça outro [escopo](#escopo-na-série). O porquê está no ADR-0018.
+A série tem a sua própria cópia desses dados. Efetivar a _Transação_ marcada alcança só ela, e as _Ocorrências_ continuam. A edição e a [exclusão](#exclusão-com-escopo) fazem o mesmo, a não ser que peçam outro [escopo](#escopo-na-série). O porquê está no ADR-0018.
 
 As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 
@@ -330,6 +330,27 @@ As restrições de quem tem _Estornos_ só leem a soma deles quando a requisiç�
 
 A primeira leitura é `TransactionsRepository.findByIdForUpdate`, dentro da `UnitOfWork`. A exclusão trava a _Transação_ antes de apagar os _Estornos_ e os vínculos com _Tags_, na mesma ordem do [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta): se os dois alcançam a mesma parcela, um espera o outro, e a exclusão que chega depois responde `404`.
 
+### Exclusão com escopo
+
+A exclusão na série aceita os mesmos três [escopos](#escopo-na-série) da edição (RN-0066), no parâmetro de consulta `scope`, porque o corpo de um `DELETE` pode ser descartado no caminho. Sem ele, vale `only_this`. A _Transação_ gravada é excluída em `DELETE /transactions/:transactionId`, e a _Ocorrência_ calculada, em `DELETE /recurrences/:recurrenceId/occurrences/:occurrenceDate`.
+
+| Escopo | Repetição "Padrão" | Parcelas |
+| ------ | ------------------ | -------- |
+| `only_this` | a data deixa de ser calculada, sem gravar _Transação_; a gravada é apagada, e a data dela já não era calculada | a parcela é apagada |
+| `this_and_future` | o trecho que contém a data termina na última _Ocorrência_ anterior que ainda não foi gravada; os trechos seguintes e as gravadas a partir dela são apagados | a parcela e as de número maior são apagadas |
+| `all` | todos os trechos e todas as gravadas são apagados | a repetição e todas as parcelas são apagadas |
+
+O `SeriesRemover` cuida dos dois escopos maiores. Eles apagam também as "Efetivadas" do escopo, e cada _Transação_ apagada leva os seus _Estornos_ (RN-0101). A _Ocorrência_ gravada é comparada pela data original, e não pela data editada. As _Ocorrências_ editadas sozinhas são apagadas com as outras, de forma provisória (DA-0044).
+
+"Esta e as futuras" a partir da _Transação_ marcada ou da primeira parcela alcança a série inteira e apaga também a linha de `recurrences`. As parcelas que ficam mantêm o número e o total. Tudo é gravado na mesma `UnitOfWork` (RNF-0008).
+
+| Situação | Resposta |
+| -------- | -------- |
+| `scope` fora dos três valores, ou `occurrenceDate` inexistente ou fora de `AAAA-MM-DD` | `422 VALIDATION_FAILED` |
+| `this_and_future` ou `all` numa _Transação_ que não se repete | `422 INCOMPATIBLE_TRANSACTION_FIELD` |
+| Repetição inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Data que a série não gera, já excluída, ou de _Ocorrência_ já gravada | `404`: a gravada é excluída pelo id |
+
 ## Estornos
 
 `POST /transactions/:transactionId/refunds` recebe `amount` e `date` e responde `201 { refund }` (RF-0016, RN-0096). O _Estorno_ é a entidade `Refund`, deste contexto, com o dono, a _Transação_ estornada, o **valor** (`Money`, maior que zero) e a **data** (`LocalDate`, RN-0128). Ele não guarda a _Conta_: ela é sempre a da _Transação_ estornada (RN-0095), inclusive depois de uma edição que troque a _Conta_ da despesa.
@@ -441,7 +462,6 @@ A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` 
 
 ## O que ainda não existe
 
-- A exclusão com escopo (RN-0066) de uma _Ocorrência_ da repetição "Padrão" ou de uma parcela. Excluir a _Transação_ marcada não encerra as _Ocorrências_: a série só termina antes da **data final** pelo [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta).
 - A efetivação da _Ocorrência_ calculada, que a grava (RN-0063). Por enquanto ela precisa ser editada com "Somente esta" antes de ser efetivada.
 - Os **anexos** (RN-0051).
 - A antecipação de parcelas (RN-0068).

@@ -310,6 +310,42 @@ describe('Recurrence', () => {
     })
   })
 
+  describe('skipOccurrence', () => {
+    it('deve deixar de calcular só a ocorrência da data (RN-0066)', () => {
+      const recurrence = makeStandardRecurrence()
+
+      recurrence.skipOccurrence(LocalDate.parse('2027-02-10'))
+
+      expect(recurrence.listOccurrences({ to: LocalDate.parse('2027-03-31') }).map(({ date }) => date.toString())).toEqual(['2027-01-10', '2027-03-10'])
+    })
+
+    it('deve recusar a data que a série não calcula e a repetição do tipo "Parcelas" (RN-0063)', () => {
+      const february = LocalDate.parse('2027-02-10')
+
+      expect(() => makeStandardRecurrence({ savedDates: [february] }).skipOccurrence(february)).toThrow(InvariantError)
+      expect(() => createInstallments(2).skipOccurrence(february)).toThrow(InvariantError)
+    })
+  })
+
+  describe('endBefore', () => {
+    it('deve terminar na última ocorrência antes da data, sem as datas gravadas seguintes (RN-0066)', () => {
+      const january = LocalDate.parse('2027-01-10')
+      const savedDates = [january, LocalDate.parse('2027-04-10')]
+      const recurrence = makeStandardRecurrence({ savedDates })
+
+      recurrence.endBefore(LocalDate.parse('2027-03-10'))
+
+      expect(recurrence.series?.endDate?.toString()).toBe('2027-02-10')
+      expect(recurrence.series?.savedDates).toEqual([january])
+    })
+
+    it('deve recusar a data em que a série começa (RN-0066)', () => {
+      const recurrence = makeStandardRecurrence({ startDate: JANUARY_31 })
+
+      expect(() => recurrence.endBefore(JANUARY_31)).toThrow(InvariantError)
+    })
+  })
+
   describe('splitAt', () => {
     const february28 = LocalDate.parse('2027-02-28')
     const until = LocalDate.parse('2027-04-30')
