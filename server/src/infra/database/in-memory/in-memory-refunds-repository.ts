@@ -1,6 +1,6 @@
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
-import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
+import { CategoryRefundTotal, RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { Refund } from '@domain/transaction/enterprise/entities/refund'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 
@@ -42,9 +42,25 @@ export class InMemoryRefundsRepository extends RefundsRepository {
   }
 
   sumAmountsByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<Money> {
-    const matches = this.items.filter(refund => refund.ownerId.toString() === ownerId && !refund.date.isBefore(from) && !refund.date.isAfter(to))
+    return Promise.resolve(sumAmounts(this.itemsOfOwner(ownerId, from, to)))
+  }
 
-    return Promise.resolve(sumAmounts(matches))
+  sumAmountsPerCategoryByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryRefundTotal[]> {
+    const refundedByCategoryId = new Map<string, Money>()
+
+    for (const refund of this.itemsOfOwner(ownerId, from, to)) {
+      const transaction = this.transactionsRepository.items.find(({ id }) => id.equals(refund.transactionId))
+      const categoryId = transaction!.categoryId!.toString()
+      const refunded = refundedByCategoryId.get(categoryId) ?? Money.zero()
+
+      refundedByCategoryId.set(categoryId, refunded.add(refund.amount))
+    }
+
+    return Promise.resolve([...refundedByCategoryId].map(([categoryId, refunded]) => ({ categoryId, refunded })))
+  }
+
+  private itemsOfOwner(ownerId: string, from: LocalDate, to: LocalDate): Refund[] {
+    return this.items.filter(refund => refund.ownerId.toString() === ownerId && !refund.date.isBefore(from) && !refund.date.isAfter(to))
   }
 
   private itemsOf(accountIds: string[]): Refund[] {
