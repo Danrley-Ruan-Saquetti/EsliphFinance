@@ -1,6 +1,6 @@
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
-import { CategoryRefundTotal, RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
+import { CategoryRefundTotal, MonthlyRefundTotal, RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { Refund } from '@domain/transaction/enterprise/entities/refund'
 import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 
@@ -43,6 +43,19 @@ export class InMemoryRefundsRepository extends RefundsRepository {
 
   sumAmountsByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<Money> {
     return Promise.resolve(sumAmounts(this.itemsOfOwner(ownerId, from, to)))
+  }
+
+  sumAmountsPerMonthByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<MonthlyRefundTotal[]> {
+    const refunds = this.itemsOfOwner(ownerId, from, to)
+    const months = new Set(refunds.map(refund => refund.date.startOfMonth().toString()))
+
+    const totals = [...months].map(text => {
+      const month = LocalDate.parse(text)
+
+      return { month, refunded: sumAmounts(this.itemsOfOwner(ownerId, month, month.endOfMonth())) }
+    })
+
+    return Promise.resolve(totals)
   }
 
   sumAmountsPerCategoryByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryRefundTotal[]> {

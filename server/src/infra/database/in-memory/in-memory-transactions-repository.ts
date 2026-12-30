@@ -5,6 +5,7 @@ import {
   AccountTransactionTotals,
   CategoryExpenseTotals,
   IncomeAndExpenseTotals,
+  MonthlyIncomeAndExpenseTotals,
   TransactionsListFilter,
   TransactionsRepository,
 } from '@domain/transaction/application/repositories/transactions-repository'
@@ -143,6 +144,20 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
         planned: sumAmountsWhere(transactions, TransactionType.Expense, TransactionStatus.Planned),
       },
     }
+  }
+
+  async sumIncomeAndExpensesPerMonthByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<MonthlyIncomeAndExpenseTotals[]> {
+    const transactions = await this.findMany({ ownerId, from, to })
+    const months = new Set(transactions.map(transaction => transaction.date.startOfMonth().toString()))
+
+    return Promise.all(
+      [...months].map(async text => {
+        const month = LocalDate.parse(text)
+        const totals = await this.sumIncomeAndExpensesByOwnerId(ownerId, month, month.endOfMonth())
+
+        return { month, ...totals }
+      }),
+    )
   }
 
   async sumExpensesPerCategoryByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryExpenseTotals[]> {

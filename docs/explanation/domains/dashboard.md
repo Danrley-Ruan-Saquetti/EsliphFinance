@@ -1,8 +1,8 @@
 # Painel
 
-> **Cobre** `server/src/domain/dashboard` · **Requisitos** RF-0014 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0025 · RN-0035 · RN-0047 · RN-0050 · RN-0077 · RN-0078 · RN-0099 · RN-0129 · RN-0134 · RN-0142 · RN-0143 · RN-0204 · RN-0211 · **Decisões** ADR-0012 · ADR-0018
+> **Cobre** `server/src/domain/dashboard` · **Requisitos** RF-0014 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0025 · RN-0035 · RN-0047 · RN-0050 · RN-0077 · RN-0078 · RN-0099 · RN-0129 · RN-0134 · RN-0142 · RN-0143 · RN-0144 · RN-0204 · RN-0210 · RN-0211 · **Decisões** ADR-0012 · ADR-0018
 
-O painel junta indicadores calculados sobre os registros dos outros contextos. Ele não tem entidade nem tabela: cada indicador é um caso de uso de leitura, com a sua rota em `/dashboard`. Hoje existem três: o **saldo consolidado**, o de receitas e despesas do mês e o de gastos por _Categoria_.
+O painel junta indicadores calculados sobre os registros dos outros contextos. Ele não tem entidade nem tabela: cada indicador é um caso de uso de leitura, com a sua rota em `/dashboard`. Hoje existem quatro: o **saldo consolidado**, o de receitas e despesas do mês, o da evolução mensal e o de gastos por _Categoria_.
 
 ## Saldo consolidado
 
@@ -34,6 +34,12 @@ O que decide o mês é a **data** de cada lançamento, do primeiro ao último di
 - **_Conta_ arquivada.** Os lançamentos dela continuam nos totais, porque o arquivamento preserva o histórico (RN-0025). É o contrário do **saldo consolidado**, que a deixa fora (RN-0077).
 - **_Transferência_ e ajuste de saldo.** Ficam fora (RN-0047, RN-0134). A _Transferência_ não é "Receita" nem "Despesa", e o **ajuste de saldo** mora em outra tabela, que o caso de uso não lê.
 
+## Evolução mensal
+
+`GET /dashboard/monthly-evolution` devolve as receitas e as despesas do mês corrente e dos 5 anteriores (RN-0144, RN-0210), do mais antigo ao corrente. O mês corrente é o do fuso do _Usuário_ (RN-0129), e a rota não recebe parâmetro. O mês sem lançamento aparece zerado, então a série tem sempre seis itens, cada um no formato das [receitas e despesas do mês](#receitas-e-despesas-do-mês).
+
+`GetMonthlyEvolutionUseCase` usa os mesmos critérios de soma, e a composição do _Estorno_ e das _Ocorrências_ com o que está gravado é a mesma função, `composeMonthlyTotals`. O mês corrente entra inteiro, até o último dia.
+
 ## Gastos por Categoria
 
 `GET /dashboard/category-spending` devolve as despesas do mês selecionado agrupadas por _Categoria_, separando o efetivado (`settled`) do previsto (`planned`) (RN-0143). `GetCategorySpendingUseCase` segue os mesmos critérios das [receitas e despesas do mês](#receitas-e-despesas-do-mês): a mesma **data** decide o mês, as mesmas _Ocorrências_ entram no previsto (RN-0204), e a _Transferência_, o **ajuste de saldo** e as receitas ficam fora. Por isso a soma dos gastos de todas as _Categorias_ é igual ao total de despesas do mês, no efetivado e no previsto.
@@ -55,6 +61,8 @@ Com o mês informado, o fuso não muda nada: a **data** do lançamento é de cal
 
 Nas receitas e despesas do mês, as _Transações_ e os _Estornos_ são somados no banco, por `TransactionsRepository.sumIncomeAndExpensesByOwnerId` e `RefundsRepository.sumAmountsByOwnerId`, e o caso de uso não carrega os lançamentos do mês. As _Ocorrências_ não estão no banco (ADR-0018): o caso de uso as calcula a partir das _Repetições_ e soma o resultado ao previsto.
 
+Na evolução mensal, o banco soma a janela inteira agrupada por mês, por `TransactionsRepository.sumIncomeAndExpensesPerMonthByOwnerId` e `RefundsRepository.sumAmountsPerMonthByOwnerId`, e as _Repetições_ são lidas uma vez. O número de consultas não cresce com o número de meses. Nenhuma medição foi feita.
+
 Nos gastos por _Categoria_, o banco também soma, agrupando pela **categoria** da _Transação_: `TransactionsRepository.sumExpensesPerCategoryByOwnerId` e `RefundsRepository.sumAmountsPerCategoryByOwnerId`. A função `sumExpensesByCategory`, do contexto de transações, junta as duas somas às _Ocorrências_, e é a mesma do [consumo do _Orçamento_](budget.md#consumo-do-mês). O caso de uso sobe o gasto das subcategorias para a raiz, com as _Categorias_ do _Usuário_ carregadas uma vez. O número de consultas não cresce com o número de _Categorias_. Nenhuma medição foi feita.
 
 As somas ficam nas portas do contexto de transações, que é o dono das tabelas. O painel não tem porta própria.
@@ -62,4 +70,3 @@ As somas ficam nas portas do contexto de transações, que é o dono das tabelas
 ## O que ainda não existe
 
 - As _Transações_ "A classificar" à parte nos gastos por _Categoria_ (RN-0165). Elas nascem da importação, que ainda não existe; hoje toda despesa tem **categoria** (RN-0042).
-- A evolução mensal (RN-0144).

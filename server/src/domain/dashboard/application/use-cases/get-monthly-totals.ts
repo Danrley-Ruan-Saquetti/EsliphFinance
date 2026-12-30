@@ -48,14 +48,17 @@ export class GetMonthlyTotalsUseCase implements UseCase<GetMonthlyTotalsRequest,
 
     const occurrences = recurrences.flatMap(recurrence => recurrence.listOccurrences({ from, to }))
 
-    return right({
-      month: from,
-      income: { settled: income.settled, planned: income.planned.add(sumAmountsOfType(occurrences, TransactionType.Income)) },
-      expenses: {
-        settled: expenses.settled.subtract(refunded),
-        planned: expenses.planned.add(sumAmountsOfType(occurrences, TransactionType.Expense)),
-      },
-    })
+    return right({ month: from, ...composeMonthlyTotals({ income, expenses }, refunded, occurrences) })
+  }
+}
+
+export function composeMonthlyTotals({ income, expenses }: IncomeAndExpenseTotals, refunded: Money, occurrences: Transaction[]): IncomeAndExpenseTotals {
+  return {
+    income: { settled: income.settled, planned: income.planned.add(sumAmountsOfType(occurrences, TransactionType.Income)) },
+    expenses: {
+      settled: expenses.settled.subtract(refunded),
+      planned: expenses.planned.add(sumAmountsOfType(occurrences, TransactionType.Expense)),
+    },
   }
 }
 

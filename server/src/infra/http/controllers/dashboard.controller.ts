@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { GetCategorySpendingUseCase } from '@domain/dashboard/application/use-cases/get-category-spending'
 import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
+import { GetMonthlyEvolutionUseCase } from '@domain/dashboard/application/use-cases/get-monthly-evolution'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
@@ -24,6 +25,7 @@ export class DashboardController {
     private readonly getMonthlyTotals: GetMonthlyTotalsUseCase,
     private readonly getConsolidatedBalance: GetConsolidatedBalanceUseCase,
     private readonly getCategorySpending: GetCategorySpendingUseCase,
+    private readonly getMonthlyEvolution: GetMonthlyEvolutionUseCase,
   ) {}
 
   @Get('/monthly-totals')
@@ -35,6 +37,17 @@ export class DashboardController {
     }
 
     return { monthlyTotals: MonthlyTotalsPresenter.toHTTP(result.value) }
+  }
+
+  @Get('/monthly-evolution')
+  async monthlyEvolution(@CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.getMonthlyEvolution.execute({ ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { monthlyEvolution: result.value.map(totals => MonthlyTotalsPresenter.toHTTP(totals)) }
   }
 
   @Get('/category-spending')
