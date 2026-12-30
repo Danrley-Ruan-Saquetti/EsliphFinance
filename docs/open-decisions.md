@@ -753,3 +753,37 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. A RN-0067 protege os dados ajustados de serem trocados pelos da série, e quem pede "Todas" espera que nada da série permaneça. A 2 deixaria lançamentos de uma série que não existe mais, e o _Usuário_ teria de excluí-los um a um.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque é a leitura literal do escopo da RN-0066. A exclusão é definitiva: se a decisão for a 2, as exceções já excluídas não voltam.
+
+## DA-0045 — Fatura vencida sem seguinte, de mês anterior, na projeção de fluxo de caixa
+
+- **status:** open
+
+**Contexto**: A RN-0208 põe o **saldo devedor** de cada _Fatura_ na projeção na **data de vencimento**, e a RN-0206 cobre do mês corrente em diante. A _Fatura_ vencida que tem uma seguinte entra por ela, como **saldo anterior** (RN-0094). A que venceu antes do mês corrente e não tem seguinte fica com a data fora da projeção, e a dívida não aparece em mês nenhum. A DA-0023 pergunta se o **saldo anterior** basta para existir a _Fatura_ seguinte; esta pergunta o que a projeção faz enquanto ela não existe. O caso vizinho também acontece: a _Fatura_ vencida que tem seguinte some da projeção quando a seguinte vence depois do sexto mês, porque a dívida já passou para ela.
+
+**Impacto**: RN-0094, RN-0206, RN-0208.
+
+**Alternativas**:
+
+1. Deixar a dívida fora da projeção: só entra o que tem data dentro dos 6 meses.
+2. Somar a dívida no mês corrente, como a _Transação_ "Prevista" com data passada.
+
+**Recomendação do analista**: Alternativa 2. A dívida continua em aberto, e deixá-la de fora mostra um saldo projetado maior do que o _Usuário_ terá se a pagar.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque é a leitura literal da RN-0206 e da RN-0208.
+
+## DA-0046 — Fatura com saldo devedor negativo na projeção de fluxo de caixa
+
+- **status:** open
+
+**Contexto**: O **pagamento** acima do total e o _Estorno_ deixam o **saldo devedor** negativo (RN-0091). A RN-0208 diz que ele "entra como saída" na **data de vencimento**, e uma saída negativa seria uma entrada de dinheiro, que não acontece: o crédito abate a _Fatura_ seguinte (RN-0094), e só depois do vencimento.
+
+**Impacto**: RN-0091, RN-0094, RN-0208.
+
+**Alternativas**:
+
+1. Não somar nada no vencimento: o crédito só reduz a saída da _Fatura_ que o recebe como **saldo anterior**.
+2. Abater o crédito, já na projeção, da saída da próxima _Fatura_ da _Conta_, mesmo antes do vencimento.
+
+**Recomendação do analista**: Alternativa 2. O crédito já pertence ao _Usuário_ e vai reduzir o que ele paga na fatura seguinte.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque não move dinheiro para o saldo e usa o mesmo transporte de **saldo anterior** da consulta de _Faturas_.

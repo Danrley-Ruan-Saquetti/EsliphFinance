@@ -1,8 +1,8 @@
 # Painel
 
-> **Cobre** `server/src/domain/dashboard` · **Requisitos** RF-0014 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0025 · RN-0035 · RN-0047 · RN-0050 · RN-0077 · RN-0078 · RN-0099 · RN-0129 · RN-0134 · RN-0142 · RN-0143 · RN-0144 · RN-0204 · RN-0210 · RN-0211 · **Decisões** ADR-0012 · ADR-0018
+> **Cobre** `server/src/domain/dashboard` · **Requisitos** RF-0014 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0025 · RN-0035 · RN-0047 · RN-0050 · RN-0077 · RN-0078 · RN-0079 · RN-0094 · RN-0099 · RN-0129 · RN-0134 · RN-0142 · RN-0143 · RN-0144 · RN-0204 · RN-0206 · RN-0207 · RN-0208 · RN-0209 · RN-0210 · RN-0211 · **Decisões** ADR-0012 · ADR-0018
 
-O painel junta indicadores calculados sobre os registros dos outros contextos. Ele não tem entidade nem tabela: cada indicador é um caso de uso de leitura, com a sua rota em `/dashboard`. Hoje existem quatro: o **saldo consolidado**, o de receitas e despesas do mês, o da evolução mensal e o de gastos por _Categoria_.
+O painel junta indicadores calculados sobre os registros dos outros contextos. Ele não tem entidade nem tabela: cada indicador é um caso de uso de leitura, com a sua rota em `/dashboard`. Hoje existem cinco: o **saldo consolidado**, o de receitas e despesas do mês, o da evolução mensal, o de gastos por _Categoria_ e a projeção de fluxo de caixa.
 
 ## Saldo consolidado
 
@@ -66,6 +66,25 @@ Na evolução mensal, o banco soma a janela inteira agrupada por mês, por `Tran
 Nos gastos por _Categoria_, o banco também soma, agrupando pela **categoria** da _Transação_: `TransactionsRepository.sumExpensesPerCategoryByOwnerId` e `RefundsRepository.sumAmountsPerCategoryByOwnerId`. A função `sumExpensesByCategory`, do contexto de transações, junta as duas somas às _Ocorrências_, e é a mesma do [consumo do _Orçamento_](budget.md#consumo-do-mês). O caso de uso sobe o gasto das subcategorias para a raiz, com as _Categorias_ do _Usuário_ carregadas uma vez. O número de consultas não cresce com o número de _Categorias_. Nenhuma medição foi feita.
 
 As somas ficam nas portas do contexto de transações, que é o dono das tabelas. O painel não tem porta própria.
+
+## Projeção de fluxo de caixa
+
+`GET /dashboard/cash-flow-projection` devolve o `consolidatedBalance` de hoje e, em `months`, o `projectedBalance` ao fim de cada um dos 6 meses que começam no corrente, no fuso do _Usuário_ (RN-0206, RN-0129). Cada saldo acumula os anteriores e parte do **saldo consolidado** (RN-0207), calculado por `calculateConsolidatedBalance`, o mesmo da rota dele.
+
+| O que entra | Quando | Regra |
+| ----------- | ------ | ----- |
+| _Transações_ "Previstas" das _Contas_ somadas no consolidado | no mês da **data** | RN-0079 |
+| _Ocorrências_ não gravadas dessas _Contas_ | no mês da data de cada uma | RN-0079, RN-0204 |
+| **Saldo devedor** positivo de cada _Fatura_, como saída | no mês da **data de vencimento** | RN-0208 |
+
+- **Data passada.** A "Prevista" e a _Ocorrência_ com data anterior ao mês corrente entram nele, como no **saldo projetado** da _Conta_: continuam "Previstas" até a efetivação.
+- **_Contas_ somadas.** Só o que muda o consolidado muda a projeção. A _Transferência_ entre duas _Contas_ somadas se anula, e na que tem uma _Conta_ arquivada numa ponta conta só o lado da somada (RN-0077).
+- **Cartão.** Os lançamentos não entram um a um (RN-0209), só pelo **saldo devedor** da _Fatura_, inclusive o da _Conta_ de cartão arquivada. O valor sai de `summarizeInvoices`, a mesma função da consulta de _Faturas_.
+- **_Fatura_ vencida.** Se há uma seguinte, a dívida já está no **saldo anterior** dela (RN-0094) e a vencida não conta. Sem seguinte, ela conta quando o vencimento é do mês corrente; a de mês anterior fica fora, de forma provisória (DA-0045).
+- **Crédito na _Fatura_.** O **saldo devedor** negativo não vira entrada (DA-0046).
+- **_Ocorrência_ de cartão sem _Fatura_.** Não entra: a _Fatura_ do período só existe quando um lançamento gravado cai nela (DA-0020).
+
+As "Previstas" vêm de `TransactionsRepository.findPlannedByAccountIds` numa consulta, e as _Ocorrências_ são contadas por `Recurrence.sumOccurrencesFor`, sem materializar nenhuma. As _Faturas_ custam consultas para cada _Conta_ de cartão. Nenhuma medição foi feita.
 
 ## O que ainda não existe
 

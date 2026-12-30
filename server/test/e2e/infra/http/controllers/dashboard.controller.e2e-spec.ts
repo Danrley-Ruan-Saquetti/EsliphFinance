@@ -51,6 +51,16 @@ describe('DashboardController (e2e)', () => {
     return request(app.getHttpServer()).get(path).set('authorization', `Bearer ${token}`)
   }
 
+  async function createPlannedEntriesForNextMonth(): Promise<void> {
+    const today = new Date()
+    const nextMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 15)).toISOString().slice(0, 10)
+    const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Bancos', type: 'default' })
+    const accountId = await createResource('/accounts', 'account', { groupId, icon: 'bank', color: '#8a05be', name: 'Nubank', initialBalance: 100000 })
+    const categoryId = await createResource('/categories', 'category', { name: 'Diversos', nature: 'both', icon: 'tag', color: '#ff8800' })
+
+    await createResource('/transactions', 'transaction', { accountId, categoryId, type: 'expense', amount: 1000, date: nextMonth })
+  }
+
   async function createEntriesAroundJanuary(): Promise<void> {
     const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Bancos', type: 'default' })
     const account = { groupId, icon: 'bank', color: '#8a05be' }
@@ -307,6 +317,31 @@ describe('DashboardController (e2e)', () => {
       const response = await get('/dashboard/category-spending?month=2026-13')
 
       expect(response.statusCode).toBe(422)
+    })
+  })
+
+  describe('Get cash flow projection', () => {
+    beforeAll(async () => {
+      await cleanDatabase(app)
+
+      accessToken = await authenticate('Ana', 'ana@example.com')
+
+      await createPlannedEntriesForNextMonth()
+    })
+
+    it('GET /dashboard/cash-flow-projection responde o saldo projetado dos 6 meses', async () => {
+      const response = await get('/dashboard/cash-flow-projection')
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.cashFlowProjection.consolidatedBalance).toEqual({ amountInCents: 100000, formatted: '1000.00' })
+      expect(response.body.cashFlowProjection.months).toHaveLength(6)
+      expect(response.body.cashFlowProjection.months[5].projectedBalance).toEqual({ amountInCents: 99000, formatted: '990.00' })
+    })
+
+    it('GET /dashboard/cash-flow-projection responde 401 sem o token', async () => {
+      const response = await request(app.getHttpServer()).get('/dashboard/cash-flow-projection')
+
+      expect(response.statusCode).toBe(401)
     })
   })
 

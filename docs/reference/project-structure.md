@@ -66,7 +66,7 @@ Contextos de domínio em `src/domain/`:
 | `invoice` | `Invoice`, `InvoicePeriod`, `InvoiceStatus`, `InvoicePayment`, `InvoicesRepository`, `InvoiceTotalsRepository`, `InvoicePaymentsRepository`, `findOrOpenInvoice`, `openInvoiceForEntry`, `rescheduleInvoicesAfter`, `summarizeInvoices`, `findPayerAccount`, `calculateAvailableLimit`, `ListInvoicesUseCase`, `GetInvoiceUseCase`, `GetAvailableLimitUseCase`, `RegisterInvoicePaymentUseCase`, `EditInvoicePaymentUseCase`, `DeleteInvoicePaymentUseCase` | [Faturas](../explanation/domains/invoice.md) |
 | `goal` | `Goal`, `GoalProgress`, `GoalsRepository`, `GoalProgressCalculator`, `findAccountAvailableForGoal`, `AccountAlreadyHasGoalError`, `CreateGoalUseCase`, `ListGoalsUseCase`, `GetGoalUseCase`, `EditGoalUseCase`, `DeleteGoalUseCase` | [Metas](../explanation/domains/goal.md) |
 | `budget` | `Budget`, `BudgetsRepository`, `MonthlyBudget`, `findCategoryAvailableForBudget`, `findToday`, `CategoryAlreadyHasBudgetError`, `BudgetNotInEffectError`, `CreateBudgetUseCase`, `ListBudgetsUseCase`, `ListBudgetConsumptionUseCase`, `GetBudgetUseCase`, `EditBudgetUseCase`, `ChangeBudgetLimitUseCase`, `ChangeBudgetMonthLimitUseCase`, `DeleteBudgetUseCase` | [Orçamentos](../explanation/domains/budget.md) |
-| `dashboard` | `GetConsolidatedBalanceUseCase`, `GetMonthlyTotalsUseCase`, `GetMonthlyEvolutionUseCase`, `GetCategorySpendingUseCase` | [Painel](../explanation/domains/dashboard.md) |
+| `dashboard` | `GetConsolidatedBalanceUseCase`, `GetMonthlyTotalsUseCase`, `GetMonthlyEvolutionUseCase`, `GetCategorySpendingUseCase`, `GetCashFlowProjectionUseCase` | [Painel](../explanation/domains/dashboard.md) |
 
 ## `server/test`
 

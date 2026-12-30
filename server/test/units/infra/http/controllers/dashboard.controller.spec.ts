@@ -4,6 +4,7 @@ import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
+import { GetCashFlowProjectionUseCase } from '@domain/dashboard/application/use-cases/get-cash-flow-projection'
 import { GetCategorySpendingUseCase } from '@domain/dashboard/application/use-cases/get-category-spending'
 import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
 import { GetMonthlyEvolutionUseCase } from '@domain/dashboard/application/use-cases/get-monthly-evolution'
@@ -12,6 +13,7 @@ import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
+import { InMemoryInvoiceTotalsRepository } from '@infra/database/in-memory/in-memory-invoice-totals-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
 import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
@@ -38,16 +40,31 @@ describe('DashboardController', () => {
     const usersRepository = new InMemoryUsersRepository()
     const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
     const category = makeCategory({ ownerId })
+    const invoicesRepository = new InMemoryInvoicesRepository()
+    const balanceRepositories = {
+      transactionsRepository,
+      refundsRepository,
+      balanceAdjustmentsRepository: new InMemoryBalanceAdjustmentsRepository(),
+      invoicePaymentsRepository: new InMemoryInvoicePaymentsRepository(invoicesRepository),
+    }
 
     sut = new DashboardController(
       new GetMonthlyTotalsUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
-      new GetConsolidatedBalanceUseCase(accountsRepository, {
-        transactionsRepository,
-        refundsRepository,
-        balanceAdjustmentsRepository: new InMemoryBalanceAdjustmentsRepository(),
-        invoicePaymentsRepository: new InMemoryInvoicePaymentsRepository(new InMemoryInvoicesRepository()),
-      }),
+      new GetConsolidatedBalanceUseCase(accountsRepository, balanceRepositories),
       new GetCategorySpendingUseCase(transactionsRepository, refundsRepository, recurrencesRepository, categoriesRepository, usersRepository, clock),
+      new GetCashFlowProjectionUseCase(
+        accountsRepository,
+        transactionsRepository,
+        balanceRepositories,
+        invoicesRepository,
+        {
+          invoiceTotalsRepository: new InMemoryInvoiceTotalsRepository(invoicesRepository, transactionsRepository, refundsRepository),
+          invoicePaymentsRepository: balanceRepositories.invoicePaymentsRepository,
+          recurrencesRepository,
+        },
+        usersRepository,
+        clock,
+      ),
       new GetMonthlyEvolutionUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
     )
 
@@ -55,6 +72,19 @@ describe('DashboardController', () => {
     await accountsRepository.create(makeAccount({ ownerId, initialBalance: Money.fromCents(123456) }))
     await categoriesRepository.create(category)
     await transactionsRepository.create(makeTransaction({ ownerId, categoryId: category.id, amount: Money.fromCents(4590), date: LocalDate.parse('2026-11-10') }))
+  })
+
+  describe('cashFlowProjection', () => {
+    it('deve responder a projeção do usuário do token a partir do saldo consolidado (RN-0010, RN-0207)', async () => {
+      const response = await sut.cashFlowProjection({ id: 'owner-a' })
+
+      expect(response.cashFlowProjection.consolidatedBalance.amountInCents).toBe(123456)
+      expect(response.cashFlowProjection.months.map(({ month }) => month)).toEqual(['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05'])
+    })
+
+    it('deve lançar ResourceNotFoundError quando o usuário não existe (RN-0010)', async () => {
+      await expect(sut.cashFlowProjection({ id: 'owner-x' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
   })
 
   describe('monthlyTotals', () => {
