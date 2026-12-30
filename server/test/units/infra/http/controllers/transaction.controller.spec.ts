@@ -6,6 +6,8 @@ import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { IncompatibleCategoryNatureError } from '@domain/category/application/use-cases/errors/incompatible-category-nature-error'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
+import { SeriesEditor } from '@domain/transaction/application/services/series-editor'
+import { TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
@@ -57,11 +59,14 @@ describe('TransactionController', () => {
 
     const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
 
+    const transactionEditor = new TransactionEditor(accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, refundsRepository, tagsRepository)
+    const seriesEditor = new SeriesEditor(transactionsRepository, recurrencesRepository, accountsRepository, transactionEditor)
+
     sut = new TransactionController(
       new CreateTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, tagsRepository, recurrencesRepository),
       new GetTransactionUseCase(transactionsRepository),
       new ListTransactionsUseCase(transactionsRepository, accountsRepository, recurrencesRepository),
-      new EditTransactionUseCase(transactionsRepository, accountsRepository, categoriesRepository, debitCardsRepository, usersRepository, clock, invoicesRepository, unitOfWork, refundsRepository, tagsRepository),
+      new EditTransactionUseCase(transactionsRepository, transactionEditor, seriesEditor, unitOfWork),
       new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
       new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork, accountsRepository, invoicesRepository),
       new RevertTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),

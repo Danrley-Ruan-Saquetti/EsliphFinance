@@ -55,6 +55,10 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return this.findById(id)
   }
 
+  findManyByRecurrenceIdsForUpdate(recurrenceIds: string[]): Promise<Transaction[]> {
+    return Promise.resolve(this.items.filter(({ recurrenceId }) => recurrenceId !== null && recurrenceIds.includes(recurrenceId.toString())))
+  }
+
   findMany({ ownerId, from, to, accountId }: TransactionsListFilter): Promise<Transaction[]> {
     const matches = this.items.filter(
       transaction =>

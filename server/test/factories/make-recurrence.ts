@@ -9,7 +9,7 @@ import { TransactionType } from '@domain/transaction/enterprise/entities/transac
 type StandardRecurrenceOverride = Partial<Pick<RecurrenceProps, 'ownerId' | 'createdAt'>> & Partial<Omit<RecurrenceSeries, 'template'>> & Partial<OccurrenceTemplate>
 
 export function makeStandardRecurrence(override: StandardRecurrenceOverride = {}, id?: UniqueEntityID): Recurrence {
-  const { ownerId = new UniqueEntityID(), createdAt, startDate, frequency, endDate, ...template } = override
+  const { ownerId = new UniqueEntityID(), createdAt, startDate, frequency, endDate, effectiveFrom, savedDates, ...template } = override
 
   return Recurrence.create(
     {
@@ -20,6 +20,8 @@ export function makeStandardRecurrence(override: StandardRecurrenceOverride = {}
         startDate: startDate ?? LocalDate.parse('2026-12-10'),
         frequency: frequency ?? RecurrenceFrequency.Monthly,
         endDate: endDate ?? null,
+        effectiveFrom: effectiveFrom ?? null,
+        savedDates: savedDates ?? [],
         template: {
           accountId: new UniqueEntityID(),
           destinationAccountId: null,

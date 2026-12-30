@@ -74,6 +74,7 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
           gt(transactions.date, date.toString()),
         ),
       )
+      .orderBy(asc(transactions.id))
       .for('update')
 
     if (records.length === 0) {
@@ -98,6 +99,19 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     return record ? this.toDomainWithTags(record) : null
   }
 
+  async findManyByRecurrenceIdsForUpdate(recurrenceIds: string[]): Promise<Transaction[]> {
+    if (recurrenceIds.length === 0) {
+      return []
+    }
+
+    const records = await this.selectRecords()
+      .where(inArray(transactions.recurrenceId, recurrenceIds))
+      .orderBy(asc(transactions.id))
+      .for('update', { of: transactions })
+
+    return this.toDomainListWithTags(records)
+  }
+
   async findMany({ ownerId, from, to, accountId }: TransactionsListFilter): Promise<Transaction[]> {
     const records = await this.selectRecords()
       .where(
@@ -109,9 +123,8 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
         ),
       )
       .orderBy(asc(transactions.date), asc(transactions.createdAt), asc(transactions.id))
-    const tagIdsByTransactionId = await this.findTagIdsByTransactionIds(records.map(record => record.id))
 
-    return records.map(record => DrizzleTransactionMapper.toDomain(record, tagIdsByTransactionId.get(record.id)))
+    return this.toDomainListWithTags(records)
   }
 
   async findDatesByAccountIdAfter(accountId: string, date: LocalDate): Promise<LocalDate[]> {
@@ -240,6 +253,12 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     const tagIdsByTransactionId = await this.findTagIdsByTransactionIds([record.id])
 
     return DrizzleTransactionMapper.toDomain(record, tagIdsByTransactionId.get(record.id))
+  }
+
+  private async toDomainListWithTags(records: TransactionRecord[]): Promise<Transaction[]> {
+    const tagIdsByTransactionId = await this.findTagIdsByTransactionIds(records.map(record => record.id))
+
+    return records.map(record => DrizzleTransactionMapper.toDomain(record, tagIdsByTransactionId.get(record.id)))
   }
 
   private async findTagIdsByTransactionIds(transactionIds: string[]): Promise<Map<string, string[]>> {
