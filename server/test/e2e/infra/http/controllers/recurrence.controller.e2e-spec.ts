@@ -80,26 +80,51 @@ describe('RecurrenceController (e2e)', () => {
     await vi.waitUntil(hasBlockedSessions, { timeout: 2_000 })
   }
 
-  describe('Edit occurrence', () => {
-    beforeEach(async () => {
-      await cleanDatabase(app)
+  async function changeStatusDuringSplit(transactionId: string, action: 'settle' | 'revert') {
+    const { db } = app.get(DrizzleService)
 
-      accessToken = await authenticate('Ana', 'ana@example.com')
-      otherAccessToken = await authenticate('Bia', 'bia@example.com')
+    const pending = await db.transaction(async tx => {
+      await tx.execute(sql`select id from ${transactions} where id = ${transactionId} for update`)
 
-      const group = await post('/account-groups', { name: 'Bancos', type: 'default' })
-      const account = await post('/accounts', { groupId: group.body.accountGroup.id, name: 'Nubank', icon: 'bank', color: '#8a05be' })
-      const category = await post('/categories', { name: 'Moradia', nature: 'expense', icon: 'home', color: '#ff8800' })
+      const split = patchOccurrence('2026-02-28', { amount: 2500, scope: 'this_and_future' }).then(({ statusCode }) => statusCode)
 
-      accountId = account.body.account.id
-      categoryId = category.body.category.id
+      await waitForBlockedSessions(1)
 
-      const recurrence = { type: 'standard', frequency: 'monthly' }
-      const created = await post('/transactions', { accountId, categoryId, type: 'expense', amount: 1000, date: '2026-01-31', recurrence })
+      const statusChange = patch(`/transactions/${transactionId}/${action}`, {}).then(({ statusCode }) => statusCode)
 
-      recurrenceId = created.body.transaction.recurrenceId
-      markedId = created.body.transaction.id
+      await waitForBlockedSessions(2)
+
+      return [split, statusChange]
     })
+
+    const statusCodes = await Promise.all(pending)
+    const [stored] = await db.select().from(transactions).where(eq(transactions.id, transactionId))
+
+    return { statusCodes, stored }
+  }
+
+  async function createMonthlySeries(): Promise<void> {
+    await cleanDatabase(app)
+
+    accessToken = await authenticate('Ana', 'ana@example.com')
+    otherAccessToken = await authenticate('Bia', 'bia@example.com')
+
+    const group = await post('/account-groups', { name: 'Bancos', type: 'default' })
+    const account = await post('/accounts', { groupId: group.body.accountGroup.id, name: 'Nubank', icon: 'bank', color: '#8a05be' })
+    const category = await post('/categories', { name: 'Moradia', nature: 'expense', icon: 'home', color: '#ff8800' })
+
+    accountId = account.body.account.id
+    categoryId = category.body.category.id
+
+    const recurrence = { type: 'standard', frequency: 'monthly' }
+    const created = await post('/transactions', { accountId, categoryId, type: 'expense', amount: 1000, date: '2026-01-31', recurrence })
+
+    recurrenceId = created.body.transaction.recurrenceId
+    markedId = created.body.transaction.id
+  }
+
+  describe('Edit occurrence', () => {
+    beforeEach(createMonthlySeries)
 
     it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate grava a ocorrência, que não volta a ser calculada depois de excluída', async () => {
       const response = await patchOccurrence('2026-02-28', { amount: 2500 })
@@ -227,6 +252,71 @@ describe('RecurrenceController (e2e)', () => {
       const invalidScope = await patchOccurrence('2026-02-28', { amount: 2500, scope: 'future' })
 
       expect([invalidDate.body.code, invalidScope.body.code]).toEqual(['VALIDATION_FAILED', 'VALIDATION_FAILED'])
+    })
+  })
+
+  describe('Settle occurrence', () => {
+    beforeEach(createMonthlySeries)
+
+    it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate/settle grava a ocorrência efetivada na data informada', async () => {
+      const response = await patchOccurrence('2026-02-28/settle', { date: '2026-03-02' })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.transaction).toMatchObject({ id: expect.any(String), recurrenceId, date: '2026-03-02', status: 'settled' })
+      expect(await listedAmounts()).toEqual([
+        ['2026-01-31', 1000],
+        ['2026-03-02', 1000],
+        ['2026-03-31', 1000],
+        ['2026-04-30', 1000],
+      ])
+    })
+
+    it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate/settle grava a ocorrência uma vez só em pedidos simultâneos, sem corpo', async () => {
+      const settle = () =>
+        request(app.getHttpServer()).patch(`/recurrences/${recurrenceId}/occurrences/2026-02-28/settle`).set('authorization', `Bearer ${accessToken}`)
+
+      const responses = await Promise.all(Array.from({ length: 5 }, settle))
+
+      expect(responses.map(({ statusCode }) => statusCode).sort()).toEqual([200, 404, 404, 404, 404])
+      expect(await listedAmounts()).toHaveLength(4)
+    })
+
+    it('PATCH /transactions/:transactionId/revert simultâneo à divisão da série mantém o valor e o trecho novos', async () => {
+      const saved = await patchOccurrence('2026-03-31/settle', {})
+
+      const { statusCodes, stored } = await changeStatusDuringSplit(saved.body.transaction.id, 'revert')
+
+      expect(statusCodes).toEqual([200, 200])
+      expect(stored).toMatchObject({ amount: 2500, status: 'planned' })
+      expect(stored.recurrenceId).not.toBe(recurrenceId)
+    })
+
+    it('PATCH /transactions/:transactionId/settle simultâneo à divisão da série mantém o valor e o trecho novos', async () => {
+      const saved = await patchOccurrence('2026-03-31/settle', {})
+      const savedId = saved.body.transaction.id
+
+      await patch(`/transactions/${savedId}/revert`, {})
+
+      const { statusCodes, stored } = await changeStatusDuringSplit(savedId, 'settle')
+
+      expect(statusCodes).toEqual([200, 200])
+      expect(stored).toMatchObject({ amount: 2500, status: 'settled' })
+      expect(stored.recurrenceId).not.toBe(recurrenceId)
+    })
+
+    it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate/settle responde 404 para a repetição de outro usuário', async () => {
+      const response = await patchOccurrence('2026-02-28/settle', {}, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+      expect(response.body.code).toBe('RESOURCE_NOT_FOUND')
+    })
+
+    it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate/settle responde 422 para a data futura ou inexistente', async () => {
+      const future = await patchOccurrence('2026-02-28/settle', { date: '2999-01-01' })
+      const invalid = await patchOccurrence('2026-02-28/settle', { date: '2026-02-30' })
+
+      expect([future.statusCode, invalid.statusCode]).toEqual([422, 422])
+      expect([future.body.code, invalid.body.code]).toEqual(['SETTLED_TRANSACTION_WITH_FUTURE_DATE', 'VALIDATION_FAILED'])
     })
   })
 })

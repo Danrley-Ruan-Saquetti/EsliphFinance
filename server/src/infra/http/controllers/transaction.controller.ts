@@ -20,6 +20,8 @@ import type { EditTransactionBody } from '@infra/http/schemas/edit-transaction-s
 import { localDateSchema } from '@infra/http/schemas/local-date-schema'
 import { moneySchema } from '@infra/http/schemas/money-schema'
 import { recurrenceSchema } from '@infra/http/schemas/recurrence-schema'
+import { settleTransactionBodySchema } from '@infra/http/schemas/settle-transaction-schema'
+import type { SettleTransactionBody } from '@infra/http/schemas/settle-transaction-schema'
 import { tagIdsSchema } from '@infra/http/schemas/tag-ids-schema'
 import { incomeOrExpenseTypeSchema } from '@infra/http/schemas/transaction-type-schema'
 
@@ -51,15 +53,8 @@ const createTransferBodySchema = z.object({
   recurrence: recurrenceSchema.optional(),
 })
 
-const settleTransactionBodySchema = z
-  .object({
-    date: localDateSchema.optional(),
-  })
-  .default({})
-
 type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>
 type CreateTransferBody = z.infer<typeof createTransferBodySchema>
-type SettleTransactionBody = z.infer<typeof settleTransactionBodySchema>
 
 const listTransactionsQuerySchema = z
   .object({

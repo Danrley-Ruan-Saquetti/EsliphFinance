@@ -86,6 +86,7 @@ import { ListTransactionsUseCase } from '@domain/transaction/application/use-cas
 import { RegisterBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/register-balance-adjustment'
 import { RegisterRefundUseCase } from '@domain/transaction/application/use-cases/register-refund'
 import { RevertTransactionUseCase } from '@domain/transaction/application/use-cases/revert-transaction'
+import { SettleOccurrenceUseCase } from '@domain/transaction/application/use-cases/settle-occurrence'
 import { SettleTransactionUseCase } from '@domain/transaction/application/use-cases/settle-transaction'
 import { RefreshTokensRepository } from '@domain/user/application/repositories/refresh-tokens-repository'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
@@ -620,6 +621,25 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         invoicesRepository: InvoicesRepository,
       ) => new SettleTransactionUseCase(transactionsRepository, usersRepository, clock, unitOfWork, accountsRepository, invoicesRepository),
       inject: [TransactionsRepository, UsersRepository, Clock, UnitOfWork, AccountsRepository, InvoicesRepository],
+    },
+    {
+      provide: SettleOccurrenceUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        accountsRepository: AccountsRepository,
+        invoicesRepository: InvoicesRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+        unitOfWork: UnitOfWork,
+      ) =>
+        new SettleOccurrenceUseCase(
+          { transactionsRepository, recurrencesRepository, accountsRepository, invoicesRepository },
+          usersRepository,
+          clock,
+          unitOfWork,
+        ),
+      inject: [TransactionsRepository, RecurrencesRepository, AccountsRepository, InvoicesRepository, UsersRepository, Clock, UnitOfWork],
     },
     {
       provide: RevertTransactionUseCase,
