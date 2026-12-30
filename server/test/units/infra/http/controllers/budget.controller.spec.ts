@@ -10,14 +10,19 @@ import { CreateBudgetUseCase } from '@domain/budget/application/use-cases/create
 import { DeleteBudgetUseCase } from '@domain/budget/application/use-cases/delete-budget'
 import { EditBudgetUseCase } from '@domain/budget/application/use-cases/edit-budget'
 import { GetBudgetUseCase } from '@domain/budget/application/use-cases/get-budget'
+import { ListBudgetConsumptionUseCase } from '@domain/budget/application/use-cases/list-budget-consumption'
 import { ListBudgetsUseCase } from '@domain/budget/application/use-cases/list-budgets'
 import { InMemoryBudgetsRepository } from '@infra/database/in-memory/in-memory-budgets-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
+import { InMemoryRefundsRepository } from '@infra/database/in-memory/in-memory-refunds-repository'
+import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { BudgetController } from '@infra/http/controllers/budget.controller'
 import { makeBudget } from '@tests/factories/make-budget'
 import { makeCategory } from '@tests/factories/make-category'
+import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
 
@@ -25,6 +30,7 @@ const ownerId = new UniqueEntityID('owner-a')
 const MID_JUNE = new Date('2026-06-15T15:00:00Z')
 
 let budgetsRepository: InMemoryBudgetsRepository
+let transactionsRepository: InMemoryTransactionsRepository
 let sut: BudgetController
 
 describe('BudgetController', () => {
@@ -34,10 +40,19 @@ describe('BudgetController', () => {
     const clock = new FakeClock(MID_JUNE)
     const unitOfWork = new InMemoryUnitOfWork()
 
+    transactionsRepository = new InMemoryTransactionsRepository()
+
+    const expenseRepositories = {
+      transactionsRepository,
+      refundsRepository: new InMemoryRefundsRepository(transactionsRepository),
+      recurrencesRepository: new InMemoryRecurrencesRepository(),
+    }
+
     budgetsRepository = new InMemoryBudgetsRepository()
     sut = new BudgetController(
       new CreateBudgetUseCase(budgetsRepository, categoriesRepository, usersRepository, clock),
       new ListBudgetsUseCase(budgetsRepository, usersRepository, clock),
+      new ListBudgetConsumptionUseCase(budgetsRepository, categoriesRepository, expenseRepositories, usersRepository, clock),
       new GetBudgetUseCase(budgetsRepository, usersRepository, clock),
       new EditBudgetUseCase(budgetsRepository, categoriesRepository, usersRepository, clock, unitOfWork),
       new ChangeBudgetLimitUseCase(budgetsRepository, usersRepository, clock, unitOfWork),
@@ -88,6 +103,22 @@ describe('BudgetController', () => {
 
     it('deve lançar o erro do caso de uso quando o usuário do token não existe', async () => {
       await expect(sut.list({}, { id: 'usuario-inexistente' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('listConsumption', () => {
+    it('deve responder o consumo dos orçamentos do usuário do token no mês da consulta (RN-0010, RN-0070)', async () => {
+      await transactionsRepository.create(
+        makeTransaction({ ownerId, categoryId: new UniqueEntityID('category-1'), amount: Money.fromCents(4590), date: LocalDate.parse('2026-04-10') }),
+      )
+
+      const response = await sut.listConsumption({ month: LocalDate.parse('2026-04-01') }, { id: 'owner-a' })
+
+      expect(response.budgetConsumption).toMatchObject({ month: '2026-04', budgets: [{ id: 'budget-1', consumedAmount: { amountInCents: 4590 } }] })
+    })
+
+    it('deve lançar o erro do caso de uso quando o usuário do token não existe', async () => {
+      await expect(sut.listConsumption({}, { id: 'usuario-inexistente' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 

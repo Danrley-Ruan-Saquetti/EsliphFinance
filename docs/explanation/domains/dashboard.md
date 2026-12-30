@@ -55,7 +55,7 @@ Com o mês informado, o fuso não muda nada: a **data** do lançamento é de cal
 
 Nas receitas e despesas do mês, as _Transações_ e os _Estornos_ são somados no banco, por `TransactionsRepository.sumIncomeAndExpensesByOwnerId` e `RefundsRepository.sumAmountsByOwnerId`, e o caso de uso não carrega os lançamentos do mês. As _Ocorrências_ não estão no banco (ADR-0018): o caso de uso as calcula a partir das _Repetições_ e soma o resultado ao previsto.
 
-Nos gastos por _Categoria_, o banco também soma, agrupando pela **categoria** da _Transação_: `TransactionsRepository.sumExpensesPerCategoryByOwnerId` e `RefundsRepository.sumAmountsPerCategoryByOwnerId`. O caso de uso junta as _Ocorrências_ e sobe o gasto das subcategorias para a raiz, com as _Categorias_ do _Usuário_ carregadas uma vez. O número de consultas não cresce com o número de _Categorias_. Nenhuma medição foi feita.
+Nos gastos por _Categoria_, o banco também soma, agrupando pela **categoria** da _Transação_: `TransactionsRepository.sumExpensesPerCategoryByOwnerId` e `RefundsRepository.sumAmountsPerCategoryByOwnerId`. A função `sumExpensesByCategory`, do contexto de transações, junta as duas somas às _Ocorrências_, e é a mesma do [consumo do _Orçamento_](budget.md#consumo-do-mês). O caso de uso sobe o gasto das subcategorias para a raiz, com as _Categorias_ do _Usuário_ carregadas uma vez. O número de consultas não cresce com o número de _Categorias_. Nenhuma medição foi feita.
 
 As somas ficam nas portas do contexto de transações, que é o dono das tabelas. O painel não tem porta própria.
 

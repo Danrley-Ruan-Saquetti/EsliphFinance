@@ -32,6 +32,7 @@ import { CreateBudgetUseCase } from '@domain/budget/application/use-cases/create
 import { DeleteBudgetUseCase } from '@domain/budget/application/use-cases/delete-budget'
 import { EditBudgetUseCase } from '@domain/budget/application/use-cases/edit-budget'
 import { GetBudgetUseCase } from '@domain/budget/application/use-cases/get-budget'
+import { ListBudgetConsumptionUseCase } from '@domain/budget/application/use-cases/list-budget-consumption'
 import { ListBudgetsUseCase } from '@domain/budget/application/use-cases/list-budgets'
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
@@ -771,6 +772,26 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       useFactory: (budgetsRepository: BudgetsRepository, usersRepository: UsersRepository, clock: Clock) =>
         new ListBudgetsUseCase(budgetsRepository, usersRepository, clock),
       inject: [BudgetsRepository, UsersRepository, Clock],
+    },
+    {
+      provide: ListBudgetConsumptionUseCase,
+      useFactory: (
+        budgetsRepository: BudgetsRepository,
+        categoriesRepository: CategoriesRepository,
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+      ) =>
+        new ListBudgetConsumptionUseCase(
+          budgetsRepository,
+          categoriesRepository,
+          { transactionsRepository, refundsRepository, recurrencesRepository },
+          usersRepository,
+          clock,
+        ),
+      inject: [BudgetsRepository, CategoriesRepository, TransactionsRepository, RefundsRepository, RecurrencesRepository, UsersRepository, Clock],
     },
     {
       provide: GetBudgetUseCase,

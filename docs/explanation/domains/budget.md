@@ -1,6 +1,6 @@
 # Orçamentos
 
-> **Cobre** `server/src/domain/budget` · **Requisitos** RF-0010 · RNF-0004 · RN-0010 · RN-0011 · RN-0069 · RN-0117 · RN-0119 · RN-0120 · RN-0121 · RN-0122 · RN-0123 · RN-0217 · RN-0218 · RN-0219 · **Em aberto** DA-0035 · DA-0036 · DA-0037 · DA-0038 · DA-0039
+> **Cobre** `server/src/domain/budget` · **Requisitos** RF-0010 · RNF-0004 · RN-0010 · RN-0011 · RN-0025 · RN-0035 · RN-0069 · RN-0070 · RN-0071 · RN-0100 · RN-0117 · RN-0119 · RN-0120 · RN-0121 · RN-0122 · RN-0123 · RN-0124 · RN-0129 · RN-0135 · RN-0204 · RN-0217 · RN-0218 · RN-0219 · **Em aberto** DA-0035 · DA-0036 · DA-0037 · DA-0038 · DA-0039 · DA-0042
 
 O _Orçamento_ é o valor que o _Usuário_ aceita gastar por mês numa _Categoria_. Ele é um registro só, que vale para todos os meses a partir do **mês de início**: nenhuma linha é criada quando o mês vira.
 
@@ -60,6 +60,22 @@ A mudança da **natureza** da _Categoria_ para "Receita" (DA-0035) e o arquivame
 
 O filtro do mês roda em memória, sobre os _Orçamentos_ do _Usuário_, que não passam do número de _Categorias_ dele (RN-0123).
 
+## Consumo do mês
+
+`GET /budgets/consumption?month=AAAA-MM` devolve os _Orçamentos_ que valem no mês, cada um com o **valor limite** dele e o `consumedAmount`, o consumo. Sem `month`, vale o mês corrente no fuso do _Usuário_ (RN-0129), e a resposta diz qual foi usado. O mês é um só para a lista toda, e por isso o _Orçamento_ que ainda não começou não aparece, ao contrário de `GET /budgets` sem mês.
+
+O consumo é a soma das _Despesas_ da **categoria** e das suas subcategorias com **data** no mês, "Efetivadas" e "Previstas", menos os _Estornos_ (RN-0070):
+
+- **_Ocorrência_ não gravada.** É "Prevista" (RN-0204) e consome. A _Transação_ que deu origem à _Repetição_ está gravada e não é contada de novo.
+- **_Estorno_.** Abate no mês da **data** dele, e não no da _Despesa_ (RN-0100). Quando supera as _Despesas_ do mês, o consumo fica negativo, uma resposta provisória (DA-0042).
+- **Subcategoria com _Orçamento_ próprio.** A _Despesa_ dela consome os dois (RN-0218), e os consumos também não devem ser somados.
+- **_Receita_, _Transferência_ e ajuste de saldo.** Não consomem (RN-0070, RN-0071, RN-0135).
+- **Itens arquivados.** A _Despesa_ da _Categoria_, da subcategoria e da _Conta_ arquivadas continua consumindo, porque o arquivamento preserva o histórico (RN-0035, RN-0025).
+
+Nada é gravado: o consumo é calculado a cada consulta, só com o que é do mês. É por isso que a sobra e o excesso não passam ao mês seguinte (RN-0124), e que a _Despesa_ editada, excluída ou movida de **categoria** já aparece certa na próxima leitura.
+
+A soma por _Categoria_ é de `sumExpensesByCategory`, do contexto de transações, a mesma dos [gastos por _Categoria_](dashboard.md#gastos-por-categoria) do painel, e por isso os dois números fecham. `ListBudgetConsumptionUseCase` só junta o efetivado ao previsto e soma a subcategoria à **categoria** pai. As consultas são por _Usuário_ e mês, e a quantidade delas não cresce com o número de _Orçamentos_. Nenhuma medição foi feita.
+
 ## Exclusão
 
 `DELETE /budgets/:budgetId` apaga o _Orçamento_ com os seus **valores limite** e responde `204`. As _Transações_ da _Categoria_ não são tocadas (RN-0117), e a _Categoria_ fica livre para outro _Orçamento_.
@@ -76,5 +92,4 @@ O repositório carrega o _Orçamento_ com todos os seus **valores limite**, e o 
 
 ## O que ainda não existe
 
-- O consumo do mês (LIPH-101).
 - O alerta ao atingir o percentual do **valor limite** (RN-0072).

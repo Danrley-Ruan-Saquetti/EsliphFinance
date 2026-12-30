@@ -701,3 +701,20 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. O _Usuário_ está vendo a ocorrência e pediu "Esta" ou "Todas", então deixá-la como estava pareceria falha. A 2 segue a RN-0067 ao pé da letra, mas contradiz o nome do escopo. A 3 perde a proteção dos outros campos que o _Usuário_ ajustou só nela.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória.
+
+## DA-0042 — Consumo do Orçamento quando os Estornos superam as Despesas do mês
+
+- **status:** open
+
+**Contexto**: O _Estorno_ abate o consumo do _Orçamento_ no mês da sua **data** (RN-0100), que pode ser posterior ao da _Despesa_ estornada. Quando os _Estornos_ do mês superam as _Despesas_ dele, a conta dá um consumo negativo. Uma compra de R$ 300,00 em novembro, estornada em dezembro, num mês com R$ 100,00 de _Despesas_, resulta em consumo de -R$ 200,00. Nenhuma regra diz se o consumo pode ser negativo, o que deixaria o _Usuário_ gastar no mês mais que o **valor limite** sem ultrapassá-lo, nem se ele para em zero.
+
+**Impacto**: RF-0010, RN-0070, RN-0072, RN-0100, RN-0124.
+
+**Alternativas**:
+
+1. O consumo pode ser negativo, e o que o _Estorno_ devolveu a mais aumenta o que ainda se pode gastar naquele mês.
+2. O consumo é no mínimo zero, e o que o _Estorno_ excede não tem efeito em mês nenhum.
+
+**Recomendação do analista**: Alternativa 1. A soma fecha com a dos gastos por _Categoria_ do painel (RN-0143), que também fica negativa, e o _Usuário_ encontra no _Orçamento_ todo o valor que foi devolvido. A alternativa 2 evita um número que estranha à primeira vista, mas esconde parte do _Estorno_ e faz o painel e o _Orçamento_ divergirem no mesmo mês.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque ela só aplica a RN-0100, sem acrescentar um piso que nenhuma regra pede.
