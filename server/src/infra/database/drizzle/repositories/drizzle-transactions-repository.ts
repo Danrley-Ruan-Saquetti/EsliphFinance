@@ -130,6 +130,12 @@ export class DrizzleTransactionsRepository extends TransactionsRepository {
     return records.length > 0
   }
 
+  async existsByCategoryId(categoryId: string): Promise<boolean> {
+    const records = await this.txHost.tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.categoryId, categoryId)).limit(1)
+
+    return records.length > 0
+  }
+
   async existsByRecurrenceId(recurrenceId: string): Promise<boolean> {
     const records = await this.txHost.tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.recurrenceId, recurrenceId)).limit(1)
 

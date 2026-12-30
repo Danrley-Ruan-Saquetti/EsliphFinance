@@ -42,6 +42,10 @@ export class InMemoryRecurrencesRepository extends RecurrencesRepository {
     return Promise.resolve(this.items.filter(({ series }) => series !== null && involvesAccount(series.template, accountId)))
   }
 
+  findManyStandardByCategoryId(categoryId: string): Promise<Recurrence[]> {
+    return Promise.resolve(this.items.filter(({ series }) => series?.template.categoryId?.toString() === categoryId))
+  }
+
   existsByDebitCardId(debitCardId: string): Promise<boolean> {
     return Promise.resolve(this.items.some(({ series }) => series?.template.debitCardId?.toString() === debitCardId))
   }

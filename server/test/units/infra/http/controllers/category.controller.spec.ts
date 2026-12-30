@@ -4,15 +4,21 @@ import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
+import { DeleteCategoryUseCase } from '@domain/category/application/use-cases/delete-category'
+import { CategoryHasLinkedRecordsError } from '@domain/category/application/use-cases/errors/category-has-linked-records-error'
 import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
 import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/update-category'
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
+import { InMemoryBudgetsRepository } from '@infra/database/in-memory/in-memory-budgets-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
+import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
+import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-memory-transactions-repository'
 import { CategoryController } from '@infra/http/controllers/category.controller'
 import { makeCategory } from '@tests/factories/make-category'
 import { FakeClock } from '@tests/fakes/fake-clock'
+import { RecordingUnitOfWork } from '@tests/fakes/recording-unit-of-work'
 
 let categoriesRepository: InMemoryCategoriesRepository
 let sut: CategoryController
@@ -27,6 +33,13 @@ describe('CategoryController', () => {
       new UpdateCategoryUseCase(categoriesRepository),
       new ArchiveCategoryUseCase(categoriesRepository, new FakeClock(new Date('2026-12-17T12:00:00Z'))),
       new UnarchiveCategoryUseCase(categoriesRepository),
+      new DeleteCategoryUseCase(
+        categoriesRepository,
+        new InMemoryTransactionsRepository(),
+        new InMemoryRecurrencesRepository(),
+        new InMemoryBudgetsRepository(),
+        new RecordingUnitOfWork(),
+      ),
     )
   })
 
@@ -142,6 +155,36 @@ describe('CategoryController', () => {
       await categoriesRepository.create(category)
 
       await expect(sut.unarchive(category.id.toString(), { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('delete', () => {
+    it('deve remover a categoria sem vínculos do usuário do token (RN-0034)', async () => {
+      const category = makeCategory({ ownerId: new UniqueEntityID('owner-a') })
+
+      await categoriesRepository.create(category)
+
+      await sut.delete(category.id.toString(), { id: 'owner-a' })
+
+      expect(categoriesRepository.items).toHaveLength(0)
+    })
+
+    it('deve lançar o erro do caso de uso quando a categoria tem vínculos (RN-0034)', async () => {
+      const category = makeCategory({ ownerId: new UniqueEntityID('owner-a') })
+
+      await categoriesRepository.create(category)
+      await categoriesRepository.create(makeCategory({ ownerId: category.ownerId, name: 'Mercado', parentId: category.id }))
+
+      await expect(sut.delete(category.id.toString(), { id: 'owner-a' })).rejects.toBeInstanceOf(CategoryHasLinkedRecordsError)
+    })
+
+    it('deve lançar o erro do caso de uso quando a categoria é de outro usuário (RN-0011)', async () => {
+      const category = makeCategory({ ownerId: new UniqueEntityID('owner-a') })
+
+      await categoriesRepository.create(category)
+
+      await expect(sut.delete(category.id.toString(), { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+      expect(categoriesRepository.items).toHaveLength(1)
     })
   })
 })

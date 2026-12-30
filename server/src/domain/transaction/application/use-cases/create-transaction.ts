@@ -85,7 +85,7 @@ export class CreateTransactionUseCase implements UseCase<CreateTransactionReques
       return left(new ArchivedAccountError())
     }
 
-    const category = await this.categoriesRepository.findById(categoryId)
+    const category = await this.categoriesRepository.findByIdForKeyShare(categoryId)
 
     if (!category || !category.isOwnedBy(ownerId)) {
       return left(new ResourceNotFoundError('Categoria não encontrada'))

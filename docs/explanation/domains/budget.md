@@ -66,7 +66,7 @@ O filtro do mês roda em memória, sobre os _Orçamentos_ do _Usuário_, que nã
 
 ## Persistência
 
-A tabela `budgets` tem `category_id`, `start_month`, do tipo `date` e sempre no primeiro dia do mês, e `limit_amount` em `moneyAmount`. As chaves estrangeiras apontam para `users` e `categories`, sem `ON DELETE CASCADE`: o banco recusa a exclusão de uma _Categoria_ com _Orçamento_ (RN-0034).
+A tabela `budgets` tem `category_id`, `start_month`, do tipo `date` e sempre no primeiro dia do mês, e `limit_amount` em `moneyAmount`. As chaves estrangeiras apontam para `users` e `categories`, sem `ON DELETE CASCADE`: o banco recusa a exclusão de uma _Categoria_ com _Orçamento_, e o `DeleteCategoryUseCase` a recusa antes, com a mensagem (RN-0034). Ver [Exclusão da Categoria](category.md#exclusão).
 
 O índice único `budgets_category_id_unique`, em `category_id`, garante a RN-0123 quando dois cadastros para a mesma _Categoria_ chegam juntos. Nesse caso o segundo responde 500, e não 409, como nas outras unicidades. O índice `budgets_owner_id_index` atende à listagem.
 

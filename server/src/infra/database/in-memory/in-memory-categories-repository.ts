@@ -18,8 +18,24 @@ export class InMemoryCategoriesRepository extends CategoriesRepository {
     return Promise.resolve()
   }
 
+  delete(category: Category): Promise<void> {
+    const index = this.items.findIndex(item => item.equals(category))
+
+    this.items.splice(index, 1)
+
+    return Promise.resolve()
+  }
+
   findById(id: string): Promise<Category | null> {
     return Promise.resolve(this.items.find(category => category.id.toString() === id) ?? null)
+  }
+
+  findByIdForUpdate(id: string): Promise<Category | null> {
+    return this.findById(id)
+  }
+
+  findByIdForKeyShare(id: string): Promise<Category | null> {
+    return this.findById(id)
   }
 
   findManyByOwnerId(ownerId: string): Promise<Category[]> {

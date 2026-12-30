@@ -13,6 +13,7 @@ export abstract class RecurrencesRepository {
   abstract delete(recurrence: Recurrence): Promise<void>
   abstract findManyStandard(filter: StandardRecurrencesFilter): Promise<Recurrence[]>
   abstract findManyStandardByAccountId(accountId: string): Promise<Recurrence[]>
+  abstract findManyStandardByCategoryId(categoryId: string): Promise<Recurrence[]>
   abstract existsByDebitCardId(debitCardId: string): Promise<boolean>
   abstract endAllStandardByAccountId(accountId: string, date: LocalDate): Promise<void>
   abstract removeTagFromAll(tagId: string): Promise<void>

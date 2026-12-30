@@ -36,6 +36,7 @@ import { ListBudgetsUseCase } from '@domain/budget/application/use-cases/list-bu
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
+import { DeleteCategoryUseCase } from '@domain/category/application/use-cases/delete-category'
 import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
@@ -434,6 +435,17 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       provide: UnarchiveCategoryUseCase,
       useFactory: (categoriesRepository: CategoriesRepository) => new UnarchiveCategoryUseCase(categoriesRepository),
       inject: [CategoriesRepository],
+    },
+    {
+      provide: DeleteCategoryUseCase,
+      useFactory: (
+        categoriesRepository: CategoriesRepository,
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        budgetsRepository: BudgetsRepository,
+        unitOfWork: UnitOfWork,
+      ) => new DeleteCategoryUseCase(categoriesRepository, transactionsRepository, recurrencesRepository, budgetsRepository, unitOfWork),
+      inject: [CategoriesRepository, TransactionsRepository, RecurrencesRepository, BudgetsRepository, UnitOfWork],
     },
     {
       provide: CreateTagUseCase,

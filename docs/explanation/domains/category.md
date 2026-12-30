@@ -1,10 +1,10 @@
 # Categorias
 
-> **Cobre** `server/src/domain/category` · **Requisitos** RF-0006 · RN-0010 · RN-0011 · RN-0029–RN-0033 · RN-0035 · RN-0083 · RN-0141 · RN-0184 · **Em aberto** DA-0035
+> **Cobre** `server/src/domain/category` · **Requisitos** RF-0006 · RN-0010 · RN-0011 · RN-0029–RN-0035 · RN-0083 · RN-0141 · RN-0184 · **Em aberto** DA-0035 · DA-0044
 
 A _Categoria_ classifica os lançamentos de Receita e Despesa e é a espinha dos relatórios. Ela tem nome, natureza, ícone e cor (RN-0029), e pode estar vinculada a outra _Categoria_, como subcategoria (RN-0031). Toda _Categoria_ pertence a um _Usuário_ (RN-0010).
 
-Este contexto cobre o cadastro, a consulta, a listagem, a edição e o arquivamento. A exclusão ainda não existe.
+Este contexto cobre o cadastro, a consulta, a listagem, a edição, o arquivamento e a exclusão.
 
 ## Natureza
 
@@ -34,7 +34,7 @@ A regra é checada nos três momentos em que a combinação pode mudar:
 | Trocar a natureza ou a pai de uma subcategoria | A natureza final é compatível com a da pai final (RN-0033) |
 | Trocar a natureza de uma _Categoria_ com subcategorias | Toda subcategoria é compatível com a nova natureza (RN-0184) |
 
-A RN-0184 também bloqueia a troca quando há _Transações_ incompatíveis (RN-0042). A consulta das _Transações_ da _Categoria_ ainda não existe, então hoje só as subcategorias são conferidas.
+A RN-0184 também bloqueia a troca quando há _Transações_ incompatíveis (RN-0042). A conferência das _Transações_ ainda não existe, então hoje só as subcategorias são conferidas.
 
 A _Categoria_ que possui _Orçamento_ pode mudar para "Receita", embora o _Orçamento_ não possa ser criado nela (RN-0217). É uma resposta provisória (DA-0035). Ver [Orçamentos](budget.md).
 
@@ -61,3 +61,23 @@ O estado é o instante `archivedAt`, como no glossário: nulo quando a _Categori
 Arquivar não apaga nem altera mais nada: a consulta e a listagem completa continuam devolvendo a _Categoria_ arquivada, marcada pelo `archivedAt`, com a mesma posição na hierarquia. As subcategorias não são arquivadas junto com a categoria pai, porque a RN-0084 trata a subcategoria de uma arquivada como uma que não está arquivada.
 
 A _Transação_ não pode ser criada com a _Categoria_ arquivada, nem com a subcategoria de uma arquivada, nem passar a usá-las na edição (RN-0188, RN-0189): quem decide é `isCategorySelectable`, e a recusa responde `422 ARCHIVED_CATEGORY`. A listagem de seleção e a recusa usam o mesmo critério, `Category.isSelectable`, que recebe a categoria pai: `isCategorySelectable` a busca no repositório, e a listagem a encontra entre as _Categorias_ que já carregou, sem uma consulta por subcategoria.
+
+## Exclusão
+
+`DELETE /categories/:categoryId` apaga a linha e responde `204`. A exclusão é física: nenhuma RN pede exclusão lógica da _Categoria_. A arquivada sem vínculos também é excluída, e a exclusão da subcategoria não toca a categoria pai. A _Categoria_ de outro _Usuário_ responde `404`, como a inexistente, mesmo quando tem vínculos.
+
+A _Categoria_ com vínculo não é excluída (RN-0034) e responde `409 CATEGORY_HAS_LINKED_RECORDS`. O `code` é um só, porque a saída é a mesma para todos os vínculos, e a mensagem diz qual deles foi encontrado e que a _Categoria_ pode ser arquivada. O `DeleteCategoryUseCase` confere nesta ordem:
+
+| Vínculo | O que conta |
+| ------- | ----------- |
+| _Transações_ | as gravadas, em qualquer situação |
+| _Ocorrências_ não gravadas | a _Repetição_ "Padrão" que tenha alguma: elas são _Transações_ em todas as regras (RN-0204) |
+| Subcategorias | as ativas e as arquivadas |
+| _Orçamento_ | o da própria _Categoria_ |
+
+A _Repetição_ "Padrão" sem nenhuma _Ocorrência_ não gravada também aponta para `categories`, e não é vínculo da RN-0034:
+
+- se nenhuma _Transação_ pertence mais a ela, ela é apagada junto com a _Categoria_;
+- se a _Transação_ que pertence a ela mudou para outra _Categoria_, a exclusão é recusada com o mesmo `409`, de forma provisória (DA-0044).
+
+A leitura com trava, as conferências e as exclusões ficam na mesma `UnitOfWork`, para que um lançamento simultâneo não passe entre elas. Ver [Persistência](../persistence.md#transação-entre-repositórios).

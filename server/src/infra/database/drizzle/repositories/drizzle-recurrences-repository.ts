@@ -62,6 +62,15 @@ export class DrizzleRecurrencesRepository extends RecurrencesRepository {
     return this.toDomainWithTags(records)
   }
 
+  async findManyStandardByCategoryId(categoryId: string): Promise<Recurrence[]> {
+    const records = await this.txHost.tx
+      .select()
+      .from(recurrences)
+      .where(and(eq(recurrences.type, 'standard'), eq(recurrences.categoryId, categoryId)))
+
+    return this.toDomainWithTags(records)
+  }
+
   async existsByDebitCardId(debitCardId: string): Promise<boolean> {
     const records = await this.txHost.tx.select({ id: recurrences.id }).from(recurrences).where(eq(recurrences.debitCardId, debitCardId)).limit(1)
 

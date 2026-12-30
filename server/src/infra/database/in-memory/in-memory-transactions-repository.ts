@@ -79,6 +79,10 @@ export class InMemoryTransactionsRepository extends TransactionsRepository {
     return Promise.resolve(this.items.some(transaction => transaction.involvesAccount(accountId)))
   }
 
+  existsByCategoryId(categoryId: string): Promise<boolean> {
+    return Promise.resolve(this.items.some(transaction => transaction.categoryId?.toString() === categoryId))
+  }
+
   existsByRecurrenceId(recurrenceId: string): Promise<boolean> {
     return Promise.resolve(this.items.some(transaction => transaction.recurrenceId?.toString() === recurrenceId))
   }

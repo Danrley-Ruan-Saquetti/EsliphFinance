@@ -64,7 +64,7 @@ A conferência lê a _Conta_ com trava, na mesma `UnitOfWork` da gravação, e o
 
 ### Categoria arquivada
 
-`isCategorySelectable`, no contexto de _Categorias_, decide a RN-0188 e a RN-0189: a _Categoria_ arquivada não serve, e a subcategoria também não serve quando a categoria pai está arquivada, ainda que ela mesma não esteja. A conferência vem depois da natureza, então uma categoria arquivada e de natureza incompatível responde `INCOMPATIBLE_CATEGORY_NATURE`.
+`isCategorySelectable`, no contexto de _Categorias_, decide a RN-0188 e a RN-0189: a _Categoria_ arquivada não serve, e a subcategoria também não serve quando a categoria pai está arquivada, ainda que ela mesma não esteja. A conferência vem depois da natureza, então uma categoria arquivada e de natureza incompatível responde `INCOMPATIBLE_CATEGORY_NATURE`. A _Categoria_ é lida com trava, e a que foi excluída enquanto o lançamento esperava responde `404`.
 
 ### Cartão de débito
 
@@ -158,6 +158,7 @@ As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 | [Gastos por _Categoria_](dashboard.md#gastos-por-categoria) | a de "Despesa" soma ao previsto da **categoria** dela no mês da data (RN-0143) |
 | Exclusão e troca da conta vinculada do _Cartão de Débito_ | bloqueia as duas (RN-0103, RN-0212) |
 | [Exclusão da _Conta_](account.md#exclusão-da-conta) | bloqueia (RN-0024) |
+| [Exclusão da _Categoria_](category.md#exclusão) | bloqueia (RN-0034) |
 | Exclusão da _Tag_ | a _Tag_ sai da série (RN-0115) |
 
 A recusa da DA-0014 mora em `validateRecurrenceStart`. O cálculo já funciona com a data fora da frequência, então aceitar essa data é remover a verificação.
@@ -398,7 +399,7 @@ A função devolve só as datas que a frequência gera. A data inicial que não 
 
 ## Persistência
 
-A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_, e `debit_card_id` aceita nulo porque o cartão de débito é opcional (RN-0102). `destination_account_id` aceita nulo porque só a _Transferência_ tem conta de destino (RN-0044), e a entidade garante que ele é preenchido se, e somente se, o tipo é `transfer`. As chaves estrangeiras apontam para `users`, `accounts` (por `account_id` e por `destination_account_id`), `categories` e `debit_cards`. O índice `transactions_account_id_index`, em `account_id`, atende à soma do saldo, que filtra as _Transações_ de uma _Conta_, e o `transactions_destination_account_id_index` atende à soma do saldo e à listagem, que procuram a _Conta_ também na ponta de destino. O `transactions_debit_card_id_index`, em `debit_card_id`, atende à consulta de vínculo da exclusão do _Cartão de Débito_ e da troca da conta vinculada dele (RN-0103, RN-0212).
+A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_, e `debit_card_id` aceita nulo porque o cartão de débito é opcional (RN-0102). `destination_account_id` aceita nulo porque só a _Transferência_ tem conta de destino (RN-0044), e a entidade garante que ele é preenchido se, e somente se, o tipo é `transfer`. As chaves estrangeiras apontam para `users`, `accounts` (por `account_id` e por `destination_account_id`), `categories` e `debit_cards`. O índice `transactions_account_id_index`, em `account_id`, atende à soma do saldo, que filtra as _Transações_ de uma _Conta_, e o `transactions_destination_account_id_index` atende à soma do saldo e à listagem, que procuram a _Conta_ também na ponta de destino. O `transactions_debit_card_id_index`, em `debit_card_id`, atende à consulta de vínculo da exclusão do _Cartão de Débito_ e da troca da conta vinculada dele (RN-0103, RN-0212), e o `transactions_category_id_index`, em `category_id`, à da exclusão da _Categoria_ (RN-0034).
 
 A tabela `recurrences` guarda o dono, o tipo (`recurrence_type`) e `installment_count`, nulo no tipo "Padrão". No tipo "Padrão", ela guarda também `frequency` (`recurrence_frequency`), `start_date`, `end_date` e os dados das _Ocorrências_: as _Contas_, a categoria, o cartão de débito, o tipo, o valor e a descrição, com as _Tags_ em `recurrence_tags`. O índice `recurrences_owner_id_index` atende à busca das séries do _Usuário_ na listagem e no saldo. A _Transação_ da série a referencia por `transactions.recurrence_id`, e a parcela guarda ainda o seu `installment_number`; os dois são nulos na _Transação_ que não se repete, e só o segundo é nulo na marcada com a repetição "Padrão". O índice único `transactions_recurrence_id_installment_number_unique` impede a parcela repetida. O total vem de `recurrences` por um `left join` em toda leitura, e a leitura com trava usa `FOR UPDATE OF transactions`, porque o Postgres não trava o lado opcional do `join`.
 
