@@ -8,8 +8,8 @@ import { CategoriesRepository } from '@domain/category/application/repositories/
 import { Category } from '@domain/category/enterprise/entities/category'
 import { RecurrencesRepository } from '@domain/transaction/application/repositories/recurrences-repository'
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
-import { CategoryExpenseTotals, StatusTotals, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
-import { TransactionType } from '@domain/transaction/enterprise/entities/transaction-type'
+import { StatusTotals, TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
+import { addStatusTotals, sumExpensesByCategory } from '@domain/transaction/application/use-cases/sum-expenses-by-category'
 import { UsersRepository } from '@domain/user/application/repositories/users-repository'
 
 export interface GetCategorySpendingRequest {
@@ -53,42 +53,14 @@ export class GetCategorySpendingUseCase implements UseCase<GetCategorySpendingRe
     const from = selectedMonth.startOfMonth()
     const to = selectedMonth.endOfMonth()
 
-    const expenses = await this.transactionsRepository.sumExpensesPerCategoryByOwnerId(ownerId, from, to)
-    const refunds = await this.findRefundsAsNegativeExpenses(ownerId, from, to)
-    const occurrences = await this.findExpenseOccurrences(ownerId, from, to)
+    const totalsByCategoryId = await sumExpensesByCategory(
+      { transactionsRepository: this.transactionsRepository, refundsRepository: this.refundsRepository, recurrencesRepository: this.recurrencesRepository },
+      { ownerId, from, to },
+    )
     const categories = await this.categoriesRepository.findManyByOwnerId(ownerId)
-
-    const totalsByCategoryId = sumByCategoryId([...expenses, ...refunds, ...occurrences])
 
     return right({ month: from, categories: groupByRootCategory(categories, totalsByCategoryId) })
   }
-
-  private async findRefundsAsNegativeExpenses(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryExpenseTotals[]> {
-    const refunds = await this.refundsRepository.sumAmountsPerCategoryByOwnerId(ownerId, from, to)
-
-    return refunds.map(({ categoryId, refunded }) => ({ categoryId, settled: Money.zero().subtract(refunded), planned: Money.zero() }))
-  }
-
-  private async findExpenseOccurrences(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryExpenseTotals[]> {
-    const recurrences = await this.recurrencesRepository.findManyStandard({ ownerId, from, to })
-
-    return recurrences
-      .flatMap(recurrence => recurrence.listOccurrences({ from, to }))
-      .filter(({ type }) => type === TransactionType.Expense)
-      .map(({ categoryId, amount }) => ({ categoryId: categoryId!.toString(), settled: Money.zero(), planned: amount }))
-  }
-}
-
-function sumByCategoryId(expenses: CategoryExpenseTotals[]): Map<string, StatusTotals> {
-  const totalsByCategoryId = new Map<string, StatusTotals>()
-
-  for (const { categoryId, settled, planned } of expenses) {
-    const totals = totalsByCategoryId.get(categoryId)
-
-    totalsByCategoryId.set(categoryId, totals ? addStatusTotals(totals, { settled, planned }) : { settled, planned })
-  }
-
-  return totalsByCategoryId
 }
 
 function groupByRootCategory(categories: Category[], totalsByCategoryId: Map<string, StatusTotals>): RootCategorySpending[] {
@@ -127,8 +99,4 @@ function groupSubcategoriesByParentId(categories: Category[], totalsByCategoryId
   }
 
   return subcategoriesByParentId
-}
-
-function addStatusTotals(totals: StatusTotals, other: StatusTotals): StatusTotals {
-  return { settled: totals.settled.add(other.settled), planned: totals.planned.add(other.planned) }
 }

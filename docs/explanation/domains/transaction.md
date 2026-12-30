@@ -156,6 +156,7 @@ As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 | [Valor total e detalhe da _Fatura_](invoice.md#valor-total) | entra na _Fatura_ gravada cujo período contém a data (RN-0053); não abre _Fatura_ (DA-0020) |
 | [Receitas e despesas do mês](dashboard.md#receitas-e-despesas-do-mês) | soma ao previsto do mês da data (RN-0142); a de _Transferência_ não soma (RN-0047) |
 | [Gastos por _Categoria_](dashboard.md#gastos-por-categoria) | a de "Despesa" soma ao previsto da **categoria** dela no mês da data (RN-0143) |
+| [Consumo do _Orçamento_](budget.md#consumo-do-mês) | a de "Despesa" consome o _Orçamento_ da **categoria** dela e o da **categoria** pai no mês da data (RN-0070) |
 | Exclusão e troca da conta vinculada do _Cartão de Débito_ | bloqueia as duas (RN-0103, RN-0212) |
 | [Exclusão da _Conta_](account.md#exclusão-da-conta) | bloqueia (RN-0024) |
 | Exclusão da _Tag_ | a _Tag_ sai da série (RN-0115) |
@@ -419,5 +420,4 @@ A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` 
 - O **ajuste de saldo** da primeira importação (RN-0162, T75).
 - A remoção dos **anexos** na exclusão (RN-0101), que entra com eles na T54.
 - A edição e a exclusão do _Estorno_ (RN-0193), e a listagem dos _Estornos_ de uma _Transação_.
-- O abatimento do _Estorno_ no orçamento (RN-0100). No total de despesas do mês e no gasto por _Categoria_ ele já abate: ver [Painel](dashboard.md).
 - A exceção da RN-0101 para a origem "Open Finance": a _Transação_ importada excluída fica ignorada (RN-0167), e a importação é de outro épico. Hoje toda _Transação_ nasce "Manual", e a exclusão é sempre definitiva.
