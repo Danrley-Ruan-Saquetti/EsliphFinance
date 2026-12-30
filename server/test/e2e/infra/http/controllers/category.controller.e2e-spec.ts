@@ -18,7 +18,6 @@ describe('CategoryController (e2e)', () => {
     }).compile()
 
     app = moduleFixture.createNestApplication()
-    // Sem a aplicação escutando, o supertest fecha o servidor ao fim de um pedido e derruba os simultâneos.
     await app.listen(0)
   })
 

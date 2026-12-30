@@ -1,0 +1,1 @@
+CREATE INDEX "transactions_category_id_index" ON "transactions" USING btree ("category_id");
