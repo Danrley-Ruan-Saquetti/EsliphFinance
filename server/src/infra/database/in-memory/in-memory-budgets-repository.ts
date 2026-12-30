@@ -30,6 +30,10 @@ export class InMemoryBudgetsRepository extends BudgetsRepository {
     return Promise.resolve(this.items.find(budget => budget.id.toString() === id) ?? null)
   }
 
+  findByIdForUpdate(id: string): Promise<Budget | null> {
+    return this.findById(id)
+  }
+
   findByCategoryId(categoryId: string): Promise<Budget | null> {
     return Promise.resolve(this.items.find(budget => budget.categoryId.toString() === categoryId) ?? null)
   }

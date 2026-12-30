@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '@app.module'
 import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
-import { budgets } from '@infra/database/drizzle/schemas'
+import { budgetLimits, budgets } from '@infra/database/drizzle/schemas'
 import { cleanDatabase } from '@tests/database/clean-database'
 
 describe('BudgetController (e2e)', () => {
@@ -218,6 +218,77 @@ describe('BudgetController (e2e)', () => {
     })
   })
 
+  describe('Change budget limit', () => {
+    let budgetId: string
+
+    beforeAll(async () => {
+      budgetId = await resetDataWithBudget()
+    })
+
+    function putLimit(path: string, body: object, token = accessToken) {
+      return request(app.getHttpServer()).put(`/budgets/${budgetId}/${path}`).set('authorization', `Bearer ${token}`).send(body)
+    }
+
+    async function getLimitIn(month: string): Promise<number> {
+      const response = await request(app.getHttpServer()).get(`/budgets?month=${month}`).set('authorization', `Bearer ${accessToken}`)
+
+      return response.body.budgets[0].limitAmount.amountInCents
+    }
+
+    it('PUT /budgets/:budgetId/limit-amount/:month altera só o mês informado, também quando repetido', async () => {
+      await putLimit('limit-amount/2026-04', { limitAmount: 120000 })
+
+      const response = await putLimit('limit-amount/2026-04', { limitAmount: 120000 })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.budget).toMatchObject({ limitMonth: '2026-04', limitAmount: { amountInCents: 120000 }, hasSpecificLimit: true })
+
+      expect(await getLimitIn('2026-03')).toBe(80000)
+      expect(await getLimitIn('2026-04')).toBe(120000)
+      expect(await getLimitIn('2026-05')).toBe(80000)
+    })
+
+    it('PUT /budgets/:budgetId/limit-amount altera do mês corrente em diante e preserva os anteriores', async () => {
+      const response = await putLimit('limit-amount', { limitAmount: 50000 })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.budget).toMatchObject({ id: budgetId, limitAmount: { amountInCents: 50000 }, hasSpecificLimit: false })
+
+      expect(await getLimitIn('2026-03')).toBe(80000)
+      expect(await getLimitIn('2026-04')).toBe(120000)
+      expect(await getLimitIn('9999-12')).toBe(50000)
+    })
+
+    it('alterações simultâneas de meses diferentes são todas gravadas', async () => {
+      const months = ['9998-01', '9998-02', '9998-03', '9998-04']
+
+      const responses = await Promise.all(months.map(month => putLimit(`limit-amount/${month}`, { limitAmount: 70000 })))
+
+      expect(responses.map(response => response.statusCode)).toEqual([200, 200, 200, 200])
+      expect(await Promise.all(months.map(getLimitIn))).toEqual([70000, 70000, 70000, 70000])
+    })
+
+    it('PUT /budgets/:budgetId/limit-amount/:month responde 422 para o mês anterior ao de início', async () => {
+      const response = await putLimit('limit-amount/2026-02', { limitAmount: 100 })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('BUDGET_NOT_IN_EFFECT')
+    })
+
+    it.each(['limit-amount', 'limit-amount/2026-04'])('PUT /budgets/:budgetId/%s responde 422 para o corpo inválido', async path => {
+      const response = await putLimit(path, { limitAmount: 10.5 })
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
+    })
+
+    it.each(['limit-amount', 'limit-amount/2026-04'])('PUT /budgets/:budgetId/%s responde 404 para o orçamento de outro usuário', async path => {
+      const response = await putLimit(path, { limitAmount: 100 }, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+    })
+  })
+
   describe('Delete budget', () => {
     let budgetId: string
     let transactionId: string
@@ -245,14 +316,22 @@ describe('BudgetController (e2e)', () => {
       expect(response.statusCode).toBe(404)
     })
 
-    it('DELETE /budgets/:budgetId exclui o orçamento e mantém as transações da categoria (RN-0117)', async () => {
+    it('DELETE /budgets/:budgetId exclui o orçamento com os seus valores limite e mantém as transações da categoria (RN-0117)', async () => {
+      await request(app.getHttpServer())
+        .put(`/budgets/${budgetId}/limit-amount/2026-04`)
+        .set('authorization', `Bearer ${accessToken}`)
+        .send({ limitAmount: 120000 })
+
       const transactionBefore = await getTransaction()
 
       const response = await deleteBudget()
 
       const transactionAfter = await getTransaction()
 
+      const remainingLimits = await app.get(DrizzleService).db.select().from(budgetLimits)
+
       expect(response.statusCode).toBe(204)
+      expect(remainingLimits).toEqual([])
 
       expect(transactionAfter.statusCode).toBe(200)
       expect(transactionAfter.body).toEqual(transactionBefore.body)

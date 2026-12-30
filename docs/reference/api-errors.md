@@ -93,6 +93,7 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `TRANSFER_SAME_ACCOUNT` | 422 | `TransferSameAccountError`, no `CreateTransferUseCase` e no `EditTransactionUseCase`, pela conta de origem igual à de destino |
 | `ACCOUNT_ALREADY_HAS_GOAL` | 409 | `AccountAlreadyHasGoalError`, no `CreateGoalUseCase` e no `EditGoalUseCase`, pela conta que já é a conta vinculada de outra meta |
 | `CATEGORY_ALREADY_HAS_BUDGET` | 409 | `CategoryAlreadyHasBudgetError`, no `CreateBudgetUseCase` e no `EditBudgetUseCase`, pela categoria que já possui um orçamento |
+| `BUDGET_NOT_IN_EFFECT` | 422 | `BudgetNotInEffectError`, no `ChangeBudgetMonthLimitUseCase`, pelo mês anterior ao de início do orçamento |
 
 ## Classes de erro
 
@@ -141,4 +142,5 @@ Em `server/src/infra/http/errors/http-status-by-error-code.ts`. Um `code` fora d
 | `TransferSameAccountError` | `src/domain/transaction/application/use-cases/errors/transfer-same-account-error.ts` | `TRANSFER_SAME_ACCOUNT` | `A conta de origem e a conta de destino da transferência não podem ser a mesma` |
 | `AccountAlreadyHasGoalError` | `src/domain/goal/application/use-cases/errors/account-already-has-goal-error.ts` | `ACCOUNT_ALREADY_HAS_GOAL` | `A conta já está vinculada a outra meta` |
 | `CategoryAlreadyHasBudgetError` | `src/domain/budget/application/use-cases/errors/category-already-has-budget-error.ts` | `CATEGORY_ALREADY_HAS_BUDGET` | `A categoria já possui um orçamento` |
+| `BudgetNotInEffectError` | `src/domain/budget/application/use-cases/errors/budget-not-in-effect-error.ts` | `BUDGET_NOT_IN_EFFECT` | `O orçamento não vale em um mês anterior ao mês de início` |
 | `InsecureTransportError` | `src/infra/http/errors/insecure-transport-error.ts` | `INSECURE_TRANSPORT` | `É necessário usar HTTPS` |

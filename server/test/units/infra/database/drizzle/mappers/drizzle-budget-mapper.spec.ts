@@ -11,6 +11,11 @@ const RECORD = {
   createdAt: new Date('2026-12-12T12:00:00Z'),
 }
 
+const LIMIT_RECORDS = [
+  { budgetId: RECORD.id, month: '2026-05-01', scope: 'from_month' as const, amount: 90000 },
+  { budgetId: RECORD.id, month: '2026-12-01', scope: 'only_month' as const, amount: 120000 },
+]
+
 describe('DrizzleBudgetMapper', () => {
   it('deve converter o registro em entidade', () => {
     const budget = DrizzleBudgetMapper.toDomain(RECORD)
@@ -19,11 +24,23 @@ describe('DrizzleBudgetMapper', () => {
     expect(budget.ownerId.toString()).toBe(RECORD.ownerId)
     expect(budget.categoryId.toString()).toBe(RECORD.categoryId)
     expect(budget.startMonth.toString()).toBe('2026-03-01')
-    expect(budget.limitAmount.amountInCents).toBe(80000)
+    expect(budget.initialLimitAmount.amountInCents).toBe(80000)
     expect(budget.createdAt).toEqual(RECORD.createdAt)
   })
 
   it('deve converter a entidade em registro', () => {
     expect(DrizzleBudgetMapper.toPersistence(DrizzleBudgetMapper.toDomain(RECORD))).toEqual(RECORD)
+  })
+
+  it('deve separar os valores limite gerais dos de um mês específico (RN-0121, RN-0122)', () => {
+    const budget = DrizzleBudgetMapper.toDomain(RECORD, LIMIT_RECORDS)
+
+    expect(budget.limitChanges.map(({ month, amount }) => [month.toString(), amount.amountInCents])).toEqual([['2026-05-01', 90000]])
+    expect(budget.specificLimits.map(({ month, amount }) => [month.toString(), amount.amountInCents])).toEqual([['2026-12-01', 120000]])
+  })
+
+  it('deve converter os valores limite em registros', () => {
+    expect(DrizzleBudgetMapper.toLimitsPersistence(DrizzleBudgetMapper.toDomain(RECORD, LIMIT_RECORDS))).toEqual(LIMIT_RECORDS)
+    expect(DrizzleBudgetMapper.toLimitsPersistence(DrizzleBudgetMapper.toDomain(RECORD))).toEqual([])
   })
 })

@@ -9,7 +9,7 @@ export function makeBudget(override: Partial<BudgetProps> = {}, id?: UniqueEntit
       ownerId: new UniqueEntityID(),
       categoryId: new UniqueEntityID(),
       startMonth: LocalDate.parse('2026-01-01'),
-      limitAmount: Money.fromCents(80000),
+      initialLimitAmount: Money.fromCents(80000),
       ...override,
     },
     id,

@@ -1,6 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query } from '@nestjs/common'
 import { z } from 'zod'
 
+import { LocalDate } from '@core/value-objects/local-date'
+import { ChangeBudgetLimitUseCase } from '@domain/budget/application/use-cases/change-budget-limit'
+import { ChangeBudgetMonthLimitUseCase } from '@domain/budget/application/use-cases/change-budget-month-limit'
 import { CreateBudgetUseCase } from '@domain/budget/application/use-cases/create-budget'
 import { DeleteBudgetUseCase } from '@domain/budget/application/use-cases/delete-budget'
 import { EditBudgetUseCase } from '@domain/budget/application/use-cases/edit-budget'
@@ -23,10 +26,13 @@ const createBudgetBodySchema = z.object({
 
 const editBudgetBodySchema = createBudgetBodySchema.omit({ limitAmount: true }).partial()
 
+const changeLimitBodySchema = createBudgetBodySchema.pick({ limitAmount: true })
+
 const listBudgetsQuerySchema = z.object({ month: monthSchema.optional() })
 
 type CreateBudgetBody = z.infer<typeof createBudgetBodySchema>
 type EditBudgetBody = z.infer<typeof editBudgetBodySchema>
+type ChangeLimitBody = z.infer<typeof changeLimitBodySchema>
 type ListBudgetsQuery = z.infer<typeof listBudgetsQuerySchema>
 
 @Controller('/budgets')
@@ -36,6 +42,8 @@ export class BudgetController {
     private readonly listBudgets: ListBudgetsUseCase,
     private readonly getBudget: GetBudgetUseCase,
     private readonly editBudget: EditBudgetUseCase,
+    private readonly changeBudgetLimit: ChangeBudgetLimitUseCase,
+    private readonly changeBudgetMonthLimit: ChangeBudgetMonthLimitUseCase,
     private readonly deleteBudget: DeleteBudgetUseCase,
   ) {}
 
@@ -48,12 +56,16 @@ export class BudgetController {
       throw result.value
     }
 
-    return { budget: BudgetPresenter.toHTTP(result.value.budget) }
+    return { budget: BudgetPresenter.toHTTP(result.value) }
   }
 
   @Get()
   async list(@Query(new ZodValidationPipe(listBudgetsQuerySchema)) query: ListBudgetsQuery, @CurrentUser() currentUser: AuthenticatedUser) {
     const result = await this.listBudgets.execute({ ...query, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
 
     return { budgets: result.value.budgets.map(budget => BudgetPresenter.toHTTP(budget)) }
   }
@@ -66,7 +78,7 @@ export class BudgetController {
       throw result.value
     }
 
-    return { budget: BudgetPresenter.toHTTP(result.value.budget) }
+    return { budget: BudgetPresenter.toHTTP(result.value) }
   }
 
   @Patch('/:budgetId')
@@ -81,7 +93,38 @@ export class BudgetController {
       throw result.value
     }
 
-    return { budget: BudgetPresenter.toHTTP(result.value.budget) }
+    return { budget: BudgetPresenter.toHTTP(result.value) }
+  }
+
+  @Put('/:budgetId/limit-amount')
+  async changeLimit(
+    @Param('budgetId', new ZodValidationPipe(budgetIdParamSchema)) budgetId: string,
+    @Body(new ZodValidationPipe(changeLimitBodySchema)) body: ChangeLimitBody,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    const result = await this.changeBudgetLimit.execute({ ...body, budgetId, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { budget: BudgetPresenter.toHTTP(result.value) }
+  }
+
+  @Put('/:budgetId/limit-amount/:month')
+  async changeMonthLimit(
+    @Param('budgetId', new ZodValidationPipe(budgetIdParamSchema)) budgetId: string,
+    @Param('month', new ZodValidationPipe(monthSchema)) month: LocalDate,
+    @Body(new ZodValidationPipe(changeLimitBodySchema)) body: ChangeLimitBody,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    const result = await this.changeBudgetMonthLimit.execute({ ...body, budgetId, month, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { budget: BudgetPresenter.toHTTP(result.value) }
   }
 
   @Delete('/:budgetId')

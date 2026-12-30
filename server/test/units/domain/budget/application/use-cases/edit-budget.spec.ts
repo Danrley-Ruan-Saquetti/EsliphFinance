@@ -10,11 +10,16 @@ import { IncompatibleCategoryNatureError } from '@domain/category/application/us
 import { CategoryNature } from '@domain/category/enterprise/entities/category-nature'
 import { InMemoryBudgetsRepository } from '@infra/database/in-memory/in-memory-budgets-repository'
 import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
+import { InMemoryUnitOfWork } from '@infra/database/in-memory/in-memory-unit-of-work'
+import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { makeBudget } from '@tests/factories/make-budget'
 import { makeCategory } from '@tests/factories/make-category'
+import { makeUser } from '@tests/factories/make-user'
+import { FakeClock } from '@tests/fakes/fake-clock'
 
 const OWNER_ID = 'owner-a'
 const ownerId = new UniqueEntityID(OWNER_ID)
+const MID_JUNE = new Date('2026-06-15T15:00:00Z')
 
 let budgetsRepository: InMemoryBudgetsRepository
 let categoriesRepository: InMemoryCategoriesRepository
@@ -22,10 +27,14 @@ let sut: EditBudgetUseCase
 
 describe('Editar orçamento', () => {
   beforeEach(async () => {
+    const usersRepository = new InMemoryUsersRepository()
+
     budgetsRepository = new InMemoryBudgetsRepository()
     categoriesRepository = new InMemoryCategoriesRepository()
-    sut = new EditBudgetUseCase(budgetsRepository, categoriesRepository)
+    sut = new EditBudgetUseCase(budgetsRepository, categoriesRepository, usersRepository, new FakeClock(MID_JUNE), new InMemoryUnitOfWork())
 
+    await usersRepository.create(makeUser({}, new UniqueEntityID('owner-a')))
+    await usersRepository.create(makeUser({}, new UniqueEntityID('owner-b')))
     await categoriesRepository.create(makeCategory({ ownerId }, new UniqueEntityID('category-1')))
     await categoriesRepository.create(makeCategory({ ownerId, name: 'Lazer' }, new UniqueEntityID('category-2')))
     await budgetsRepository.create(
@@ -34,7 +43,7 @@ describe('Editar orçamento', () => {
           ownerId,
           categoryId: new UniqueEntityID('category-1'),
           startMonth: LocalDate.parse('2026-03-01'),
-          limitAmount: Money.fromCents(80000),
+          initialLimitAmount: Money.fromCents(80000),
         },
         new UniqueEntityID('budget-1'),
       ),
@@ -47,7 +56,7 @@ describe('Editar orçamento', () => {
     expect(result.isRight()).toBe(true)
     expect(budgetsRepository.items[0].categoryId.toString()).toBe('category-2')
     expect(budgetsRepository.items[0].startMonth.toString()).toBe('2026-05-01')
-    expect(budgetsRepository.items[0].limitAmount.amountInCents).toBe(80000)
+    expect(budgetsRepository.items[0].initialLimitAmount.amountInCents).toBe(80000)
   })
 
   it('deve manter os dados que não foram informados (RN-0069)', async () => {
@@ -105,6 +114,22 @@ describe('Editar orçamento', () => {
 
   it('deve responder ResourceNotFoundError quando o orçamento não existe', async () => {
     const result = await sut.execute({ budgetId: 'orcamento-inexistente', ownerId: OWNER_ID })
+
+    expect(result.isLeft()).toBe(true)
+    expect(result.value).toBeInstanceOf(ResourceNotFoundError)
+  })
+
+  it('deve devolver o mês de início novo quando ele é posterior ao mês corrente (RN-0120)', async () => {
+    const result = await sut.execute({ budgetId: 'budget-1', ownerId: OWNER_ID, startMonth: LocalDate.parse('2026-09-01') })
+
+    expect(result.isRight()).toBe(true)
+    if (result.isRight()) {
+      expect(result.value.month.toString()).toBe('2026-09-01')
+    }
+  })
+
+  it('deve responder ResourceNotFoundError quando o usuário não existe', async () => {
+    const result = await sut.execute({ budgetId: 'budget-1', ownerId: 'usuario-inexistente' })
 
     expect(result.isLeft()).toBe(true)
     expect(result.value).toBeInstanceOf(ResourceNotFoundError)
