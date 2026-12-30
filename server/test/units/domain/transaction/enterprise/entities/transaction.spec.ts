@@ -428,4 +428,28 @@ describe('Transaction', () => {
       expect(transaction.tagIds.map(tagId => tagId.toString())).toEqual(['tag-1'])
     })
   })
+
+  describe('isInSeriesFrom', () => {
+    const occurrenceOn = (date: string) => createTransaction({ recurrenceId: new UniqueEntityID('recurrence-1'), occurrenceDate: LocalDate.parse(date) })
+    const installmentOf = (number: number) => createTransaction({ installment: Installment.create({ recurrenceId: 'recurrence-1', number, total: 3 }) })
+    const marked = createTransaction({ recurrenceId: new UniqueEntityID('recurrence-1') })
+
+    it('deve comparar as parcelas pelo número, e não pela data (RN-0064, RN-0066)', () => {
+      expect(installmentOf(1).isInSeriesFrom(installmentOf(2))).toBe(false)
+      expect(installmentOf(2).isInSeriesFrom(installmentOf(2))).toBe(true)
+      expect(installmentOf(3).isInSeriesFrom(installmentOf(2))).toBe(true)
+    })
+
+    it('deve comparar as ocorrências pela data original (RN-0066)', () => {
+      expect(occurrenceOn('2027-01-10').isInSeriesFrom(occurrenceOn('2027-02-10'))).toBe(false)
+      expect(occurrenceOn('2027-02-10').isInSeriesFrom(occurrenceOn('2027-02-10'))).toBe(true)
+      expect(occurrenceOn('2027-03-10').isInSeriesFrom(occurrenceOn('2027-02-10'))).toBe(true)
+    })
+
+    it('deve tratar a transação marcada como a primeira da série (RN-0059, RN-0066)', () => {
+      expect(occurrenceOn('2027-01-10').isInSeriesFrom(marked)).toBe(true)
+      expect(marked.isInSeriesFrom(marked)).toBe(true)
+      expect(marked.isInSeriesFrom(occurrenceOn('2027-01-10'))).toBe(false)
+    })
+  })
 })

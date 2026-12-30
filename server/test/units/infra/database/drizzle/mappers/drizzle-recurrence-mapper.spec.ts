@@ -11,6 +11,8 @@ import { makeStandardRecurrence } from '@tests/factories/make-recurrence'
 const CREATED_AT = new Date('2026-12-01T12:00:00Z')
 
 const EMPTY_SERIES = {
+  originId: null,
+  effectiveFrom: null,
   frequency: null,
   startDate: null,
   endDate: null,
@@ -32,8 +34,9 @@ describe('DrizzleRecurrenceMapper', () => {
 
     const record = DrizzleRecurrenceMapper.toPersistence(recurrence)
 
-    expect(record).toEqual({ id: 'recurrence-1', ownerId: 'owner-a', type: 'installments', installmentCount: 3, createdAt: CREATED_AT })
+    expect(record).toEqual({ id: 'recurrence-1', ownerId: 'owner-a', originId: null, type: 'installments', installmentCount: 3, createdAt: CREATED_AT })
     expect(DrizzleRecurrenceMapper.toTagsPersistence(recurrence)).toEqual([])
+    expect(DrizzleRecurrenceMapper.toSavedDatesPersistence(recurrence)).toEqual([])
   })
 
   it('deve converter o registro da repetição do tipo "Parcelas", sem a série (RN-0060)', () => {
@@ -91,5 +94,19 @@ describe('DrizzleRecurrenceMapper', () => {
       { recurrenceId: 'recurrence-1', tagId: 'tag-2' },
     ])
     expect(restored.series?.template.tagIds.map(tagId => tagId.toString())).toEqual(['tag-1', 'tag-2'])
+  })
+
+  it('deve converter nos dois sentidos o trecho da série dividida, com a origem e as datas já gravadas (RN-0066, RN-0067)', () => {
+    const savedDates = [LocalDate.parse('2027-01-10'), LocalDate.parse('2027-03-10')]
+    const recurrence = makeStandardRecurrence({ savedDates, createdAt: CREATED_AT }, new UniqueEntityID('recurrence-1'))
+
+    const next = recurrence.splitAt(LocalDate.parse('2027-02-10'))
+
+    const savedDateRecords = DrizzleRecurrenceMapper.toSavedDatesPersistence(next)
+    const restored = DrizzleRecurrenceMapper.toDomain(DrizzleRecurrenceMapper.toPersistence(next) as RecurrenceRecord, [], ['2027-03-10'])
+
+    expect(savedDateRecords).toEqual([{ recurrenceId: next.id.toString(), date: '2027-03-10' }])
+    expect(restored).toEqual(next)
+    expect(restored.originId.toString()).toBe('recurrence-1')
   })
 })

@@ -25,6 +25,8 @@ export interface TransactionProps {
   tagIds: UniqueEntityID[]
   recurrenceId: UniqueEntityID | null
   installment: Installment | null
+  occurrenceDate: LocalDate | null
+  isException: boolean
   createdAt: Date
 }
 
@@ -36,14 +38,22 @@ export type TransactionEditableProps = Pick<
 type TransactionValidatedProps = Pick<TransactionProps, 'accountId' | 'destinationAccountId' | 'categoryId' | 'debitCardId' | 'type' | 'amount' | 'description'>
 
 export class Transaction extends Entity<TransactionProps> {
-  static create(props: Optional<TransactionProps, 'createdAt' | 'tagIds' | 'recurrenceId' | 'installment'>, id?: UniqueEntityID): Transaction {
+  static create(props: Optional<TransactionProps, 'createdAt' | 'tagIds' | 'recurrenceId' | 'installment' | 'occurrenceDate' | 'isException'>, id?: UniqueEntityID): Transaction {
     Transaction.assertValid(props)
 
     const installment = props.installment ?? null
     const recurrenceId = installment === null ? (props.recurrenceId ?? null) : new UniqueEntityID(installment.recurrenceId)
 
     return new Transaction(
-      { ...props, tagIds: Transaction.distinct(props.tagIds ?? []), recurrenceId, installment, createdAt: props.createdAt ?? new Date() },
+      {
+        ...props,
+        tagIds: Transaction.distinct(props.tagIds ?? []),
+        recurrenceId,
+        installment,
+        occurrenceDate: props.occurrenceDate ?? null,
+        isException: props.isException ?? false,
+        createdAt: props.createdAt ?? new Date(),
+      },
       id,
     )
   }
@@ -141,6 +151,14 @@ export class Transaction extends Entity<TransactionProps> {
     return this.props.installment
   }
 
+  get occurrenceDate(): LocalDate | null {
+    return this.props.occurrenceDate
+  }
+
+  get isException(): boolean {
+    return this.props.isException
+  }
+
   get createdAt(): Date {
     return this.props.createdAt
   }
@@ -151,6 +169,16 @@ export class Transaction extends Entity<TransactionProps> {
 
   isOwnedBy(userId: string): boolean {
     return this.props.ownerId.toString() === userId
+  }
+
+  isInSeriesFrom(start: Transaction): boolean {
+    const { installment, occurrenceDate } = this.props
+
+    if (installment !== null && start.installment !== null) {
+      return installment.number >= start.installment.number
+    }
+
+    return start.occurrenceDate === null || occurrenceDate?.isBefore(start.occurrenceDate) === false
   }
 
   signedAmountFor(accountId: UniqueEntityID): Money {
@@ -179,6 +207,14 @@ export class Transaction extends Entity<TransactionProps> {
 
   removeTag(tagId: UniqueEntityID): void {
     this.props = { ...this.props, tagIds: this.props.tagIds.filter(id => !id.equals(tagId)) }
+  }
+
+  markAsException(): void {
+    this.props = { ...this.props, isException: true }
+  }
+
+  moveToRecurrence(recurrenceId: UniqueEntityID): void {
+    this.props = { ...this.props, recurrenceId }
   }
 
   settle(date: LocalDate): void {

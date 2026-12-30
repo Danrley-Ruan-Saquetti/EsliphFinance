@@ -21,6 +21,8 @@ export interface RecurrenceSeries {
   startDate: LocalDate
   frequency: RecurrenceFrequency
   endDate: LocalDate | null
+  effectiveFrom: LocalDate | null
+  savedDates: LocalDate[]
   template: OccurrenceTemplate
 }
 
@@ -31,6 +33,7 @@ export interface OccurrencesInterval {
 
 export interface RecurrenceProps {
   ownerId: UniqueEntityID
+  originId: UniqueEntityID | null
   type: RecurrenceType
   installmentCount: number | null
   series: RecurrenceSeries | null
@@ -46,7 +49,7 @@ export interface PlannedInstallment {
 export class Recurrence extends Entity<RecurrenceProps> {
   static readonly MIN_INSTALLMENTS = 2
 
-  static create(props: Optional<RecurrenceProps, 'series' | 'createdAt'>, id?: UniqueEntityID): Recurrence {
+  static create(props: Optional<RecurrenceProps, 'originId' | 'series' | 'createdAt'>, id?: UniqueEntityID): Recurrence {
     const series = props.series ?? null
 
     if ((props.installmentCount === null) === (props.type === RecurrenceType.Installments)) {
@@ -60,7 +63,7 @@ export class Recurrence extends Entity<RecurrenceProps> {
       throw new InvariantError('Somente a repetição do tipo "Padrão" deve ter a frequência e os dados das ocorrências')
     }
 
-    return new Recurrence({ ...props, series, createdAt: props.createdAt ?? new Date() }, id)
+    return new Recurrence({ ...props, originId: props.originId ?? null, series, createdAt: props.createdAt ?? new Date() }, id)
   }
 
   private static isValidInstallmentCount(count: number): boolean {
@@ -69,6 +72,10 @@ export class Recurrence extends Entity<RecurrenceProps> {
 
   get ownerId(): UniqueEntityID {
     return this.props.ownerId
+  }
+
+  get originId(): UniqueEntityID {
+    return this.props.originId ?? this.id
   }
 
   get type(): RecurrenceType {
@@ -91,10 +98,42 @@ export class Recurrence extends Entity<RecurrenceProps> {
     return this.props.ownerId.toString() === userId
   }
 
+  accountIds(): string[] {
+    const { series } = this.props
+
+    if (series === null) {
+      return []
+    }
+
+    return [series.template.accountId, series.template.destinationAccountId].filter(id => id !== null).map(id => id.toString())
+  }
+
   listOccurrences(interval: OccurrencesInterval): Transaction[] {
     const { series } = this.props
 
     return series === null ? [] : this.occurrenceDates(series, interval).map(date => this.occurrenceAt(series, date))
+  }
+
+  findOccurrence(date: LocalDate): Transaction | null {
+    return this.listOccurrences({ from: date, to: date })[0] ?? null
+  }
+
+  modelOccurrence(): Transaction | null {
+    const { series } = this.props
+
+    return series === null ? null : this.occurrenceAt(series, firstDateOf(series))
+  }
+
+  reaches(date: LocalDate): boolean {
+    const { series } = this.props
+
+    return series !== null && (!firstDateOf(series).isBefore(date) || this.spans(date))
+  }
+
+  spans(date: LocalDate): boolean {
+    const { series } = this.props
+
+    return series !== null && firstDateOf(series).isBefore(date) && (series.endDate === null || !series.endDate.isBefore(date))
   }
 
   sumOccurrencesFor(accountId: UniqueEntityID, interval: OccurrencesInterval): Money {
@@ -119,10 +158,10 @@ export class Recurrence extends Entity<RecurrenceProps> {
     return series !== null && this.countOccurrences(series, interval) > 0
   }
 
-  hasUnsavedOccurrences(): boolean {
+  hasUnsavedOccurrences(from?: LocalDate): boolean {
     const { series } = this.props
 
-    return series !== null && (series.endDate === null || this.countOccurrences(series, { to: series.endDate }) > 0)
+    return series !== null && (series.endDate === null || this.countOccurrences(series, { from, to: series.endDate }) > 0)
   }
 
   endOn(date: LocalDate): void {
@@ -131,6 +170,47 @@ export class Recurrence extends Entity<RecurrenceProps> {
     if (series !== null && this.isActiveOn(date)) {
       this.props = { ...this.props, series: { ...series, endDate: date } }
     }
+  }
+
+  markAsSaved({ occurrenceDate }: Transaction): void {
+    const { series } = this.props
+
+    if (series === null || occurrenceDate === null || this.findOccurrence(occurrenceDate) === null) {
+      throw new InvariantError('Somente a ocorrência ainda não gravada da repetição pode ser gravada')
+    }
+
+    this.props = { ...this.props, series: { ...series, savedDates: [...series.savedDates, occurrenceDate] } }
+  }
+
+  splitAt(date: LocalDate): Recurrence {
+    const { series } = this.props
+
+    if (series === null || !this.spans(date)) {
+      throw new InvariantError('A repetição só pode ser dividida em uma data depois do seu início e até a sua data final')
+    }
+
+    const lastOccurrenceDate = this.occurrenceDates(series, { to: date.addDays(-1) }).at(-1)
+    const isBeforeSplit = (savedDate: LocalDate) => savedDate.isBefore(date)
+
+    this.props = { ...this.props, series: { ...series, endDate: lastOccurrenceDate ?? series.startDate, savedDates: series.savedDates.filter(isBeforeSplit) } }
+
+    return new Recurrence({
+      ...this.props,
+      originId: this.originId,
+      series: { ...series, effectiveFrom: date, savedDates: series.savedDates.filter(savedDate => !isBeforeSplit(savedDate)) },
+    })
+  }
+
+  replaceTemplate({ accountId, destinationAccountId, categoryId, debitCardId, type, amount, description, tagIds }: Transaction): void {
+    const { series } = this.props
+
+    if (series === null) {
+      throw new InvariantError('Somente a repetição do tipo "Padrão" tem os dados das ocorrências')
+    }
+
+    const template = { accountId, destinationAccountId, categoryId, debitCardId, type, amount, description, tagIds }
+
+    this.props = { ...this.props, series: { ...series, template } }
   }
 
   removeTag(tagId: UniqueEntityID): void {
@@ -145,11 +225,21 @@ export class Recurrence extends Entity<RecurrenceProps> {
     this.props = { ...this.props, series: { ...series, template: { ...series.template, tagIds } } }
   }
 
-  private occurrenceDates({ startDate, frequency, endDate }: RecurrenceSeries, { from = startDate, to }: OccurrencesInterval): LocalDate[] {
-    return listOccurrenceDates({ startDate, frequency, endDate, from, to }).filter(date => date.isAfter(startDate))
+  private occurrenceDates(series: RecurrenceSeries, interval: OccurrencesInterval): LocalDate[] {
+    const { startDate, frequency, endDate, savedDates } = series
+    const from = intervalStartOf(series, interval)
+    const savedDays = new Set(savedDates.map(date => date.toString()))
+
+    return listOccurrenceDates({ startDate, frequency, endDate, from, to: interval.to }).filter(
+      date => date.isAfter(startDate) && !savedDays.has(date.toString()),
+    )
   }
 
-  private countOccurrences({ startDate, frequency, endDate }: RecurrenceSeries, { from = startDate, to }: OccurrencesInterval): number {
+  private countOccurrences(series: RecurrenceSeries, interval: OccurrencesInterval): number {
+    const { startDate, frequency, endDate, savedDates } = series
+    const { to } = interval
+    const from = intervalStartOf(series, interval)
+    const lastDate = endDate?.isBefore(to) ? endDate : to
     const endedBeforeStart = endDate?.isBefore(startDate) === true
 
     if (endedBeforeStart) {
@@ -158,8 +248,9 @@ export class Recurrence extends Entity<RecurrenceProps> {
 
     const isStartInInterval = !startDate.isBefore(from) && !startDate.isAfter(to)
     const markedDates = isStartInInterval && isOccurrenceDate(startDate, frequency) ? 1 : 0
+    const savedCount = savedDates.filter(date => !date.isBefore(from) && !date.isAfter(lastDate)).length
 
-    return countOccurrenceDates({ startDate, frequency, endDate, from, to }) - markedDates
+    return countOccurrenceDates({ startDate, frequency, endDate, from, to }) - markedDates - savedCount
   }
 
   private occurrenceAt({ template }: RecurrenceSeries, date: LocalDate): Transaction {
@@ -170,6 +261,7 @@ export class Recurrence extends Entity<RecurrenceProps> {
       status: TransactionStatus.Planned,
       origin: TransactionOrigin.Manual,
       recurrenceId: this.id,
+      occurrenceDate: date,
       createdAt: this.props.createdAt,
     })
   }
@@ -190,4 +282,14 @@ export class Recurrence extends Entity<RecurrenceProps> {
       date: firstDate.addMonths(index),
     }))
   }
+}
+
+function firstDateOf({ startDate, effectiveFrom }: RecurrenceSeries): LocalDate {
+  return effectiveFrom ?? startDate
+}
+
+function intervalStartOf(series: RecurrenceSeries, { from }: OccurrencesInterval): LocalDate {
+  const firstDate = firstDateOf(series)
+
+  return from === undefined || from.isBefore(firstDate) ? firstDate : from
 }

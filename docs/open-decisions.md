@@ -665,3 +665,39 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. Sem ela, um engano num mês futuro só se corrige com o cuidado de repetir naquele mês cada alteração geral.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema não oferece a remoção, como na alternativa 2, de forma provisória.
+
+## DA-0040 — Alteração da data na edição da série
+
+- **status:** open
+
+**Contexto**: A edição de uma _Ocorrência_ tem três escopos (RN-0066), e a RN-0201 define o que acontece com o **valor** nos escopos que alcançam mais de uma. Nenhuma regra define o que acontece com a **data**. Uma data única não serve a todas as _Ocorrências_, e a data delas sai da data inicial e da **frequência** (RN-0061, RN-0200) ou, nas parcelas, do mesmo dia dos meses seguintes (RN-0197). O caso típico é o aluguel que passa do dia 5 para o dia 10. O que deve acontecer quando o _Usuário_ altera a **data** com o escopo "Esta e as futuras" ou "Todas"?
+
+**Impacto**: RN-0053, RN-0061, RN-0063, RN-0066, RN-0131, RN-0197, RN-0200, DA-0014.
+
+**Alternativas**:
+
+1. Levar a série para a nova data: a _Ocorrência_ editada vai para ela, e as demais do escopo seguem a **frequência** a partir dela.
+2. Deslocar cada item do escopo pela mesma quantidade de dias.
+3. Não permitir: a **data** só muda com "Somente esta", e para mudar o dia da série o _Usuário_ a encerra e cria outra.
+
+**Recomendação do analista**: Alternativa 1. É o que o _Usuário_ espera ao mudar o dia do aluguel, e mantém o mesmo dia em todos os meses, o que a 2 não garante, porque os meses têm tamanhos diferentes. A decisão precisa dizer também o que fazer em "Todas" com as _Transações_ "Efetivadas", que não podem ter **data** futura (RN-0131), e com a data fora da **frequência** (DA-0014).
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 3, de forma provisória, porque ela não altera nenhum registro.
+
+## DA-0041 — Edição da série a partir de uma ocorrência que é exceção
+
+- **status:** open
+
+**Contexto**: A ocorrência editada individualmente é uma exceção e não deve ser sobrescrita por alterações posteriores na série (RN-0067). O _Usuário_ pode abrir essa mesma ocorrência e editá-la com o escopo "Esta e as futuras" ou "Todas" (RN-0066). A RN-0066 inclui no escopo a ocorrência de onde a edição parte, e a RN-0067 não prevê ressalva para ela. A edição da série que parte de uma exceção altera também essa exceção?
+
+**Impacto**: RN-0066, RN-0067.
+
+**Alternativas**:
+
+1. Alterar a exceção de onde a edição parte, que continua exceção, e preservar as demais.
+2. Preservar também a exceção de onde a edição parte: só as outras ocorrências do escopo mudam.
+3. Alterar a exceção de onde a edição parte, que deixa de ser exceção e volta a acompanhar a série.
+
+**Recomendação do analista**: Alternativa 1. O _Usuário_ está vendo a ocorrência e pediu "Esta" ou "Todas", então deixá-la como estava pareceria falha. A 2 segue a RN-0067 ao pé da letra, mas contradiz o nome do escopo. A 3 perde a proteção dos outros campos que o _Usuário_ ajustou só nela.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória.

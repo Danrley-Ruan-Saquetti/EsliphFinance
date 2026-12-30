@@ -15,16 +15,17 @@ import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
 import { TransactionPresenter } from '@infra/http/presenters/transaction-presenter'
+import { editTransactionBodySchema } from '@infra/http/schemas/edit-transaction-schema'
+import type { EditTransactionBody } from '@infra/http/schemas/edit-transaction-schema'
 import { localDateSchema } from '@infra/http/schemas/local-date-schema'
 import { moneySchema } from '@infra/http/schemas/money-schema'
 import { recurrenceSchema } from '@infra/http/schemas/recurrence-schema'
-import { incomeOrExpenseTypeSchema, transactionTypeSchema } from '@infra/http/schemas/transaction-type-schema'
+import { tagIdsSchema } from '@infra/http/schemas/tag-ids-schema'
+import { incomeOrExpenseTypeSchema } from '@infra/http/schemas/transaction-type-schema'
 
 const MAX_LIST_INTERVAL_YEARS = 20
 
 const transactionIdParamSchema = z.uuid('A transação deve ser um identificador válido')
-
-const tagIdsSchema = z.array(z.uuid('A tag deve ser um identificador válido'), 'As tags devem ser uma lista de identificadores')
 
 const createTransactionBodySchema = z.object({
   accountId: z.uuid('A conta deve ser um identificador válido'),
@@ -50,18 +51,6 @@ const createTransferBodySchema = z.object({
   recurrence: recurrenceSchema.optional(),
 })
 
-const editTransactionBodySchema = z.object({
-  accountId: z.uuid('A conta deve ser um identificador válido').optional(),
-  destinationAccountId: z.uuid('A conta de destino deve ser um identificador válido').optional(),
-  categoryId: z.uuid('A categoria deve ser um identificador válido').optional(),
-  debitCardId: z.uuid('O cartão de débito deve ser um identificador válido').nullable().optional(),
-  type: transactionTypeSchema.optional(),
-  amount: moneySchema.optional(),
-  description: z.string().trim().min(1, 'A descrição não pode ser vazia').nullable().optional(),
-  date: localDateSchema.optional(),
-  tagIds: tagIdsSchema.optional(),
-})
-
 const settleTransactionBodySchema = z
   .object({
     date: localDateSchema.optional(),
@@ -70,7 +59,6 @@ const settleTransactionBodySchema = z
 
 type CreateTransactionBody = z.infer<typeof createTransactionBodySchema>
 type CreateTransferBody = z.infer<typeof createTransferBodySchema>
-type EditTransactionBody = z.infer<typeof editTransactionBodySchema>
 type SettleTransactionBody = z.infer<typeof settleTransactionBodySchema>
 
 const listTransactionsQuerySchema = z

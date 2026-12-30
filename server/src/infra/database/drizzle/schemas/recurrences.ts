@@ -32,11 +32,13 @@ export const recurrences = pgTable(
     ownerId: uuid('owner_id')
       .notNull()
       .references(() => users.id),
+    originId: uuid('origin_id'),
     type: recurrenceType('type').notNull(),
     installmentCount: integer('installment_count'),
     frequency: recurrenceFrequency('frequency'),
     startDate: date('start_date', { mode: 'string' }),
     endDate: date('end_date', { mode: 'string' }),
+    effectiveFrom: date('effective_from', { mode: 'string' }),
     accountId: uuid('account_id').references(() => accounts.id),
     destinationAccountId: uuid('destination_account_id').references(() => accounts.id),
     categoryId: uuid('category_id').references(() => categories.id),
@@ -46,5 +48,5 @@ export const recurrences = pgTable(
     description: text('description'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },
-  table => [index('recurrences_owner_id_index').on(table.ownerId)],
+  table => [index('recurrences_owner_id_index').on(table.ownerId), index('recurrences_origin_id_index').on(table.originId)],
 )

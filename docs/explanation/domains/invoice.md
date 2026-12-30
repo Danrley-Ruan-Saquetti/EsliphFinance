@@ -56,11 +56,12 @@ O _Estorno_ segue a mesma regra, com a data dele: ele pertence à _Fatura_ cujo 
 | Caso de uso | Quando abre a _Fatura_ |
 | ----------- | ---------------------- |
 | `CreateTransactionUseCase` | Em toda criação, pela **data** da _Transação_, uma vez por parcela quando ela é parcelada (RN-0064) |
-| `EditTransactionUseCase` | Quando a edição traz `accountId` ou `date`, pela **data** resultante; com `accountId`, também pela **data** de cada _Estorno_, que acompanha a _Conta_ da despesa (RN-0095) |
+| `EditTransactionUseCase` | Quando a edição traz `accountId` ou `date`, pela **data** resultante; com `accountId`, também pela **data** de cada _Estorno_, que acompanha a _Conta_ da despesa (RN-0095). Na edição da série, uma vez por _Transação_ alterada |
+| `EditOccurrenceUseCase` | Quando a edição grava a _Ocorrência_ (RN-0063), pela **data** resultante |
 | `SettleTransactionUseCase` | Quando a efetivação traz `date` (RN-0088) |
 | `RegisterRefundUseCase` | Em todo registro, pela **data** do _Estorno_ (RN-0058) |
 
-A criação já tem a _Conta_ em mãos e chama `findOrOpenInvoice`. Os outros três usam `openInvoiceForEntry`, que lê a _Conta_ antes. Todos gravam a _Fatura_ e o lançamento na mesma `UnitOfWork`, então a recusa do lançamento não deixa _Fatura_ gravada.
+A criação já tem a _Conta_ em mãos e chama `findOrOpenInvoice`. Os outros usam `openInvoiceForEntry`, que lê a _Conta_ antes. Todos gravam a _Fatura_ e o lançamento na mesma `UnitOfWork`, então a recusa do lançamento não deixa _Fatura_ gravada.
 
 ### Depois de alterar o dia de fechamento ou de vencimento
 
