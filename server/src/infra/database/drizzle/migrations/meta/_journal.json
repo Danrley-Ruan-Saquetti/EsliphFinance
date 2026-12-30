@@ -183,6 +183,13 @@
       "when": 1798589625267,
       "tag": "0025_add_recurrence_segments",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798638429939,
+      "tag": "0026_add_transactions_category_index",
+      "breakpoints": true
     }
   ]
 }

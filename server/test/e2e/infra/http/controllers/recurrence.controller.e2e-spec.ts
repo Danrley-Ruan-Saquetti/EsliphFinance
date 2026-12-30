@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { AppModule } from '@app.module'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { DrizzleService } from '@infra/database/drizzle/drizzle.service'
-import { transactions } from '@infra/database/drizzle/schemas'
+import { recurrences, refunds, transactions } from '@infra/database/drizzle/schemas'
 import { cleanDatabase } from '@tests/database/clean-database'
 
 interface ListedTransaction {
@@ -53,6 +53,10 @@ describe('RecurrenceController (e2e)', () => {
 
   function patch(path: string, body: object, token = accessToken) {
     return request(app.getHttpServer()).patch(path).set('authorization', `Bearer ${token}`).send(body)
+  }
+
+  function remove(path: string, token = accessToken) {
+    return request(app.getHttpServer()).delete(path).set('authorization', `Bearer ${token}`)
   }
 
   function patchOccurrence(date: string, body: object, token = accessToken) {
@@ -103,7 +107,7 @@ describe('RecurrenceController (e2e)', () => {
     return { statusCodes, stored }
   }
 
-  async function createMonthlySeries(): Promise<void> {
+  async function createSeries(): Promise<void> {
     await cleanDatabase(app)
 
     accessToken = await authenticate('Ana', 'ana@example.com')
@@ -124,7 +128,7 @@ describe('RecurrenceController (e2e)', () => {
   }
 
   describe('Edit occurrence', () => {
-    beforeEach(createMonthlySeries)
+    beforeEach(createSeries)
 
     it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate grava a ocorrência, que não volta a ser calculada depois de excluída', async () => {
       const response = await patchOccurrence('2026-02-28', { amount: 2500 })
@@ -256,7 +260,7 @@ describe('RecurrenceController (e2e)', () => {
   })
 
   describe('Settle occurrence', () => {
-    beforeEach(createMonthlySeries)
+    beforeEach(createSeries)
 
     it('PATCH /recurrences/:recurrenceId/occurrences/:occurrenceDate/settle grava a ocorrência efetivada na data informada', async () => {
       const response = await patchOccurrence('2026-02-28/settle', { date: '2026-03-02' })
@@ -317,6 +321,67 @@ describe('RecurrenceController (e2e)', () => {
 
       expect([future.statusCode, invalid.statusCode]).toEqual([422, 422])
       expect([future.body.code, invalid.body.code]).toEqual(['SETTLED_TRANSACTION_WITH_FUTURE_DATE', 'VALIDATION_FAILED'])
+    })
+  })
+
+  describe('Delete occurrence', () => {
+    beforeEach(createSeries)
+
+    it('DELETE /recurrences/:recurrenceId/occurrences/:occurrenceDate exclui só a ocorrência e, depois, esta e as futuras', async () => {
+      await patchOccurrence('2026-04-30', { amount: 9900 })
+
+      const onlyThis = await remove(`/recurrences/${recurrenceId}/occurrences/2026-02-28`)
+      const afterOnlyThis = await listedAmounts()
+      const future = await remove(`/recurrences/${recurrenceId}/occurrences/2026-03-31?scope=this_and_future`)
+
+      expect([onlyThis.statusCode, future.statusCode]).toEqual([204, 204])
+      expect(afterOnlyThis).toEqual([
+        ['2026-01-31', 1000],
+        ['2026-03-31', 1000],
+        ['2026-04-30', 9900],
+      ])
+      expect(await listedAmounts()).toEqual([['2026-01-31', 1000]])
+    })
+
+    it('DELETE /transactions/:transactionId com "all" exclui a série dividida, com as gravadas e os estornos', async () => {
+      const { db } = app.get(DrizzleService)
+
+      await post(`/transactions/${markedId}/refunds`, { amount: 100, date: '2026-01-31' })
+      await patchOccurrence('2026-04-30', { amount: 9900 })
+      await patchOccurrence('2026-02-28', { amount: 2500, scope: 'this_and_future' })
+
+      const response = await remove(`/transactions/${markedId}?scope=all`)
+
+      expect(response.statusCode).toBe(204)
+      expect(await db.select().from(recurrences)).toEqual([])
+      expect(await db.select().from(transactions)).toEqual([])
+      expect(await db.select().from(refunds)).toEqual([])
+    })
+
+    it('DELETE /transactions/:transactionId com "this_and_future" preserva as parcelas anteriores', async () => {
+      const recurrence = { type: 'installments', installmentCount: 3 }
+      const created = await post('/transactions', { accountId, categoryId, type: 'expense', amount: 300, date: '2025-01-10', recurrence })
+      const ids: string[] = created.body.installments.map(({ id }: { id: string }) => id)
+
+      const response = await remove(`/transactions/${ids[1]}?scope=this_and_future`)
+      const found = await Promise.all(ids.map(id => request(app.getHttpServer()).get(`/transactions/${id}`).set('authorization', `Bearer ${accessToken}`)))
+
+      expect(response.statusCode).toBe(204)
+      expect(found.map(({ statusCode }) => statusCode)).toEqual([200, 404, 404])
+    })
+
+    it('DELETE /recurrences/:recurrenceId/occurrences/:occurrenceDate responde 404 para a repetição de outro usuário', async () => {
+      const response = await remove(`/recurrences/${recurrenceId}/occurrences/2026-02-28`, otherAccessToken)
+
+      expect(response.statusCode).toBe(404)
+      expect(response.body.code).toBe('RESOURCE_NOT_FOUND')
+    })
+
+    it('DELETE /recurrences/:recurrenceId/occurrences/:occurrenceDate responde 422 para o escopo desconhecido', async () => {
+      const response = await remove(`/recurrences/${recurrenceId}/occurrences/2026-02-28?scope=future`)
+
+      expect(response.statusCode).toBe(422)
+      expect(response.body.code).toBe('VALIDATION_FAILED')
     })
   })
 })

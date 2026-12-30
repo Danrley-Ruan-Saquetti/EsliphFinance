@@ -37,6 +37,7 @@ import { ListBudgetsUseCase } from '@domain/budget/application/use-cases/list-bu
 import { CategoriesRepository } from '@domain/category/application/repositories/categories-repository'
 import { ArchiveCategoryUseCase } from '@domain/category/application/use-cases/archive-category'
 import { CreateCategoryUseCase } from '@domain/category/application/use-cases/create-category'
+import { DeleteCategoryUseCase } from '@domain/category/application/use-cases/delete-category'
 import { GetCategoryUseCase } from '@domain/category/application/use-cases/get-category'
 import { ListCategoriesUseCase } from '@domain/category/application/use-cases/list-categories'
 import { UnarchiveCategoryUseCase } from '@domain/category/application/use-cases/unarchive-category'
@@ -71,10 +72,12 @@ import { RecurrencesRepository } from '@domain/transaction/application/repositor
 import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { TransactionsRepository } from '@domain/transaction/application/repositories/transactions-repository'
 import { SeriesEditor } from '@domain/transaction/application/services/series-editor'
+import { SeriesRemover } from '@domain/transaction/application/services/series-remover'
 import { TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
 import { CreateTransactionUseCase } from '@domain/transaction/application/use-cases/create-transaction'
 import { CreateTransferUseCase } from '@domain/transaction/application/use-cases/create-transfer'
 import { DeleteBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/delete-balance-adjustment'
+import { DeleteOccurrenceUseCase } from '@domain/transaction/application/use-cases/delete-occurrence'
 import { DeleteTransactionUseCase } from '@domain/transaction/application/use-cases/delete-transaction'
 import { EditBalanceAdjustmentUseCase } from '@domain/transaction/application/use-cases/edit-balance-adjustment'
 import { EditOccurrenceUseCase } from '@domain/transaction/application/use-cases/edit-occurrence'
@@ -443,6 +446,17 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       inject: [CategoriesRepository],
     },
     {
+      provide: DeleteCategoryUseCase,
+      useFactory: (
+        categoriesRepository: CategoriesRepository,
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        budgetsRepository: BudgetsRepository,
+        unitOfWork: UnitOfWork,
+      ) => new DeleteCategoryUseCase(categoriesRepository, transactionsRepository, recurrencesRepository, budgetsRepository, unitOfWork),
+      inject: [CategoriesRepository, TransactionsRepository, RecurrencesRepository, BudgetsRepository, UnitOfWork],
+    },
+    {
       provide: CreateTagUseCase,
       useFactory: (tagsRepository: TagsRepository) => new CreateTagUseCase(tagsRepository),
       inject: [TagsRepository],
@@ -605,10 +619,34 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
       ],
     },
     {
+      provide: SeriesRemover,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        refundsRepository: RefundsRepository,
+        accountsRepository: AccountsRepository,
+      ) => new SeriesRemover(transactionsRepository, recurrencesRepository, refundsRepository, accountsRepository),
+      inject: [TransactionsRepository, RecurrencesRepository, RefundsRepository, AccountsRepository],
+    },
+    {
       provide: DeleteTransactionUseCase,
-      useFactory: (transactionsRepository: TransactionsRepository, refundsRepository: RefundsRepository, unitOfWork: UnitOfWork) =>
-        new DeleteTransactionUseCase(transactionsRepository, refundsRepository, unitOfWork),
-      inject: [TransactionsRepository, RefundsRepository, UnitOfWork],
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        seriesRemover: SeriesRemover,
+        unitOfWork: UnitOfWork,
+      ) => new DeleteTransactionUseCase(transactionsRepository, refundsRepository, seriesRemover, unitOfWork),
+      inject: [TransactionsRepository, RefundsRepository, SeriesRemover, UnitOfWork],
+    },
+    {
+      provide: DeleteOccurrenceUseCase,
+      useFactory: (
+        recurrencesRepository: RecurrencesRepository,
+        accountsRepository: AccountsRepository,
+        seriesRemover: SeriesRemover,
+        unitOfWork: UnitOfWork,
+      ) => new DeleteOccurrenceUseCase({ recurrencesRepository, accountsRepository }, seriesRemover, unitOfWork),
+      inject: [RecurrencesRepository, AccountsRepository, SeriesRemover, UnitOfWork],
     },
     {
       provide: SettleTransactionUseCase,

@@ -718,3 +718,38 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 **Recomendação do analista**: Alternativa 1. A soma fecha com a dos gastos por _Categoria_ do painel (RN-0143), que também fica negativa, e o _Usuário_ encontra no _Orçamento_ todo o valor que foi devolvido. A alternativa 2 evita um número que estranha à primeira vista, mas esconde parte do _Estorno_ e faz o painel e o _Orçamento_ divergirem no mesmo mês.
 
 **Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque ela só aplica a RN-0100, sem acrescentar um piso que nenhuma regra pede.
+
+## DA-0043 — Exclusão da Categoria de uma repetição cuja Transação mudou de Categoria
+
+- **status:** open
+
+**Contexto**: A _Categoria_ com _Transações_, subcategorias ou _Orçamentos_ vinculados não pode ser excluída (RN-0034), e a _Ocorrência_ não gravada conta como _Transação_ (RN-0204). Uma repetição "Padrão" encerrada pode não ter mais nenhuma _Ocorrência_ não gravada e ainda apontar para a _Categoria_, enquanto a _Transação_ que saiu dela foi movida para outra. A _Categoria_ fica sem nenhum dos vínculos da RN-0034, mas excluí-la exige decidir o que fazer com a repetição, à qual a _Transação_ ainda pertence. A _Categoria_ pode ser excluída nesse caso?
+
+**Impacto**: RF-0006, RN-0034, RN-0204.
+
+**Alternativas**:
+
+1. Recusar a exclusão, como se a _Transação_ ainda estivesse vinculada. A _Categoria_ pode ser arquivada.
+2. Excluir a _Categoria_ e a repetição, e a _Transação_ deixa de pertencer a uma série.
+3. Excluir a _Categoria_ e manter a repetição encerrada sem **categoria**.
+
+**Recomendação do analista**: Alternativa 1. O caso é raro, o arquivamento já tira a _Categoria_ de uso, e nenhuma informação se perde. A alternativa 2 apaga o histórico da série por causa de uma _Categoria_ que a _Transação_ não usa mais, e a 3 cria uma repetição de _Receita_ ou _Despesa_ sem **categoria**.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque ela não apaga nenhum registro.
+
+## DA-0044 — Exclusão da série que alcança uma ocorrência que é exceção
+
+- **status:** open
+
+**Contexto**: A ocorrência editada individualmente é uma exceção e não deve ser sobrescrita por alterações posteriores na série (RN-0067). A exclusão com o escopo "Esta e as futuras" ou "Todas" (RN-0066) pode alcançar uma dessas exceções. A RN-0067 fala em sobrescrever, e não diz se a exclusão da série conta como alteração. O _Usuário_ que ajustou o aluguel de março e depois exclui a série inteira perde também a _Transação_ de março?
+
+**Impacto**: RN-0066, RN-0067, RN-0101.
+
+**Alternativas**:
+
+1. Excluir as exceções do escopo junto com as outras ocorrências.
+2. Preservar as exceções, que continuam gravadas depois que a série é excluída ou encerrada.
+
+**Recomendação do analista**: Alternativa 1. A RN-0067 protege os dados ajustados de serem trocados pelos da série, e quem pede "Todas" espera que nada da série permaneça. A 2 deixaria lançamentos de uma série que não existe mais, e o _Usuário_ teria de excluí-los um a um.
+
+**Situação**: Aguardando a decisão do responsável pelo produto. Enquanto isso, o sistema segue a alternativa 1, de forma provisória, porque é a leitura literal do escopo da RN-0066. A exclusão é definitiva: se a decisão for a 2, as exceções já excluídas não voltam.

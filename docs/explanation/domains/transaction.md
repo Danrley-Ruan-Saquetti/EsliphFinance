@@ -64,7 +64,7 @@ A conferência lê a _Conta_ com trava, na mesma `UnitOfWork` da gravação, e o
 
 ### Categoria arquivada
 
-`isCategorySelectable`, no contexto de _Categorias_, decide a RN-0188 e a RN-0189: a _Categoria_ arquivada não serve, e a subcategoria também não serve quando a categoria pai está arquivada, ainda que ela mesma não esteja. A conferência vem depois da natureza, então uma categoria arquivada e de natureza incompatível responde `INCOMPATIBLE_CATEGORY_NATURE`.
+`isCategorySelectable`, no contexto de _Categorias_, decide a RN-0188 e a RN-0189: a _Categoria_ arquivada não serve, e a subcategoria também não serve quando a categoria pai está arquivada, ainda que ela mesma não esteja. A conferência vem depois da natureza, então uma categoria arquivada e de natureza incompatível responde `INCOMPATIBLE_CATEGORY_NATURE`. A _Categoria_ é lida com trava, e a que foi excluída enquanto o lançamento esperava responde `404`.
 
 ### Cartão de débito
 
@@ -130,7 +130,7 @@ O resto é igual em todas: _Contas_, categoria, cartão de débito, descrição 
 
 A repetição, as parcelas e as _Faturas_ são gravadas na mesma `UnitOfWork`: se uma falha, nenhuma fica (RNF-0008).
 
-Cada parcela é uma _Transação_ comum, com `installment: { recurrenceId, number, total }` na resposta de toda rota que a devolve, e `installment: null` nas outras. Efetivar, reverter, estornar ou excluir uma parcela alcança só ela, e as demais mantêm o número e o total. A edição alcança o [escopo](#escopo-na-série) pedido. O porquê da tabela própria está no ADR-0015.
+Cada parcela é uma _Transação_ comum, com `installment: { recurrenceId, number, total }` na resposta de toda rota que a devolve, e `installment: null` nas outras. Efetivar, reverter ou estornar uma parcela alcança só ela, e as demais mantêm o número e o total. A edição e a [exclusão](#exclusão-com-escopo) alcançam o [escopo](#escopo-na-série) pedido. O porquê da tabela própria está no ADR-0015.
 
 ## Repetição Padrão
 
@@ -145,7 +145,7 @@ A criação e a _Transferência_ aceitam `recurrence: { type: "standard", freque
 
 A criação grava só a _Transação_ marcada, com o `recurrenceId` da série. As _Ocorrências_ seguintes são calculadas na leitura e nunca gravadas por ela: a _Ocorrência_ é gravada quando é [editada sozinha](#escopo-na-série) ou [efetivada](#efetivação-da-ocorrência-calculada) (RN-0063). `Recurrence.listOccurrences` devolve cada uma como uma `Transaction` em memória, "Prevista" também quando a data já passou (RN-0204), com a _Conta_, a categoria, o cartão de débito, o **valor**, a **descrição** e as _Tags_ que a série guarda. Na _Conta_ de cartão, só a _Fatura_ da _Transação_ marcada é aberta.
 
-A série tem a sua própria cópia desses dados. Efetivar ou excluir a _Transação_ marcada alcança só ela, e as _Ocorrências_ continuam. A edição faz o mesmo, a não ser que peça outro [escopo](#escopo-na-série). O porquê está no ADR-0018.
+A série tem a sua própria cópia desses dados. Efetivar a _Transação_ marcada alcança só ela, e as _Ocorrências_ continuam. A edição e a [exclusão](#exclusão-com-escopo) fazem o mesmo, a não ser que peçam outro [escopo](#escopo-na-série). O porquê está no ADR-0018.
 
 As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 
@@ -159,6 +159,7 @@ As regras sobre _Transações_ alcançam a _Ocorrência_ não gravada (RN-0204):
 | [Consumo do _Orçamento_](budget.md#consumo-do-mês) | a de "Despesa" consome o _Orçamento_ da **categoria** dela e o da **categoria** pai no mês da data (RN-0070) |
 | Exclusão e troca da conta vinculada do _Cartão de Débito_ | bloqueia as duas (RN-0103, RN-0212) |
 | [Exclusão da _Conta_](account.md#exclusão-da-conta) | bloqueia (RN-0024) |
+| [Exclusão da _Categoria_](category.md#exclusão) | bloqueia (RN-0034) |
 | Exclusão da _Tag_ | a _Tag_ sai da série (RN-0115) |
 
 A recusa da DA-0014 mora em `validateRecurrenceStart`. O cálculo já funciona com a data fora da frequência, então aceitar essa data é remover a verificação.
@@ -326,7 +327,7 @@ As duas leem a _Transação_ com trava e gravam na mesma `UnitOfWork`: o `save` 
 
 A `date` vale só para essa _Ocorrência_ (RN-0088). A data original fica em `occurrenceDate`, é ela que a série deixa de calcular, e as outras datas não mudam. Efetivar não cria uma [exceção](#escopo-na-série).
 
-A data que a série não gera e a _Ocorrência_ já gravada respondem `404`. A gravada é efetivada pelo id, e é nessa rota que a já `settled` responde `409` (RN-0086).
+A data que a série não gera, já [excluída](#exclusão-com-escopo), e a _Ocorrência_ já gravada respondem `404`. A gravada é efetivada pelo id, e é nessa rota que a já `settled` responde `409` (RN-0086).
 
 ### Reversão
 
@@ -341,6 +342,27 @@ As restrições de quem tem _Estornos_ só leem a soma deles quando a requisiç�
 `DELETE /transactions/:transactionId` apaga a linha da tabela, junto com os _Estornos_ dela, e responde `204` (RN-0101). A de outro usuário responde `404`, como a inexistente. As duas remoções são gravadas na mesma `UnitOfWork`, e a chave estrangeira de `refunds` não tem `ON DELETE CASCADE`: a remoção é do caso de uso, não do banco, para que a regra fique visível no domínio e testada no unitário.
 
 A primeira leitura é `TransactionsRepository.findByIdForUpdate`, dentro da `UnitOfWork`. A exclusão trava a _Transação_ antes de apagar os _Estornos_ e os vínculos com _Tags_, na mesma ordem do [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta): se os dois alcançam a mesma parcela, um espera o outro, e a exclusão que chega depois responde `404`.
+
+### Exclusão com escopo
+
+A exclusão na série aceita os mesmos três [escopos](#escopo-na-série) da edição (RN-0066), no parâmetro de consulta `scope`, porque o corpo de um `DELETE` pode ser descartado no caminho. Sem ele, vale `only_this`. A _Transação_ gravada é excluída em `DELETE /transactions/:transactionId`, e a _Ocorrência_ calculada, em `DELETE /recurrences/:recurrenceId/occurrences/:occurrenceDate`.
+
+| Escopo | Repetição "Padrão" | Parcelas |
+| ------ | ------------------ | -------- |
+| `only_this` | a data deixa de ser calculada, sem gravar _Transação_; a gravada é apagada, e a data dela já não era calculada | a parcela é apagada |
+| `this_and_future` | o trecho que contém a data termina na última _Ocorrência_ anterior que ainda não foi gravada; os trechos seguintes e as gravadas a partir dela são apagados | a parcela e as de número maior são apagadas |
+| `all` | todos os trechos e todas as gravadas são apagados | a repetição e todas as parcelas são apagadas |
+
+O `SeriesRemover` cuida dos dois escopos maiores. Eles apagam também as "Efetivadas" do escopo, e cada _Transação_ apagada leva os seus _Estornos_ (RN-0101). A _Ocorrência_ gravada é comparada pela data original, e não pela data editada. As _Ocorrências_ editadas sozinhas são apagadas com as outras, de forma provisória (DA-0044).
+
+"Esta e as futuras" a partir da _Transação_ marcada ou da primeira parcela alcança a série inteira e apaga também a linha de `recurrences`. As parcelas que ficam mantêm o número e o total. Tudo é gravado na mesma `UnitOfWork` (RNF-0008).
+
+| Situação | Resposta |
+| -------- | -------- |
+| `scope` fora dos três valores, ou `occurrenceDate` inexistente ou fora de `AAAA-MM-DD` | `422 VALIDATION_FAILED` |
+| `this_and_future` ou `all` numa _Transação_ que não se repete | `422 INCOMPATIBLE_TRANSACTION_FIELD` |
+| Repetição inexistente ou de outro usuário | `404` (RN-0010, RN-0011) |
+| Data que a série não gera, já excluída, ou de _Ocorrência_ já gravada | `404`: a gravada é excluída pelo id |
 
 ## Estornos
 
@@ -441,7 +463,7 @@ A função devolve só as datas que a frequência gera. A data inicial que não 
 
 ## Persistência
 
-A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_, e `debit_card_id` aceita nulo porque o cartão de débito é opcional (RN-0102). `destination_account_id` aceita nulo porque só a _Transferência_ tem conta de destino (RN-0044), e a entidade garante que ele é preenchido se, e somente se, o tipo é `transfer`. As chaves estrangeiras apontam para `users`, `accounts` (por `account_id` e por `destination_account_id`), `categories` e `debit_cards`. O índice `transactions_account_id_index`, em `account_id`, atende à soma do saldo, que filtra as _Transações_ de uma _Conta_, e o `transactions_destination_account_id_index` atende à soma do saldo e à listagem, que procuram a _Conta_ também na ponta de destino. O `transactions_debit_card_id_index`, em `debit_card_id`, atende à consulta de vínculo da exclusão do _Cartão de Débito_ e da troca da conta vinculada dele (RN-0103, RN-0212).
+A tabela `transactions` tem `amount` em `moneyAmount` (centavos), `date` do tipo `date`, sem horário (ADR-0012), e os enums `transaction_type`, `transaction_status` e `transaction_origin`. `category_id` aceita nulo por causa da _Transferência_, e `debit_card_id` aceita nulo porque o cartão de débito é opcional (RN-0102). `destination_account_id` aceita nulo porque só a _Transferência_ tem conta de destino (RN-0044), e a entidade garante que ele é preenchido se, e somente se, o tipo é `transfer`. As chaves estrangeiras apontam para `users`, `accounts` (por `account_id` e por `destination_account_id`), `categories` e `debit_cards`. O índice `transactions_account_id_index`, em `account_id`, atende à soma do saldo, que filtra as _Transações_ de uma _Conta_, e o `transactions_destination_account_id_index` atende à soma do saldo e à listagem, que procuram a _Conta_ também na ponta de destino. O `transactions_debit_card_id_index`, em `debit_card_id`, atende à consulta de vínculo da exclusão do _Cartão de Débito_ e da troca da conta vinculada dele (RN-0103, RN-0212), e o `transactions_category_id_index`, em `category_id`, à da exclusão da _Categoria_ (RN-0034).
 
 A tabela `recurrences` guarda o dono, o tipo (`recurrence_type`) e `installment_count`, nulo no tipo "Padrão". No tipo "Padrão", ela guarda também `frequency` (`recurrence_frequency`), `start_date`, `end_date` e os dados das _Ocorrências_: as _Contas_, a categoria, o cartão de débito, o tipo, o valor e a descrição, com as _Tags_ em `recurrence_tags`. Quando a série é [dividida](#escopo-na-série), `origin_id` guarda o id do primeiro trecho e `effective_from`, a data em que o trecho começa a valer; os dois são nulos no primeiro. `origin_id` não tem chave estrangeira, e o índice `recurrences_origin_id_index` atende à busca dos trechos. As datas já gravadas, que a série não calcula mais, ficam em `recurrence_saved_dates`, com a chave primária composta `(recurrence_id, date)`. O índice `recurrences_owner_id_index` atende à busca das séries do _Usuário_ na listagem e no saldo. A _Transação_ da série a referencia por `transactions.recurrence_id`, e a parcela guarda ainda o seu `installment_number`; os dois são nulos na _Transação_ que não se repete, e só o segundo é nulo na marcada com a repetição "Padrão". A _Ocorrência_ gravada guarda a data original em `occurrence_date`, nula nas demais, e `is_exception` marca a editada individualmente (RN-0067). O índice único `transactions_recurrence_id_installment_number_unique` impede a parcela repetida. O total vem de `recurrences` por um `left join` em toda leitura, e a leitura com trava usa `FOR UPDATE OF transactions`, porque o Postgres não trava o lado opcional do `join`.
 
@@ -453,7 +475,6 @@ A tabela `balance_adjustments` tem `amount` em `moneyAmount`, com sinal, `date` 
 
 ## O que ainda não existe
 
-- A exclusão com escopo (RN-0066) de uma _Ocorrência_ da repetição "Padrão" ou de uma parcela. Excluir a _Transação_ marcada não encerra as _Ocorrências_: a série só termina antes da **data final** pelo [encerramento das repetições da _Conta_](#encerramento-das-repetições-da-conta).
 - Os **anexos** (RN-0051).
 - A antecipação de parcelas (RN-0068).
 - O filtro da listagem por _Tag_: nenhuma RN o pede ainda.

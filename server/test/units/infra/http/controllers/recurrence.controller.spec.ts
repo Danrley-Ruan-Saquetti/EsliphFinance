@@ -5,7 +5,9 @@ import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
 import { SeriesEditor } from '@domain/transaction/application/services/series-editor'
+import { SeriesRemover } from '@domain/transaction/application/services/series-remover'
 import { TransactionEditor } from '@domain/transaction/application/services/transaction-editor'
+import { DeleteOccurrenceUseCase } from '@domain/transaction/application/use-cases/delete-occurrence'
 import { EditOccurrenceUseCase } from '@domain/transaction/application/use-cases/edit-occurrence'
 import { SettleOccurrenceUseCase } from '@domain/transaction/application/use-cases/settle-occurrence'
 import { RecurrenceEditScope } from '@domain/transaction/enterprise/entities/recurrence-edit-scope'
@@ -28,18 +30,21 @@ import { FakeClock } from '@tests/fakes/fake-clock'
 const JANUARY_10 = LocalDate.parse('2027-01-10')
 
 let transactionsRepository: InMemoryTransactionsRepository
+let recurrencesRepository: InMemoryRecurrencesRepository
 let sut: RecurrenceController
 
 describe('RecurrenceController', () => {
   beforeEach(async () => {
-    const recurrencesRepository = new InMemoryRecurrencesRepository()
     const accountsRepository = new InMemoryAccountsRepository()
     const invoicesRepository = new InMemoryInvoicesRepository()
     const usersRepository = new InMemoryUsersRepository()
     const clock = new FakeClock(new Date('2027-01-17T15:00:00Z'))
 
     transactionsRepository = new InMemoryTransactionsRepository()
+    recurrencesRepository = new InMemoryRecurrencesRepository()
 
+    const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    const unitOfWork = new InMemoryUnitOfWork()
     const transactionEditor = new TransactionEditor(
       accountsRepository,
       new InMemoryCategoriesRepository(),
@@ -47,7 +52,7 @@ describe('RecurrenceController', () => {
       usersRepository,
       clock,
       invoicesRepository,
-      new InMemoryRefundsRepository(transactionsRepository),
+      refundsRepository,
       new InMemoryTagsRepository(),
     )
 
@@ -58,9 +63,14 @@ describe('RecurrenceController', () => {
         repositories,
         transactionEditor,
         new SeriesEditor(transactionsRepository, recurrencesRepository, accountsRepository, transactionEditor),
-        new InMemoryUnitOfWork(),
+        unitOfWork,
       ),
       new SettleOccurrenceUseCase(repositories, usersRepository, clock, new InMemoryUnitOfWork()),
+      new DeleteOccurrenceUseCase(
+        { recurrencesRepository, accountsRepository },
+        new SeriesRemover(transactionsRepository, recurrencesRepository, refundsRepository, accountsRepository),
+        unitOfWork,
+      ),
     )
 
     await usersRepository.create(makeUser({}, new UniqueEntityID('owner-a')))
@@ -108,6 +118,18 @@ describe('RecurrenceController', () => {
 
     it('deve lançar o erro do caso de uso quando a repetição é de outro usuário (RN-0011)', async () => {
       await expect(sut.settle('recurrence-1', JANUARY_10, {}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('delete', () => {
+    it('deve excluir a ocorrência do usuário do token no escopo pedido (RN-0066)', async () => {
+      await sut.delete('recurrence-1', JANUARY_10, { scope: RecurrenceEditScope.All }, { id: 'owner-a' })
+
+      expect(recurrencesRepository.items).toHaveLength(0)
+    })
+
+    it('deve lançar o erro do caso de uso quando a repetição é de outro usuário (RN-0011)', async () => {
+      await expect(sut.delete('recurrence-1', JANUARY_10, {}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 })
