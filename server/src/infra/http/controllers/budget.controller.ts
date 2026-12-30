@@ -8,10 +8,12 @@ import { CreateBudgetUseCase } from '@domain/budget/application/use-cases/create
 import { DeleteBudgetUseCase } from '@domain/budget/application/use-cases/delete-budget'
 import { EditBudgetUseCase } from '@domain/budget/application/use-cases/edit-budget'
 import { GetBudgetUseCase } from '@domain/budget/application/use-cases/get-budget'
+import { ListBudgetConsumptionUseCase } from '@domain/budget/application/use-cases/list-budget-consumption'
 import { ListBudgetsUseCase } from '@domain/budget/application/use-cases/list-budgets'
 import type { AuthenticatedUser } from '@infra/auth/authenticated-user'
 import { CurrentUser } from '@infra/auth/current-user-decorator'
 import { ZodValidationPipe } from '@infra/http/pipes/zod-validation-pipe'
+import { BudgetConsumptionPresenter } from '@infra/http/presenters/budget-consumption-presenter'
 import { BudgetPresenter } from '@infra/http/presenters/budget-presenter'
 import { moneySchema } from '@infra/http/schemas/money-schema'
 import { monthSchema } from '@infra/http/schemas/month-schema'
@@ -40,6 +42,7 @@ export class BudgetController {
   constructor(
     private readonly createBudget: CreateBudgetUseCase,
     private readonly listBudgets: ListBudgetsUseCase,
+    private readonly listBudgetConsumption: ListBudgetConsumptionUseCase,
     private readonly getBudget: GetBudgetUseCase,
     private readonly editBudget: EditBudgetUseCase,
     private readonly changeBudgetLimit: ChangeBudgetLimitUseCase,
@@ -68,6 +71,17 @@ export class BudgetController {
     }
 
     return { budgets: result.value.budgets.map(budget => BudgetPresenter.toHTTP(budget)) }
+  }
+
+  @Get('/consumption')
+  async listConsumption(@Query(new ZodValidationPipe(listBudgetsQuerySchema)) query: ListBudgetsQuery, @CurrentUser() currentUser: AuthenticatedUser) {
+    const result = await this.listBudgetConsumption.execute({ ...query, ownerId: currentUser.id })
+
+    if (result.isLeft()) {
+      throw result.value
+    }
+
+    return { budgetConsumption: BudgetConsumptionPresenter.toHTTP(result.value) }
   }
 
   @Get('/:budgetId')
