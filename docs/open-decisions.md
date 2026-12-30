@@ -758,7 +758,7 @@ Quando a decisão é tomada, uma pessoa marca o item `resolved` e acrescenta **F
 
 - **status:** open
 
-**Contexto**: A RN-0208 põe o **saldo devedor** de cada _Fatura_ na projeção na **data de vencimento**, e a RN-0206 cobre do mês corrente em diante. A _Fatura_ vencida que tem uma seguinte entra por ela, como **saldo anterior** (RN-0094). A que venceu antes do mês corrente e não tem seguinte fica com a data fora da projeção, e a dívida não aparece em mês nenhum. A DA-0023 pergunta se o **saldo anterior** basta para existir a _Fatura_ seguinte; esta pergunta o que a projeção faz enquanto ela não existe.
+**Contexto**: A RN-0208 põe o **saldo devedor** de cada _Fatura_ na projeção na **data de vencimento**, e a RN-0206 cobre do mês corrente em diante. A _Fatura_ vencida que tem uma seguinte entra por ela, como **saldo anterior** (RN-0094). A que venceu antes do mês corrente e não tem seguinte fica com a data fora da projeção, e a dívida não aparece em mês nenhum. A DA-0023 pergunta se o **saldo anterior** basta para existir a _Fatura_ seguinte; esta pergunta o que a projeção faz enquanto ela não existe. O caso vizinho também acontece: a _Fatura_ vencida que tem seguinte some da projeção quando a seguinte vence depois do sexto mês, porque a dívida já passou para ela.
 
 **Impacto**: RN-0094, RN-0206, RN-0208.
 

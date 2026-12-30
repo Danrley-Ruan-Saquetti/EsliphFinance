@@ -335,7 +335,7 @@ describe('DashboardController (e2e)', () => {
       expect(response.statusCode).toBe(200)
       expect(response.body.cashFlowProjection.consolidatedBalance).toEqual({ amountInCents: 100000, formatted: '1000.00' })
       expect(response.body.cashFlowProjection.months).toHaveLength(6)
-      expect(response.body.cashFlowProjection.months[1].projectedBalance).toEqual({ amountInCents: 99000, formatted: '990.00' })
+      expect(response.body.cashFlowProjection.months[5].projectedBalance).toEqual({ amountInCents: 99000, formatted: '990.00' })
     })
 
     it('GET /dashboard/cash-flow-projection responde 401 sem o token', async () => {

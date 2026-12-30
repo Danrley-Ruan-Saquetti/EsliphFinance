@@ -152,6 +152,22 @@ describe('Consultar projeção de fluxo de caixa', () => {
     expect(projected).toEqual([100000, 99900, 99800, 99700, 99600, 99500])
   })
 
+  it('deve somar no mês corrente a ocorrência não gravada com data anterior a ele (RN-0079, RN-0204)', async () => {
+    await recurrencesRepository.create(
+      makeStandardRecurrence({
+        ownerId,
+        accountId: checkingId,
+        amount: Money.fromCents(100),
+        startDate: LocalDate.parse('2026-10-20'),
+        endDate: LocalDate.parse('2026-11-20'),
+      }),
+    )
+
+    const projected = await projectedInCents()
+
+    expect(projected).toEqual([99900, 99900, 99900, 99900, 99900, 99900])
+  })
+
   it('deve anular a transferência entre duas contas somadas, gravada ou calculada (RN-0079, RN-0207)', async () => {
     const template = { accountId: checkingId, destinationAccountId: savingsId, amount: Money.fromCents(300) }
 
@@ -215,6 +231,15 @@ describe('Consultar projeção de fluxo de caixa', () => {
     const projected = await projectedInCents()
 
     expect(projected).toEqual([95000, 95000, 95000, 95000, 95000, 95000])
+  })
+
+  it('deve sair com a fatura da conta de cartão arquivada (RN-0208)', async () => {
+    await accountsRepository.save(makeCreditCardAccount({ ownerId, archivedAt: new Date() }, creditCardId))
+    await addInvoice('2026-12-04', '2027-01-03', '2027-01-10', 4000)
+
+    const projected = await projectedInCents()
+
+    expect(projected).toEqual([100000, 96000, 96000, 96000, 96000, 96000])
   })
 
   it('deve usar o mês corrente do fuso do usuário (RN-0129)', async () => {
