@@ -1,8 +1,8 @@
 # Painel
 
-> **Cobre** `server/src/domain/dashboard` · **Requisitos** RF-0014 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0025 · RN-0047 · RN-0050 · RN-0077 · RN-0078 · RN-0099 · RN-0129 · RN-0134 · RN-0142 · RN-0204 · **Decisões** ADR-0012 · ADR-0018
+> **Cobre** `server/src/domain/dashboard` · **Requisitos** RF-0014 · RN-0010 · RN-0011 · RN-0021 · RN-0022 · RN-0025 · RN-0035 · RN-0047 · RN-0050 · RN-0077 · RN-0078 · RN-0099 · RN-0129 · RN-0134 · RN-0142 · RN-0143 · RN-0204 · RN-0211 · **Decisões** ADR-0012 · ADR-0018
 
-O painel junta indicadores calculados sobre os registros dos outros contextos. Ele não tem entidade nem tabela: cada indicador é um caso de uso de leitura, com a sua rota em `/dashboard`. Hoje existem dois: o **saldo consolidado** e o de receitas e despesas do mês.
+O painel junta indicadores calculados sobre os registros dos outros contextos. Ele não tem entidade nem tabela: cada indicador é um caso de uso de leitura, com a sua rota em `/dashboard`. Hoje existem três: o **saldo consolidado**, o de receitas e despesas do mês e o de gastos por _Categoria_.
 
 ## Saldo consolidado
 
@@ -34,9 +34,20 @@ O que decide o mês é a **data** de cada lançamento, do primeiro ao último di
 - **_Conta_ arquivada.** Os lançamentos dela continuam nos totais, porque o arquivamento preserva o histórico (RN-0025). É o contrário do **saldo consolidado**, que a deixa fora (RN-0077).
 - **_Transferência_ e ajuste de saldo.** Ficam fora (RN-0047, RN-0134). A _Transferência_ não é "Receita" nem "Despesa", e o **ajuste de saldo** mora em outra tabela, que o caso de uso não lê.
 
+## Gastos por Categoria
+
+`GET /dashboard/category-spending` devolve as despesas do mês selecionado agrupadas por _Categoria_, separando o efetivado (`settled`) do previsto (`planned`) (RN-0143). `GetCategorySpendingUseCase` segue os mesmos critérios das [receitas e despesas do mês](#receitas-e-despesas-do-mês): a mesma **data** decide o mês, as mesmas _Ocorrências_ entram no previsto (RN-0204), e a _Transferência_, o **ajuste de saldo** e as receitas ficam fora. Por isso a soma dos gastos de todas as _Categorias_ é igual ao total de despesas do mês, no efetivado e no previsto.
+
+- **Subcategoria.** A lista traz só as _Categorias_ raiz. O gasto de cada uma já inclui o das subcategorias, que vêm detalhadas em `subcategories` (RN-0211). O que foi lançado direto na raiz é a diferença entre os dois, e somar `subcategories` ao gasto da raiz contaria o mesmo valor duas vezes.
+- **_Estorno_.** Abate a _Categoria_ da _Transação_ estornada, no mês da **data** do _Estorno_ (RN-0099). Se a _Categoria_ da _Transação_ mudar, o _Estorno_ a acompanha. O mês que só tem o _Estorno_ de uma compra anterior fica com o gasto da _Categoria_ negativo.
+- **_Categoria_ sem movimento.** Não aparece. A que teve a despesa toda estornada no mês aparece com zero.
+- **Itens arquivados.** O gasto da _Categoria_, da subcategoria e da _Conta_ arquivadas continua aparecendo, porque o arquivamento preserva o histórico (RN-0035, RN-0025). Cada _Categoria_ sai com o `archivedAt`.
+
+A ordem é a de `GET /categories`, a de criação. Nenhuma regra pede outra, e o app pode reordenar.
+
 ## O mês selecionado
 
-A rota recebe `month` em `AAAA-MM`. Sem ele, vale o mês corrente no fuso do _Usuário_ (RN-0129): às 23h59 de 31/12 em Brasília ainda é dezembro, embora em UTC já seja janeiro. A resposta traz o mês usado, para o app não ter de o deduzir.
+As rotas de receitas e despesas e de gastos por _Categoria_ recebem `month` em `AAAA-MM`. Sem ele, vale o mês corrente no fuso do _Usuário_ (RN-0129): às 23h59 de 31/12 em Brasília ainda é dezembro, embora em UTC já seja janeiro. A resposta traz o mês usado, para o app não ter de o deduzir.
 
 Com o mês informado, o fuso não muda nada: a **data** do lançamento é de calendário, sem horário (ADR-0012).
 
@@ -44,9 +55,11 @@ Com o mês informado, o fuso não muda nada: a **data** do lançamento é de cal
 
 Nas receitas e despesas do mês, as _Transações_ e os _Estornos_ são somados no banco, por `TransactionsRepository.sumIncomeAndExpensesByOwnerId` e `RefundsRepository.sumAmountsByOwnerId`, e o caso de uso não carrega os lançamentos do mês. As _Ocorrências_ não estão no banco (ADR-0018): o caso de uso as calcula a partir das _Repetições_ e soma o resultado ao previsto.
 
+Nos gastos por _Categoria_, o banco também soma, agrupando pela **categoria** da _Transação_: `TransactionsRepository.sumExpensesPerCategoryByOwnerId` e `RefundsRepository.sumAmountsPerCategoryByOwnerId`. O caso de uso junta as _Ocorrências_ e sobe o gasto das subcategorias para a raiz, com as _Categorias_ do _Usuário_ carregadas uma vez. O número de consultas não cresce com o número de _Categorias_. Nenhuma medição foi feita.
+
 As somas ficam nas portas do contexto de transações, que é o dono das tabelas. O painel não tem porta própria.
 
 ## O que ainda não existe
 
-- Os gastos por _Categoria_ (RN-0143).
+- As _Transações_ "A classificar" à parte nos gastos por _Categoria_ (RN-0165). Elas nascem da importação, que ainda não existe; hoje toda despesa tem **categoria** (RN-0042).
 - A evolução mensal (RN-0144).

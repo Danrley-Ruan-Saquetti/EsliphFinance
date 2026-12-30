@@ -4,10 +4,12 @@ import { UniqueEntityID } from '@core/entities/unique-entity-id'
 import { ResourceNotFoundError } from '@core/errors/resource-not-found-error'
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
+import { GetCategorySpendingUseCase } from '@domain/dashboard/application/use-cases/get-category-spending'
 import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import { InMemoryAccountsRepository } from '@infra/database/in-memory/in-memory-accounts-repository'
 import { InMemoryBalanceAdjustmentsRepository } from '@infra/database/in-memory/in-memory-balance-adjustments-repository'
+import { InMemoryCategoriesRepository } from '@infra/database/in-memory/in-memory-categories-repository'
 import { InMemoryInvoicePaymentsRepository } from '@infra/database/in-memory/in-memory-invoice-payments-repository'
 import { InMemoryInvoicesRepository } from '@infra/database/in-memory/in-memory-invoices-repository'
 import { InMemoryRecurrencesRepository } from '@infra/database/in-memory/in-memory-recurrences-repository'
@@ -16,6 +18,7 @@ import { InMemoryTransactionsRepository } from '@infra/database/in-memory/in-mem
 import { InMemoryUsersRepository } from '@infra/database/in-memory/in-memory-users-repository'
 import { DashboardController } from '@infra/http/controllers/dashboard.controller'
 import { makeAccount } from '@tests/factories/make-account'
+import { makeCategory } from '@tests/factories/make-category'
 import { makeTransaction } from '@tests/factories/make-transaction'
 import { makeUser } from '@tests/factories/make-user'
 import { FakeClock } from '@tests/fakes/fake-clock'
@@ -28,28 +31,28 @@ describe('DashboardController', () => {
   beforeEach(async () => {
     const transactionsRepository = new InMemoryTransactionsRepository()
     const refundsRepository = new InMemoryRefundsRepository(transactionsRepository)
+    const recurrencesRepository = new InMemoryRecurrencesRepository()
     const accountsRepository = new InMemoryAccountsRepository()
+    const categoriesRepository = new InMemoryCategoriesRepository()
     const usersRepository = new InMemoryUsersRepository()
+    const clock = new FakeClock(new Date('2026-12-17T15:00:00Z'))
+    const category = makeCategory({ ownerId })
 
     sut = new DashboardController(
-      new GetMonthlyTotalsUseCase(
-        transactionsRepository,
-        refundsRepository,
-        new InMemoryRecurrencesRepository(),
-        usersRepository,
-        new FakeClock(new Date('2026-12-17T15:00:00Z')),
-      ),
+      new GetMonthlyTotalsUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
       new GetConsolidatedBalanceUseCase(accountsRepository, {
         transactionsRepository,
         refundsRepository,
         balanceAdjustmentsRepository: new InMemoryBalanceAdjustmentsRepository(),
         invoicePaymentsRepository: new InMemoryInvoicePaymentsRepository(new InMemoryInvoicesRepository()),
       }),
+      new GetCategorySpendingUseCase(transactionsRepository, refundsRepository, recurrencesRepository, categoriesRepository, usersRepository, clock),
     )
 
     await usersRepository.create(makeUser({}, ownerId))
     await accountsRepository.create(makeAccount({ ownerId, initialBalance: Money.fromCents(123456) }))
-    await transactionsRepository.create(makeTransaction({ ownerId, amount: Money.fromCents(4590), date: LocalDate.parse('2026-11-10') }))
+    await categoriesRepository.create(category)
+    await transactionsRepository.create(makeTransaction({ ownerId, categoryId: category.id, amount: Money.fromCents(4590), date: LocalDate.parse('2026-11-10') }))
   })
 
   describe('monthlyTotals', () => {
@@ -61,6 +64,21 @@ describe('DashboardController', () => {
 
     it('deve lançar o erro do caso de uso quando o usuário não existe', async () => {
       await expect(sut.monthlyTotals({}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
+    })
+  })
+
+  describe('categorySpending', () => {
+    it('deve responder os gastos por categoria do mês selecionado do usuário do token (RN-0010, RN-0143)', async () => {
+      const response = await sut.categorySpending({ month: LocalDate.parse('2026-11-01') }, { id: 'owner-a' })
+
+      expect(response.categorySpending).toMatchObject({
+        month: '2026-11',
+        categories: [{ category: { name: 'Alimentação' }, settled: { amountInCents: 4590 } }],
+      })
+    })
+
+    it('deve lançar o erro do caso de uso quando o usuário não existe', async () => {
+      await expect(sut.categorySpending({}, { id: 'owner-b' })).rejects.toBeInstanceOf(ResourceNotFoundError)
     })
   })
 

@@ -4,7 +4,7 @@ import { and, asc, eq, getTableColumns, gte, inArray, lte, sql } from 'drizzle-o
 
 import { LocalDate } from '@core/value-objects/local-date'
 import { Money } from '@core/value-objects/money'
-import { RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
+import { CategoryRefundTotal, RefundsRepository } from '@domain/transaction/application/repositories/refunds-repository'
 import { Refund } from '@domain/transaction/enterprise/entities/refund'
 import { DrizzleTransactionalAdapter } from '@infra/database/drizzle/drizzle-transactional-adapter'
 import { DrizzleRefundMapper } from '@infra/database/drizzle/mappers/drizzle-refund-mapper'
@@ -60,6 +60,17 @@ export class DrizzleRefundsRepository extends RefundsRepository {
       .where(and(eq(refunds.ownerId, ownerId), gte(refunds.date, from.toString()), lte(refunds.date, to.toString())))
 
     return Money.fromCents(totals.refunded)
+  }
+
+  async sumAmountsPerCategoryByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryRefundTotal[]> {
+    const records = await this.txHost.tx
+      .select({ categoryId: sql<string>`${transactions.categoryId}`, refunded: refundedAmount })
+      .from(refunds)
+      .innerJoin(transactions, eq(transactions.id, refunds.transactionId))
+      .where(and(eq(refunds.ownerId, ownerId), gte(refunds.date, from.toString()), lte(refunds.date, to.toString())))
+      .groupBy(transactions.categoryId)
+
+    return records.map(({ categoryId, refunded }) => ({ categoryId, refunded: Money.fromCents(refunded) }))
   }
 
   async sumAmountsByAccountIds(accountIds: string[]): Promise<Money> {

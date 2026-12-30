@@ -12,6 +12,10 @@ export interface StatusTotals {
   planned: Money
 }
 
+export interface CategoryExpenseTotals extends StatusTotals {
+  categoryId: string
+}
+
 export interface IncomeAndExpenseTotals {
   income: StatusTotals
   expenses: StatusTotals
@@ -40,5 +44,6 @@ export abstract class TransactionsRepository {
   abstract removeTagFromAll(tagId: string): Promise<void>
   abstract sumSignedAmountsByAccountId(accountId: string, plannedUntil: LocalDate): Promise<AccountTransactionTotals>
   abstract sumIncomeAndExpensesByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<IncomeAndExpenseTotals>
+  abstract sumExpensesPerCategoryByOwnerId(ownerId: string, from: LocalDate, to: LocalDate): Promise<CategoryExpenseTotals[]>
   abstract sumSettledAmountsByAccountIds(accountIds: string[]): Promise<Money>
 }
