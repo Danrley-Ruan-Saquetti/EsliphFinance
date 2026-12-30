@@ -45,6 +45,7 @@ import { UpdateCategoryUseCase } from '@domain/category/application/use-cases/up
 import { GetCashFlowProjectionUseCase } from '@domain/dashboard/application/use-cases/get-cash-flow-projection'
 import { GetCategorySpendingUseCase } from '@domain/dashboard/application/use-cases/get-category-spending'
 import { GetConsolidatedBalanceUseCase } from '@domain/dashboard/application/use-cases/get-consolidated-balance'
+import { GetMonthlyEvolutionUseCase } from '@domain/dashboard/application/use-cases/get-monthly-evolution'
 import { GetMonthlyTotalsUseCase } from '@domain/dashboard/application/use-cases/get-monthly-totals'
 import { GoalsRepository } from '@domain/goal/application/repositories/goals-repository'
 import { GoalProgressCalculator } from '@domain/goal/application/services/goal-progress-calculator'
@@ -1061,6 +1062,17 @@ import { SecurityHeadersMiddleware } from '@infra/http/middlewares/security-head
         UsersRepository,
         Clock,
       ],
+    },
+    {
+      provide: GetMonthlyEvolutionUseCase,
+      useFactory: (
+        transactionsRepository: TransactionsRepository,
+        refundsRepository: RefundsRepository,
+        recurrencesRepository: RecurrencesRepository,
+        usersRepository: UsersRepository,
+        clock: Clock,
+      ) => new GetMonthlyEvolutionUseCase(transactionsRepository, refundsRepository, recurrencesRepository, usersRepository, clock),
+      inject: [TransactionsRepository, RefundsRepository, RecurrencesRepository, UsersRepository, Clock],
     },
     {
       provide: GetCategorySpendingUseCase,

@@ -220,6 +220,51 @@ describe('DashboardController (e2e)', () => {
     })
   })
 
+  describe('Get monthly evolution', () => {
+    let currentMonth: string
+    let previousMonth: string
+
+    beforeAll(async () => {
+      await cleanDatabase(app)
+
+      accessToken = await authenticate('Ana', 'ana@example.com')
+      otherAccessToken = await authenticate('Bia', 'bia@example.com')
+
+      const months = (await get('/dashboard/monthly-evolution')).body.monthlyEvolution.map(({ month }: { month: string }) => month)
+
+      previousMonth = months[4]
+      currentMonth = months[5]
+
+      const groupId = await createResource('/account-groups', 'accountGroup', { name: 'Bancos', type: 'default' })
+      const accountId = await createResource('/accounts', 'account', { groupId, icon: 'bank', color: '#8a05be', name: 'Nubank' })
+      const categoryId = await createResource('/categories', 'category', { name: 'Diversos', nature: 'both', icon: 'tag', color: '#ff8800' })
+      const entry = { accountId, categoryId, date: `${currentMonth}-01` }
+
+      const expenseId = await createResource('/transactions', 'transaction', { ...entry, type: 'expense', amount: 8000 })
+
+      await createResource(`/transactions/${expenseId}/refunds`, 'refund', { amount: 3000, date: `${currentMonth}-01` })
+      await createResource('/transactions', 'transaction', { ...entry, type: 'income', amount: 700, date: `${previousMonth}-01` })
+    })
+
+    it('GET /dashboard/monthly-evolution responde os totais dos seis meses, do mais antigo ao corrente', async () => {
+      const response = await get('/dashboard/monthly-evolution')
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.monthlyEvolution).toHaveLength(6)
+      expect(response.body.monthlyEvolution.slice(4)).toMatchObject([
+        { month: previousMonth, income: { settled: { amountInCents: 700 } }, expenses: { settled: { amountInCents: 0 } } },
+        { month: currentMonth, income: { settled: { amountInCents: 0 } }, expenses: { settled: { amountInCents: 5000 } } },
+      ])
+    })
+
+    it('GET /dashboard/monthly-evolution não soma os lançamentos de outro usuário', async () => {
+      const response = await get('/dashboard/monthly-evolution', otherAccessToken)
+
+      expect(response.statusCode).toBe(200)
+      expect(response.body.monthlyEvolution[5]).toMatchObject({ expenses: { settled: { amountInCents: 0 } } })
+    })
+  })
+
   describe('Get category spending', () => {
     beforeAll(async () => {
       await cleanDatabase(app)
